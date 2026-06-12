@@ -16,7 +16,8 @@ WORKDIR /app
 # Copy only manifests first — maximises layer cache
 COPY package*.json ./
 
-RUN npm ci --prefer-offline
+# npm install (no lock file yet); once package-lock.json is committed, switch to npm ci
+RUN npm install
 
 # ─ Stage 2: Build production bundle ──────────────────────────────────────────
 FROM node:20-alpine AS builder

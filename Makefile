@@ -3,8 +3,8 @@
 # Run all targets from the repository root.
 # ─────────────────────────────────────────────────────────────────────────────
 
-COMPOSE      := docker compose -f docker/docker-compose.yml
-COMPOSE_PROD := docker compose -f docker/docker-compose.prod.yml
+COMPOSE      := docker compose --project-directory . -f docker/docker-compose.yml
+COMPOSE_PROD := docker compose --project-directory . -f docker/docker-compose.prod.yml
 
 # Colours
 CYAN  := \033[0;36m
