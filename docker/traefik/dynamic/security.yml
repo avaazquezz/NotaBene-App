@@ -1,0 +1,30 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Traefik v2.11 — Dynamic Configuration
+# Security headers + HTTPS redirect middleware
+# Applied to all NotaBene routers via label: security-headers@file
+# ─────────────────────────────────────────────────────────────────────────────
+
+http:
+  middlewares:
+
+    security-headers:
+      headers:
+        # Prevent clickjacking
+        frameDeny: true
+        # Prevent MIME-type sniffing
+        contentTypeNosniff: true
+        # Control referrer information
+        referrerPolicy: "strict-origin-when-cross-origin"
+        # Enable HSTS (6 months)
+        stsSeconds: 15552000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        # Remove fingerprinting headers
+        customResponseHeaders:
+          X-Powered-By: ""
+          Server: ""
+
+    redirect-to-https:
+      redirectScheme:
+        scheme: https
+        permanent: true

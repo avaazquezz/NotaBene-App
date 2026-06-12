@@ -1,0 +1,153 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# NotaBene — Development Compose
+#
+# Usage:  make dev          (foreground, hot-reload)
+#         make dev-detach   (background)
+#
+# All ports are exposed locally for debugging.
+# Backend uses --reload (uvicorn) and mounts source for instant feedback.
+# Frontend uses nuxt dev server with HMR.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── PostgreSQL 16 ────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: notabene_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - notabene_net
+
+  # ── Redis 7 ──────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: notabene_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --loglevel notice
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - notabene_net
+
+  # ── MinIO (S3-compatible file storage) ───────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: notabene_minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"  # S3 API
+      - "9001:9001"  # Web console  →  http://localhost:9001
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - notabene_net
+
+  # ── FastAPI Backend ───────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: notabene_backend
+    restart: unless-stopped
+    # Override prod CMD — use --reload for hot-reload in development
+    command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+    env_file: ../.env
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      # Mount source for hot-reload; Dockerfile already installed dependencies
+      - ../backend:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - notabene_net
+
+  # ── Nuxt 3 Frontend ───────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      # Use the deps stage so node_modules are pre-installed inside the image
+      target: deps
+    container_name: notabene_frontend
+    restart: unless-stopped
+    # Override prod CMD — use nuxt dev server with HMR
+    command: npm run dev
+    env_file: ../.env
+    environment:
+      NODE_ENV: development
+      NUXT_HOST: "0.0.0.0"
+      NUXT_PORT: "3000"
+    volumes:
+      # Mount source for HMR
+      - ../frontend:/app
+      # Preserve container's node_modules (avoids host overwriting them)
+      - frontend_node_modules:/app/node_modules
+      # Preserve Nuxt build cache across restarts
+      - frontend_nuxt_cache:/app/.nuxt
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - notabene_net
+
+# ── Networks ─────────────────────────────────────────────────────────────────
+networks:
+  notabene_net:
+    driver: bridge
+    name: notabene_net
+
+# ── Volumes ──────────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    name: notabene_postgres_data
+  redis_data:
+    name: notabene_redis_data
+  minio_data:
+    name: notabene_minio_data
+  frontend_node_modules:
+    name: notabene_frontend_node_modules
+  frontend_nuxt_cache:
+    name: notabene_frontend_nuxt_cache

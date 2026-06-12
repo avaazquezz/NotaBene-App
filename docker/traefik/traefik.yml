@@ -1,0 +1,57 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Traefik v2.11 — Static Configuration
+#
+# This file is for the SEPARATE Traefik container that runs on your Hetzner VPS.
+# It is NOT part of the app stack. Deploy it once, then run `make prod`.
+#
+# Deployment on VPS:
+#   docker network create notabene_net
+#   mkdir -p /opt/traefik/acme && touch /opt/traefik/acme/acme.json
+#   chmod 600 /opt/traefik/acme/acme.json
+#   docker run -d \
+#     --name traefik \
+#     --restart always \
+#     --network notabene_net \
+#     -p 80:80 -p 443:443 \
+#     -v /var/run/docker.sock:/var/run/docker.sock:ro \
+#     -v /opt/traefik/traefik.yml:/etc/traefik/traefik.yml:ro \
+#     -v /opt/traefik/dynamic:/etc/traefik/dynamic:ro \
+#     -v /opt/traefik/acme:/etc/traefik/acme \
+#     traefik:v2.11
+# ─────────────────────────────────────────────────────────────────────────────
+
+api:
+  dashboard: true
+  insecure: false  # Dashboard only accessible via authenticated router
+
+log:
+  level: INFO
+
+accessLog: {}
+
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+    http:
+      tls:
+        certResolver: letsencrypt
+
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      # Set ACME_EMAIL in your environment or replace directly
+      email: "admin@yourdomain.com"
+      storage: /etc/traefik/acme/acme.json
+      httpChallenge:
+        entryPoint: web
+
+providers:
+  docker:
+    exposedByDefault: false
+    network: notabene_net
+    watch: true
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
