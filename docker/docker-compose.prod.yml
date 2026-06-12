@@ -1,19 +1,24 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # NotaBene — Production Compose
 #
-# Prerequisites on the VPS:
-#   1. Traefik v2.11 running as a separate container on the `notabene_net` network
-#      (see docker/traefik/ for the Traefik setup files)
-#   2. `docker network create notabene_net` already executed
-#   3. .env filled with production values (DOMAIN, ACME_EMAIL, strong passwords)
+# Traefik v2.11 ya corre como contenedor global en el VPS (red "web").
+# Este compose NO incluye Traefik — solo se conecta a él.
 #
-# Usage:  make prod
-#         make migrate   (after first deploy)
+# Red "web"      → Traefik ve y enruta los servicios expuestos
+# Red "internal" → comunicación interna (DB, Redis, MinIO no se exponen)
+#
+# Requisitos previos en el VPS:
+#   · docker network create web   (ya existe si Traefik está corriendo)
+#   · .env con valores de producción (DOMAIN, contraseñas seguras)
+#
+# Usage:
+#   make prod          → levanta el stack
+#   make migrate       → aplica migraciones tras el primer deploy
 # ─────────────────────────────────────────────────────────────────────────────
 
 services:
 
-  # ── PostgreSQL 16 ────────────────────────────────────────────────────────────
+  # ── PostgreSQL 16 ─────────────────────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
     container_name: notabene_postgres
@@ -24,7 +29,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    # No port exposure in production — only accessible inside notabene_net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -32,9 +36,9 @@ services:
       retries: 5
       start_period: 30s
     networks:
-      - notabene_net
+      - internal   # ← nunca expuesto a Traefik
 
-  # ── Redis 7 ──────────────────────────────────────────────────────────────────
+  # ── Redis 7 ───────────────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
     container_name: notabene_redis
@@ -48,9 +52,9 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - notabene_net
+      - internal
 
-  # ── MinIO ─────────────────────────────────────────────────────────────────────
+  # ── MinIO ─────────────────────────────────────────────────────────────────
   minio:
     image: minio/minio:latest
     container_name: notabene_minio
@@ -68,9 +72,9 @@ services:
       retries: 5
       start_period: 30s
     networks:
-      - notabene_net
+      - internal
 
-  # ── FastAPI Backend ───────────────────────────────────────────────────────────
+  # ── FastAPI Backend ────────────────────────────────────────────────────────
   backend:
     build:
       context: ../backend
@@ -89,27 +93,28 @@ services:
       minio:
         condition: service_healthy
     networks:
-      - notabene_net
+      - internal  # habla con DB/Redis/MinIO
+      - web       # Traefik enruta desde aquí
     labels:
       - "traefik.enable=true"
-      # Route: api/* → backend:8000
+      # Indicar a Traefik qué red usar cuando hay múltiples
+      - "traefik.docker.network=web"
+      # API REST: /api/*
       - "traefik.http.routers.notabene-api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.notabene-api.entrypoints=websecure"
-      - "traefik.http.routers.notabene-api.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.notabene-api.tls.certresolver=le"
       - "traefik.http.services.notabene-api.loadbalancer.server.port=8000"
-      - "traefik.http.routers.notabene-api.middlewares=security-headers@file"
-      # WebSocket support: ws/* → backend (same service, different router)
+      # WebSocket: /ws/*
       - "traefik.http.routers.notabene-ws.rule=Host(`${DOMAIN}`) && PathPrefix(`/ws`)"
       - "traefik.http.routers.notabene-ws.entrypoints=websecure"
-      - "traefik.http.routers.notabene-ws.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.notabene-ws.tls.certresolver=le"
       - "traefik.http.services.notabene-ws.loadbalancer.server.port=8000"
 
-  # ── Nuxt 3 Frontend ───────────────────────────────────────────────────────────
+  # ── Nuxt 3 Frontend ────────────────────────────────────────────────────────
   frontend:
     build:
       context: ../frontend
       dockerfile: Dockerfile
-      # Use the full multi-stage build (runtime stage) for production
       target: runtime
     container_name: notabene_frontend
     restart: always
@@ -119,15 +124,16 @@ services:
     depends_on:
       - backend
     networks:
-      - notabene_net
+      - internal  # habla con backend directamente si hace falta
+      - web       # Traefik enruta desde aquí
     labels:
       - "traefik.enable=true"
-      # HTTPS route → frontend:3000
+      - "traefik.docker.network=web"
+      # HTTPS
       - "traefik.http.routers.notabene-app.rule=Host(`${DOMAIN}`)"
       - "traefik.http.routers.notabene-app.entrypoints=websecure"
-      - "traefik.http.routers.notabene-app.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.notabene-app.tls.certresolver=le"
       - "traefik.http.services.notabene-app.loadbalancer.server.port=3000"
-      - "traefik.http.routers.notabene-app.middlewares=security-headers@file"
       # HTTP → HTTPS redirect
       - "traefik.http.routers.notabene-http.rule=Host(`${DOMAIN}`)"
       - "traefik.http.routers.notabene-http.entrypoints=web"
@@ -135,10 +141,10 @@ services:
 
 # ── Networks ─────────────────────────────────────────────────────────────────
 networks:
-  notabene_net:
-    # Must already exist on the VPS (shared with the Traefik container)
-    external: true
-    name: notabene_net
+  web:
+    external: true   # Red global de Traefik — ya existe en el VPS
+  internal:
+    driver: bridge   # Red privada del stack — aislada de Traefik
 
 # ── Volumes ──────────────────────────────────────────────────────────────────
 volumes:
