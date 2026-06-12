@@ -79,19 +79,19 @@ services:
   # ── FastAPI Backend ───────────────────────────────────────────────────────────
   backend:
     build:
-      context: ../backend
+      context: backend
       dockerfile: Dockerfile
     container_name: notabene_backend
     restart: unless-stopped
     # Override prod CMD — use --reload for hot-reload in development
     command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-    env_file: ../.env
+    env_file: .env
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
     volumes:
       # Mount source for hot-reload; Dockerfile already installed dependencies
-      - ../backend:/app
+      - ./backend:/app
     ports:
       - "8000:8000"
     depends_on:
@@ -107,7 +107,7 @@ services:
   # ── Nuxt 3 Frontend ───────────────────────────────────────────────────────────
   frontend:
     build:
-      context: ../frontend
+      context: frontend
       dockerfile: Dockerfile
       # Use the deps stage so node_modules are pre-installed inside the image
       target: deps
@@ -115,14 +115,14 @@ services:
     restart: unless-stopped
     # Override prod CMD — use nuxt dev server with HMR
     command: npm run dev
-    env_file: ../.env
+    env_file: .env
     environment:
       NODE_ENV: development
       NUXT_HOST: "0.0.0.0"
       NUXT_PORT: "3000"
     volumes:
       # Mount source for HMR
-      - ../frontend:/app
+      - ./frontend:/app
       # Preserve container's node_modules (avoids host overwriting them)
       - frontend_node_modules:/app/node_modules
       # Preserve Nuxt build cache across restarts

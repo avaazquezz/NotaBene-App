@@ -77,11 +77,11 @@ services:
   # ── FastAPI Backend ────────────────────────────────────────────────────────
   backend:
     build:
-      context: ../backend
+      context: backend
       dockerfile: Dockerfile
     container_name: notabene_backend
     restart: always
-    env_file: ../.env
+    env_file: .env
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
@@ -113,12 +113,12 @@ services:
   # ── Nuxt 3 Frontend ────────────────────────────────────────────────────────
   frontend:
     build:
-      context: ../frontend
+      context: frontend
       dockerfile: Dockerfile
       target: runtime
     container_name: notabene_frontend
     restart: always
-    env_file: ../.env
+    env_file: .env
     environment:
       NODE_ENV: production
     depends_on:
