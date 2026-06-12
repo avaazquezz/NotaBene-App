@@ -1,53 +1,42 @@
 # NotaBene — AI Development Guide
 
-> **Purpose of this document:** This is the master reference for any AI assistant developing features for NotaBene. It contains every architectural decision, every convention, every schema, and every module specification in full detail. When developing any feature, read this document first. Follow it exactly. Do not deviate without explicit instruction.
+> **Purpose:** This is the master reference for any AI assistant developing NotaBene features. It contains every architectural decision, convention, schema, module specification, and business logic detail. When developing any feature, read this entire document first. Follow it exactly. Do not deviate.
 
 ---
 
-## 1. Project Overview
+## 1. Project Identity
 
-**NotaBene** is a digital laboratory notebook for scientific research teams. It is used by university researchers (primarily in Belgium — ULiège) to manage experiments, inventory, lab animals, protocols, alerts, and team collaboration in real-time.
+**NotaBene** is a digital laboratory notebook for scientific research teams at European universities (primarily ULiège, Belgium). Researchers use it to manage experiments, inventory, lab animals, protocols, alerts, and team collaboration — all in real-time.
 
-### Origin
-
-The application was originally built as a single monolithic HTML file (~7,300 lines, ~491KB) using Firebase (Auth + Firestore + client-side logic). It is now being rebuilt as a professional full-stack application with a proper backend, relational database, file storage, and real-time capabilities — all self-hosted and GDPR-compliant.
-
-### Core Principles
-
-1. **On-premise first** — Zero cloud dependency. All data stays on the server.
-2. **GDPR compliant by design** — Research data sovereignty for European institutions.
-3. **Real-time collaboration** — Multiple researchers work simultaneously in the same lab.
-4. **Feature parity** — Every feature from the original HTML must be replicated. Nothing is dropped.
-5. **Same visual identity** — The dark theme with cyan accents is preserved exactly.
+**Origin:** Rebuilt from a single 7,341-line HTML file using Firebase. Now a professional full-stack application — self-hosted, GDPR-compliant, zero cloud dependency.
 
 ---
 
-## 2. Tech Stack
+## 2. Tech Stack (Immutable)
 
-| Layer | Technology | Version | Purpose |
-|-------|-----------|---------|---------|
-| Frontend | Nuxt 3 (SSR) | 3.x | Vue 3 framework with server-side rendering |
-| State | Pinia | latest | Global state management |
-| i18n | @nuxtjs/i18n | latest | French + English internationalization |
-| CSS | Pure CSS + CSS variables | — | Migrated from original HTML design system |
-| Backend | FastAPI | 0.11x | Python async REST API + WebSocket |
-| ORM | SQLAlchemy (async) | 2.x | Database models and queries |
-| Migrations | Alembic | latest | Database schema versioning |
-| Validation | Pydantic v2 | latest | Request/response schemas |
-| Tests | pytest + httpx | latest | Backend endpoint testing |
-| Database | PostgreSQL | 16 | Relational data storage |
-| Cache / PubSub | Redis | 7 | JWT sessions + WebSocket pub/sub |
-| File Storage | MinIO | latest | S3-compatible object storage (on-premise) |
-| Reverse Proxy | Traefik | **v2.11** | HTTPS, routing, Let's Encrypt |
-| Containers | Docker Compose | latest | Service orchestration |
-| Auth | JWT (access + refresh) | — | Email/password authentication |
+| Layer | Technology | Version |
+|-------|-----------|---------|
+| Frontend | Nuxt 3 (SSR mode) | 3.x |
+| State management | Pinia | latest |
+| i18n | @nuxtjs/i18n | latest |
+| CSS | Pure CSS with CSS custom properties | — |
+| Backend | FastAPI | 0.11x |
+| ORM | SQLAlchemy (async) | 2.x |
+| Migrations | Alembic | latest |
+| Validation | Pydantic v2 | latest |
+| Tests | pytest + httpx | latest |
+| Database | PostgreSQL | 16 |
+| Cache / PubSub | Redis | 7 |
+| File storage | MinIO | latest |
+| Reverse proxy | Traefik | **v2.11 ONLY** |
+| Containers | Docker Compose | latest |
+| Auth | JWT (access + refresh tokens) | — |
 
-### Critical Constraints
-
+### Hard Constraints
 - **Traefik MUST be v2.11** — v3.x has a confirmed bug with Docker 29.x. Never upgrade.
-- **No Firebase** — Firebase has been completely removed. Zero Google Cloud dependency.
-- **No localStorage for auth** — JWT tokens are stored in httpOnly cookies or Pinia memory + refresh token rotation.
-- **Files NEVER go in the database** — All files (images, PDFs, data) go to MinIO. The database stores only the `minio_key` reference.
+- **Zero Firebase** — No Google Cloud dependency anywhere.
+- **Files NEVER in the database** — All files go to MinIO. DB stores only `minio_key` references.
+- **No localStorage for auth tokens** — Use httpOnly cookies or Pinia memory with refresh token rotation.
 
 ---
 
@@ -55,251 +44,84 @@ The application was originally built as a single monolithic HTML file (~7,300 li
 
 ```
 notabene/
-│
-├── frontend/                          # Nuxt 3 application
-│   ├── assets/
-│   │   └── css/
-│   │       ├── main.css               # Global CSS variables (--bg, --cyan, --surface, etc.)
-│   │       └── animations.css         # Keyframe animations (spin, pulse, circuit-bg)
+├── frontend/                     # Nuxt 3 (SSR)
+│   ├── assets/css/
+│   │   ├── main.css              # CSS variables from original HTML
+│   │   └── animations.css        # Keyframes: spin, pulse, circuit-bg
 │   ├── components/
-│   │   ├── ui/                        # Reusable UI primitives
-│   │   │   ├── AppModal.vue           # Base modal component (open/close, backdrop, ESC key)
-│   │   │   ├── AppBadge.vue           # Status badge (blue, green, red, yellow, grey)
-│   │   │   ├── AppButton.vue          # Button with loading state
-│   │   │   ├── AppTable.vue           # Sortable, filterable table
-│   │   │   ├── AppDropdown.vue        # Select dropdown with custom option support
-│   │   │   ├── AppFileUpload.vue      # Drag-and-drop + click file upload
-│   │   │   ├── AppToast.vue           # Toast notifications (success, error, warning)
-│   │   │   ├── AppConfirm.vue         # Confirmation dialog
-│   │   │   ├── AppEmptyState.vue      # Empty state with icon + message + action
-│   │   │   └── AppTagInput.vue        # Tag input with chips (for experiment tags)
-│   │   ├── layout/
-│   │   │   ├── TheSidebar.vue         # Sidebar with nav-grid icons + alert badge
-│   │   │   └── TheTopbar.vue          # Topbar with user info + team name + lang switch
-│   │   └── modules/
-│   │       ├── experiments/
-│   │       │   ├── ExperimentCard.vue
-│   │       │   ├── ExperimentModal.vue         # Create/edit experiment
-│   │       │   ├── ExperimentDetail.vue        # Full detail view with tabs
-│   │       │   ├── ExperimentNotes.vue         # Real-time notes panel
-│   │       │   ├── ExperimentResults.vue       # Results tab
-│   │       │   ├── ExperimentFiles.vue         # File attachments panel
-│   │       │   ├── ExperimentSteps.vue         # Protocol steps with checkboxes
-│   │       │   ├── ExperimentPdfImport.vue     # PDF drop zone + auto-fill
-│   │       │   ├── ExperimentVoiceInput.vue    # Speech-to-text for notes
-│   │       │   └── AntibodyTable.vue           # Antibodies/reactives sub-table
-│   │       ├── inventory/
-│   │       │   ├── InventoryTable.vue
-│   │       │   ├── InventoryModal.vue
-│   │       │   ├── OrdersTable.vue
-│   │       │   ├── OrderModal.vue
-│   │       │   └── InventoryAlerts.vue
-│   │       ├── animals/
-│   │       │   ├── AnimalsTable.vue
-│   │       │   └── AnimalModal.vue
-│   │       ├── protocols/
-│   │       │   ├── ProtocolGrid.vue
-│   │       │   ├── ProtocolModal.vue
-│   │       │   ├── ProtocolPreview.vue
-│   │       │   └── ProtocolImport.vue
-│   │       ├── team/
-│   │       │   ├── TeamMembers.vue
-│   │       │   ├── TeamCreate.vue
-│   │       │   ├── TeamJoin.vue
-│   │       │   └── TeamPermissions.vue
-│   │       ├── alerts/
-│   │       │   ├── AlertsList.vue
-│   │       │   ├── AlertCard.vue
-│   │       │   └── AlertModal.vue
-│   │       └── dashboard/
-│   │           ├── StatCards.vue
-│   │           ├── RecentExperiments.vue
-│   │           └── DashboardCharts.vue
-│   ├── composables/
-│   │   ├── useAuth.ts                 # Auth logic wrapping the Pinia store
-│   │   ├── useApi.ts                  # Configured fetch/ofetch with JWT headers
-│   │   ├── useWebSocket.ts            # WebSocket connection with auto-reconnect
-│   │   ├── useFileUpload.ts           # MinIO upload via backend API
-│   │   ├── useSpeechRecognition.ts    # Web Speech API wrapper
-│   │   └── usePdfParser.ts            # pdf.js wrapper for protocol auto-fill
-│   ├── pages/
-│   │   ├── auth.vue                   # Login + Signup (tabs)
-│   │   ├── index.vue                  # Dashboard
-│   │   ├── experiments/
-│   │   │   ├── index.vue              # Experiments list (filterable table)
-│   │   │   └── [id].vue              # Experiment detail (tabs: protocol, notes, results, files)
-│   │   ├── inventory.vue              # Inventory + Orders (tabs)
-│   │   ├── animals.vue                # Animal facility
-│   │   ├── protocols.vue              # Protocol library
-│   │   ├── team.vue                   # Team management
-│   │   ├── alerts.vue                 # Alerts center
-│   │   └── settings.vue               # User profile + language
-│   ├── stores/
-│   │   ├── auth.ts                    # User, tokens, login(), logout(), fetchMe()
-│   │   ├── team.ts                    # Team, members, permissions
-│   │   ├── experiments.ts             # Experiments CRUD + filters
-│   │   ├── inventory.ts               # Inventory + orders
-│   │   ├── animals.ts                 # Animals CRUD
-│   │   ├── protocols.ts               # Protocols CRUD
-│   │   └── alerts.ts                  # Alerts + unread count for sidebar badge
-│   ├── types/
-│   │   └── index.ts                   # All TypeScript interfaces
-│   ├── middleware/
-│   │   └── auth.ts                    # Route guard — redirect to /auth if not authenticated
-│   ├── plugins/
-│   │   └── api.ts                     # Global $api plugin (ofetch with base URL + auth headers)
-│   ├── locales/
-│   │   ├── fr.json                    # French translations (complete)
-│   │   └── en.json                    # English translations (complete)
-│   ├── public/
-│   │   └── favicon.ico
+│   │   ├── ui/                   # AppModal, AppBadge, AppButton, AppTable, AppDropdown,
+│   │   │                         # AppFileUpload, AppToast, AppConfirm, AppEmptyState, AppTagInput
+│   │   ├── layout/               # TheSidebar, TheTopbar
+│   │   └── modules/              # Per-module components (see each branch)
+│   ├── composables/              # useAuth, useApi, useWebSocket, useFileUpload,
+│   │                             # useSpeechRecognition, usePdfParser
+│   ├── pages/                    # File-based routing (see each branch)
+│   ├── stores/                   # Pinia: auth, team, experiments, inventory, animals,
+│   │                             # protocols, alerts
+│   ├── types/index.ts            # All TypeScript interfaces
+│   ├── middleware/auth.ts        # Route guard
+│   ├── plugins/api.ts            # Global $api (ofetch configured)
+│   ├── locales/                  # fr.json, en.json
 │   ├── nuxt.config.ts
-│   ├── Dockerfile
-│   ├── tsconfig.json
-│   └── package.json
-│
-├── backend/                           # FastAPI application
+│   └── Dockerfile
+├── backend/                      # FastAPI
 │   ├── app/
-│   │   ├── api/                       # Route handlers (one file per module)
-│   │   │   ├── auth.py
-│   │   │   ├── users.py
-│   │   │   ├── teams.py
-│   │   │   ├── experiments.py
-│   │   │   ├── notes.py               # Experiment notes (separate for clarity)
-│   │   │   ├── inventory.py
-│   │   │   ├── orders.py
-│   │   │   ├── animals.py
-│   │   │   ├── protocols.py
-│   │   │   ├── alerts.py
-│   │   │   ├── dashboard.py
-│   │   │   ├── files.py               # MinIO upload/download/delete
-│   │   │   └── ws.py                  # WebSocket endpoints
-│   │   ├── models/                    # SQLAlchemy ORM models
-│   │   │   ├── __init__.py            # Import all models here for Alembic
-│   │   │   ├── user.py
-│   │   │   ├── team.py
-│   │   │   ├── experiment.py
-│   │   │   ├── inventory.py
-│   │   │   ├── order.py
-│   │   │   ├── animal.py
-│   │   │   ├── protocol.py
-│   │   │   ├── alert.py
-│   │   │   └── refresh_token.py
-│   │   ├── schemas/                   # Pydantic v2 request/response schemas
-│   │   │   ├── auth.py
-│   │   │   ├── user.py
-│   │   │   ├── team.py
-│   │   │   ├── experiment.py
-│   │   │   ├── note.py
-│   │   │   ├── inventory.py
-│   │   │   ├── order.py
-│   │   │   ├── animal.py
-│   │   │   ├── protocol.py
-│   │   │   ├── alert.py
-│   │   │   ├── dashboard.py
-│   │   │   └── file.py
-│   │   ├── services/                  # Business logic layer
-│   │   │   ├── auth_service.py        # JWT creation, verification, password hashing
-│   │   │   ├── minio_service.py       # MinIO client: upload, presigned URL, delete
-│   │   │   ├── redis_service.py       # Redis client: pub/sub, cache
-│   │   │   ├── alert_engine.py        # Automatic alert generation logic
-│   │   │   └── ws_manager.py          # WebSocket connection manager + Redis pub/sub bridge
-│   │   ├── core/
-│   │   │   ├── config.py              # pydantic-settings: reads all env vars
-│   │   │   ├── database.py            # Async SQLAlchemy engine + sessionmaker
-│   │   │   ├── security.py            # bcrypt + JWT encode/decode helpers
-│   │   │   └── deps.py                # FastAPI Depends: get_db, get_current_user, get_team_member
-│   │   └── main.py                    # FastAPI app: CORS, routers, startup/shutdown events
+│   │   ├── api/                  # Route files (one per module)
+│   │   ├── models/               # SQLAlchemy models
+│   │   ├── schemas/              # Pydantic schemas
+│   │   ├── services/             # Business logic (auth, minio, redis, alerts, ws_manager)
+│   │   ├── core/                 # config, database, security, deps
+│   │   └── main.py
 │   ├── alembic/
-│   │   ├── versions/                  # Migration files
-│   │   └── env.py                     # Configured for async SQLAlchemy
 │   ├── tests/
-│   │   ├── conftest.py                # Test DB setup, test client, auth fixtures
-│   │   ├── test_auth.py
-│   │   ├── test_experiments.py
-│   │   ├── test_inventory.py
-│   │   └── test_teams.py
-│   ├── alembic.ini
 │   ├── requirements.txt
 │   └── Dockerfile
-│
 ├── docker/
-│   ├── docker-compose.yml             # Development (all services)
-│   ├── docker-compose.prod.yml        # Production (Traefik labels, no exposed ports)
+│   ├── docker-compose.yml
+│   ├── docker-compose.prod.yml
 │   └── traefik/
-│       ├── traefik.yml                # Static config: entrypoints, certresolver
-│       └── dynamic.yml                # Dynamic config: middlewares
-│
-├── .env.example                       # All environment variables documented
-├── .env                               # NEVER committed (.gitignore)
-├── .gitignore
-├── Makefile                           # dev, prod, rebuild, logs, migrate, test, backup
+├── .env.example
+├── Makefile
 └── README.md
 ```
 
 ---
 
-## 4. Database Schema (PostgreSQL 16)
+## 4. Complete Database Schema
 
-### Design Decisions
-- All primary keys are `UUID` (generated server-side via `gen_random_uuid()`)
-- All timestamps are `TIMESTAMPTZ` (timezone-aware)
-- Soft deletes are NOT used — hard deletes with `ON DELETE CASCADE` where appropriate
-- `JSONB` is used only for flexible structures (permissions, antibodies)
-- Arrays (`TEXT[]`) are used for tags
-
-### Complete Schema
+All primary keys are UUID. All timestamps are TIMESTAMPTZ. No soft deletes.
 
 ```sql
--- ============================================================
--- USERS
--- ============================================================
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) UNIQUE NOT NULL,
     name VARCHAR(255) NOT NULL,
-    role VARCHAR(100) DEFAULT 'Chercheur',      -- Chercheur, Technicien, PI, Étudiant
-    lab VARCHAR(255),                            -- Laboratory name
+    role VARCHAR(100) DEFAULT 'Chercheur',
+    lab VARCHAR(255),
     hashed_password VARCHAR(255) NOT NULL,
-    team_id UUID,                                -- FK added after teams table exists
+    team_id UUID,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ============================================================
--- TEAMS
--- ============================================================
 CREATE TABLE teams (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
-    invite_code VARCHAR(10) UNIQUE NOT NULL,     -- 6-char uppercase alphanumeric
+    invite_code VARCHAR(10) UNIQUE NOT NULL,
     created_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-ALTER TABLE users ADD CONSTRAINT fk_users_team
-    FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL;
+ALTER TABLE users ADD CONSTRAINT fk_users_team FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL;
 
--- ============================================================
--- TEAM MEMBERS (junction table with permissions)
--- ============================================================
 CREATE TABLE team_members (
     team_id UUID REFERENCES teams(id) ON DELETE CASCADE,
     user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-    permissions JSONB DEFAULT '{
-        "experiments": true,
-        "inventory": true,
-        "animals": true,
-        "protocols": true,
-        "alerts": true
-    }',
+    permissions JSONB DEFAULT '{"experiments":true,"inventory":true,"animals":true,"protocols":true,"alerts":true}',
     joined_at TIMESTAMPTZ DEFAULT NOW(),
     PRIMARY KEY (team_id, user_id)
 );
 
--- ============================================================
--- PROJECTS (experiment grouping)
--- ============================================================
 CREATE TABLE projects (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     team_id UUID REFERENCES teams(id) ON DELETE CASCADE NOT NULL,
@@ -309,22 +131,19 @@ CREATE TABLE projects (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ============================================================
--- EXPERIMENTS
--- ============================================================
 CREATE TABLE experiments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     team_id UUID REFERENCES teams(id) ON DELETE CASCADE NOT NULL,
     project_id UUID REFERENCES projects(id) ON DELETE SET NULL,
     title VARCHAR(500) NOT NULL,
-    type VARCHAR(255),                           -- Western Blot, qPCR, Immunofluorescence, etc.
+    type VARCHAR(255),
     goal TEXT,
     readout TEXT,
     description TEXT,
-    protocol_text TEXT,                           -- Full protocol as text
-    status VARCHAR(50) DEFAULT 'En cours',       -- En cours, Terminée, Suspendue, Brouillon
+    protocol_text TEXT,
+    status VARCHAR(50) DEFAULT 'En cours',
     tags TEXT[] DEFAULT '{}',
-    antibodies JSONB DEFAULT '[]',               -- [{type, name, supplier, species, dilution, channel, conditions}]
+    antibodies JSONB DEFAULT '[]',
     linked_protocol_id UUID,
     linked_protocol_name VARCHAR(255),
     created_by UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -332,12 +151,6 @@ CREATE TABLE experiments (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_experiments_team ON experiments(team_id);
-CREATE INDEX idx_experiments_status ON experiments(status);
-
--- ============================================================
--- EXPERIMENT STEPS (protocol checklist)
--- ============================================================
 CREATE TABLE exp_steps (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     exp_id UUID REFERENCES experiments(id) ON DELETE CASCADE NOT NULL,
@@ -348,49 +161,38 @@ CREATE TABLE exp_steps (
     completed_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_exp_steps_exp ON exp_steps(exp_id);
-
--- ============================================================
--- EXPERIMENT NOTES (real-time collaborative)
--- ============================================================
 CREATE TABLE exp_notes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     exp_id UUID REFERENCES experiments(id) ON DELETE CASCADE NOT NULL,
     author_id UUID REFERENCES users(id) ON DELETE SET NULL,
-    author_name VARCHAR(255) NOT NULL,           -- Denormalized for display speed
+    author_name VARCHAR(255) NOT NULL,
     text TEXT NOT NULL,
-    note_type VARCHAR(50) DEFAULT 'note',        -- 'note', 'result', 'incident'
+    note_type VARCHAR(50) DEFAULT 'note',
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_exp_notes_exp ON exp_notes(exp_id);
-
--- ============================================================
--- EXPERIMENT FILES (references to MinIO objects)
--- ============================================================
 CREATE TABLE exp_files (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     exp_id UUID REFERENCES experiments(id) ON DELETE CASCADE NOT NULL,
-    filename VARCHAR(500) NOT NULL,              -- Original filename
-    minio_key VARCHAR(1000) NOT NULL,            -- Full path in MinIO bucket
-    category VARCHAR(100) DEFAULT 'Autre',       -- Photo, Gel/Blot, Graphique, Fichier brut, Autre
+    filename VARCHAR(500) NOT NULL,
+    minio_key VARCHAR(1000) NOT NULL,
+    category VARCHAR(100) DEFAULT 'Autre',
     size_bytes BIGINT,
-    content_type VARCHAR(255),                   -- MIME type
+    content_type VARCHAR(255),
     uploaded_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ============================================================
--- PROTOCOLS
--- ============================================================
 CREATE TABLE protocols (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     team_id UUID REFERENCES teams(id) ON DELETE CASCADE NOT NULL,
     name VARCHAR(500) NOT NULL,
-    category VARCHAR(255),                       -- Biologie Moléculaire, Culture Cellulaire, etc.
+    category VARCHAR(255),
     description TEXT,
-    steps TEXT,                                  -- Full steps as text or JSON string
+    steps TEXT,
     tags TEXT[] DEFAULT '{}',
+    reagents TEXT,
+    conditions TEXT,
     archived BOOLEAN DEFAULT FALSE,
     usage_count INTEGER DEFAULT 0,
     created_by UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -398,38 +200,30 @@ CREATE TABLE protocols (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_protocols_team ON protocols(team_id);
-
--- ============================================================
--- INVENTORY
--- ============================================================
 CREATE TABLE inventory (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     team_id UUID REFERENCES teams(id) ON DELETE CASCADE NOT NULL,
     name VARCHAR(500) NOT NULL,
-    category VARCHAR(255),                       -- Réactif, Anticorps, Consommable, Milieu, Enzyme, Autre
+    category VARCHAR(255),
     supplier VARCHAR(255),
-    reference VARCHAR(255),                      -- Catalog/product reference
+    reference VARCHAR(255),
     quantity INTEGER DEFAULT 0,
-    threshold INTEGER DEFAULT 2,                 -- Alert threshold
-    location VARCHAR(255),                       -- Storage location in the lab
-    lot VARCHAR(255),                            -- Lot/batch number
+    unit VARCHAR(50),
+    threshold INTEGER DEFAULT 2,
+    location VARCHAR(255),
+    lot VARCHAR(255),
     batch VARCHAR(255),
-    conditions VARCHAR(255),                     -- Storage conditions (4°C, -20°C, RT, etc.)
+    conditions VARCHAR(255),
     date_reception DATE,
-    date_ouverture DATE,                         -- Opening date
+    date_ouverture DATE,
     date_expiry DATE,
-    status VARCHAR(50) DEFAULT 'Neuf',           -- Neuf, Ouvert, Proche péremption, Expiré
+    status VARCHAR(50) DEFAULT 'Neuf',
+    notes TEXT,
     created_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_inventory_team ON inventory(team_id);
-
--- ============================================================
--- ORDERS
--- ============================================================
 CREATE TABLE orders (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     team_id UUID REFERENCES teams(id) ON DELETE CASCADE NOT NULL,
@@ -438,62 +232,57 @@ CREATE TABLE orders (
     supplier VARCHAR(255),
     reference VARCHAR(255),
     quantity INTEGER DEFAULT 1,
+    unit VARCHAR(50),
     unit_price DECIMAL(10,2),
-    status VARCHAR(50) DEFAULT 'en_attente',     -- en_attente, commandé, reçu
-    urgency VARCHAR(50),                         -- normale, urgent, critique
-    notes TEXT,
-    ordered_at TIMESTAMPTZ,
+    status VARCHAR(50) DEFAULT 'a_commander',
+    urgency VARCHAR(50),
+    responsible VARCHAR(255),
+    order_date DATE,
+    delivery_date DATE,
     received_at TIMESTAMPTZ,
+    link VARCHAR(1000),
+    notes TEXT,
     created_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ============================================================
--- ANIMALS
--- ============================================================
 CREATE TABLE animals (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     team_id UUID REFERENCES teams(id) ON DELETE CASCADE NOT NULL,
-    animal_id VARCHAR(100) NOT NULL,             -- Lab identifier (e.g., M-001)
-    species VARCHAR(255),                        -- Souris, Rat, Zebrafish, Drosophile, etc.
-    sex VARCHAR(50),                             -- Mâle, Femelle, Inconnu
+    animal_id VARCHAR(100) NOT NULL,
+    species VARCHAR(255),
+    sex VARCHAR(50),
     genotype VARCHAR(500),
     cage VARCHAR(100),
+    colony VARCHAR(255),
     birth_date DATE,
     entry_date DATE,
-    status VARCHAR(50) DEFAULT 'Vivant',         -- Vivant, Euthanasié, Décès naturel, Transféré
+    status VARCHAR(50) DEFAULT 'Vivant',
+    usage VARCHAR(255),
     exp_id UUID REFERENCES experiments(id) ON DELETE SET NULL,
     notes TEXT,
     created_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_animals_team ON animals(team_id);
-
--- ============================================================
--- ALERTS
--- ============================================================
 CREATE TABLE alerts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     team_id UUID REFERENCES teams(id) ON DELETE CASCADE NOT NULL,
+    title VARCHAR(500),
     message TEXT NOT NULL,
-    level VARCHAR(50) DEFAULT 'info',            -- info, warning, critical
-    category VARCHAR(100),                       -- inventaire, expérience, animalerie, protocole, équipe, commande
-    source VARCHAR(100),                         -- Which module generated this
+    level VARCHAR(50) DEFAULT 'info',
+    priority VARCHAR(50) DEFAULT 'medium',
+    category VARCHAR(100),
+    source VARCHAR(100),
+    destinations UUID[] DEFAULT '{}',
     resolved BOOLEAN DEFAULT FALSE,
     resolved_at TIMESTAMPTZ,
     resolved_by UUID REFERENCES users(id) ON DELETE SET NULL,
-    target_users UUID[] DEFAULT '{}',            -- Specific users this alert targets (empty = whole team)
+    deadline DATE,
     created_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_alerts_team ON alerts(team_id);
-CREATE INDEX idx_alerts_resolved ON alerts(resolved);
-
--- ============================================================
--- REFRESH TOKENS (JWT rotation)
--- ============================================================
 CREATE TABLE refresh_tokens (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES users(id) ON DELETE CASCADE NOT NULL,
@@ -501,345 +290,252 @@ CREATE TABLE refresh_tokens (
     expires_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
-
-CREATE INDEX idx_refresh_tokens_user ON refresh_tokens(user_id);
-CREATE INDEX idx_refresh_tokens_token ON refresh_tokens(token);
 ```
 
 ---
 
-## 5. API Endpoints (Complete)
+## 5. CSS Design System (from original HTML)
 
-### Auth
-```
-POST   /api/auth/register          Body: {email, password, name, role?, lab?}
-                                   Returns: {access_token, refresh_token, user}
-POST   /api/auth/login             Body: {email, password}
-                                   Returns: {access_token, refresh_token, user}
-POST   /api/auth/refresh           Body: {refresh_token}
-                                   Returns: {access_token, refresh_token}
-POST   /api/auth/logout            Body: {refresh_token}
-                                   Returns: {message: "ok"}
-GET    /api/auth/me                Headers: Authorization: Bearer <token>
-                                   Returns: {user}
-PATCH  /api/auth/me                Body: {name?, role?, lab?}
-                                   Returns: {user}
-```
-
-### Teams
-```
-POST   /api/teams                  Body: {name}
-                                   Returns: {team} — auto-generates invite_code
-POST   /api/teams/join             Body: {invite_code}
-                                   Returns: {team}
-GET    /api/teams/me               Returns: {team, members[]}
-GET    /api/teams/:id/members      Returns: {members[]} with permissions
-PATCH  /api/teams/:id/members/:uid/permissions
-                                   Body: {permissions: {experiments: bool, ...}}
-DELETE /api/teams/:id/members/:uid Kick member (only team creator)
-POST   /api/teams/:id/leave        Current user leaves the team
-DELETE /api/teams/:id              Disband team (only creator, removes all members)
-```
-
-### Experiments
-```
-GET    /api/experiments             Query: ?project_id=&status=&search=&page=&limit=
-                                   Returns: {items[], total, page, pages}
-POST   /api/experiments             Body: {title, type?, goal?, ...all fields}
-                                   Returns: {experiment}
-GET    /api/experiments/:id         Returns: {experiment} with steps, notes, files
-PATCH  /api/experiments/:id         Body: partial update
-DELETE /api/experiments/:id
-PATCH  /api/experiments/:id/status  Body: {status}
-```
-
-### Experiment Steps
-```
-POST   /api/experiments/:id/steps          Body: {description, step_order}
-PATCH  /api/experiments/:id/steps/:sid/toggle
-                                           Returns: {step} — toggles completed
-DELETE /api/experiments/:id/steps/:sid
-```
-
-### Experiment Notes
-```
-GET    /api/experiments/:id/notes          Query: ?type=note|result|incident
-POST   /api/experiments/:id/notes          Body: {text, note_type}
-                                           → Also broadcasts via WebSocket
-DELETE /api/experiments/:id/notes/:nid
-```
-
-### Experiment Files
-```
-POST   /api/experiments/:id/files          Multipart upload → stored in MinIO
-                                           Returns: {file} with minio_key + presigned URL
-GET    /api/experiments/:id/files          Returns: {files[]}
-PATCH  /api/experiments/:id/files/:fid     Body: {category}
-DELETE /api/experiments/:id/files/:fid     Deletes from MinIO + DB
-```
-
-### Files (generic MinIO operations)
-```
-POST   /api/files/upload                   Multipart → MinIO
-                                           Returns: {minio_key, url, filename, size}
-GET    /api/files/:key/url                 Returns: {url} — presigned (15 min TTL)
-DELETE /api/files/:key                     Deletes from MinIO
-```
-
-### Inventory
-```
-GET    /api/inventory                      Query: ?category=&search=&status=
-POST   /api/inventory                      Body: {name, category, supplier, ...}
-GET    /api/inventory/:id
-PATCH  /api/inventory/:id
-DELETE /api/inventory/:id
-GET    /api/inventory/alerts               Returns items with low stock or near expiry
-```
-
-### Orders
-```
-GET    /api/orders                         Query: ?status=&search=
-POST   /api/orders                         Body: {product_name, supplier, quantity, ...}
-GET    /api/orders/:id
-PATCH  /api/orders/:id
-DELETE /api/orders/:id
-POST   /api/orders/:id/receive             Marks as received, updates inventory quantity
-```
-
-### Animals
-```
-GET    /api/animals                        Query: ?species=&status=&search=
-POST   /api/animals
-GET    /api/animals/:id
-PATCH  /api/animals/:id
-DELETE /api/animals/:id
-```
-
-### Protocols
-```
-GET    /api/protocols                      Query: ?category=&search=&archived=
-POST   /api/protocols
-GET    /api/protocols/:id
-PATCH  /api/protocols/:id
-DELETE /api/protocols/:id
-POST   /api/protocols/:id/archive          Toggles archived status
-POST   /api/protocols/:id/duplicate        Creates a copy
-POST   /api/experiments/:eid/link-protocol/:pid
-                                           Links a protocol to an experiment
-```
-
-### Alerts
-```
-GET    /api/alerts                         Query: ?level=&resolved=&category=
-POST   /api/alerts                         Body: {message, level, category, target_users[]}
-PATCH  /api/alerts/:id/resolve
-DELETE /api/alerts/:id
-GET    /api/alerts/count                   Returns: {unresolved: number} — for sidebar badge
-POST   /api/alerts/auto-check              Triggers automatic alert generation
-```
-
-### Dashboard
-```
-GET    /api/dashboard/stats                Returns: {
-                                             active_experiments: number,
-                                             low_stock_items: number,
-                                             live_animals: number,
-                                             pending_alerts: number,
-                                             experiments_by_status: {},
-                                             recent_experiments: [],
-                                             activity_last_30_days: []
-                                           }
-```
-
-### WebSocket
-```
-WS     /ws/experiments/:id                 Real-time: notes, step toggles, status changes
-WS     /ws/alerts                          Real-time: new alerts → sidebar badge update
-```
-
-### Health
-```
-GET    /api/health                         Returns: {status, db, redis, minio}
-```
-
----
-
-## 6. Authentication Flow
-
-### Registration
-1. Client sends `POST /api/auth/register` with `{email, password, name}`
-2. Backend validates email uniqueness
-3. Password is hashed with `bcrypt`
-4. User is created in PostgreSQL
-5. Access token (JWT, 60 min) + Refresh token (7 days) are generated
-6. Refresh token is stored in `refresh_tokens` table
-7. Both tokens returned to client
-
-### Login
-1. Client sends `POST /api/auth/login` with `{email, password}`
-2. Backend verifies password against stored bcrypt hash
-3. New access + refresh tokens generated
-4. Old refresh tokens for this user are cleaned up
-
-### Token Refresh
-1. Client sends `POST /api/auth/refresh` with `{refresh_token}`
-2. Backend validates refresh token exists in DB and is not expired
-3. Old refresh token is deleted (rotation)
-4. New access + refresh tokens generated and returned
-
-### Protected Routes
-1. Every API request includes `Authorization: Bearer <access_token>`
-2. `get_current_user` dependency decodes the JWT and fetches the user
-3. `get_team_member` dependency additionally verifies the user belongs to a team
-
-### JWT Payload
-```json
-{
-  "sub": "user-uuid",
-  "email": "user@example.com",
-  "exp": 1234567890,
-  "iat": 1234567890
+```css
+:root {
+  --bg: #0e1117;
+  --surface: #161b22;
+  --surface2: #1c2333;
+  --border: #2a3142;
+  --text: #e6edf3;
+  --text2: #8b949e;
+  --muted: #8b949e;
+  --cyan: #00e5ff;
+  --cyan-dim: rgba(0,229,255,.12);
+  --green: #3fb950;
+  --green-l: rgba(63,185,80,.12);
+  --red: #f85149;
+  --yellow: #d29922;
+  --blue: #58a6ff;
+  --blue-l: rgba(88,166,255,.12);
+  --purple: #bc8cff;
+  --purple-l: rgba(188,140,255,.12);
+  --orange: #f0883e;
+  --orange-l: rgba(240,136,62,.12);
 }
 ```
 
+Badge mappings: `.badge-blue` (En cours), `.badge-green` (Terminée/Neuf/Vivant), `.badge-red` (Suspendue/Expiré/Euthanasié), `.badge-yellow` (Proche péremption), `.badge-grey` (default), `.badge-purple` (categories).
+
 ---
 
-## 7. WebSocket Architecture
+## 6. Coding Conventions
 
-### Connection Flow
-1. Client connects to `ws://host/ws/experiments/{exp_id}?token=<jwt>`
-2. Backend validates the JWT from query param
-3. Connection is added to the `WSManager` for that experiment room
-4. Redis pub/sub channel `exp:{exp_id}` is subscribed
+- **Python:** snake_case everywhere. Type hints on every function. HTTPException with clear messages. Async throughout.
+- **Vue:** `<script setup lang="ts">`, PascalCase components, kebab-case pages, `<style scoped>`.
+- **Pinia stores:** `use{Module}Store` naming. Actions are async functions that call the API.
+- **API calls:** All go through `composables/useApi.ts` which auto-attaches the JWT header.
+- **Commits:** Conventional Commits: `feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`
+- **Branches:** `feature/{name}` → PR → merge to `main`. Always branch from latest `main`.
+- **i18n rule:** NEVER modify key names — only values.
 
-### Event Types
-```json
-// Note added
-{"event": "note_added", "data": {"id": "uuid", "text": "...", "author_name": "...", "note_type": "note", "created_at": "..."}}
+---
 
-// Step toggled
-{"event": "step_toggled", "data": {"step_id": "uuid", "completed": true, "completed_by": "User Name"}}
+## 7. Development Branches — Ultra-Detailed Specifications
 
-// Status changed
-{"event": "status_changed", "data": {"status": "Terminée"}}
+> **Each branch below is a complete implementation spec.** An AI assistant receiving this document should be able to implement any branch fully without additional questions. Dependencies between branches are strict — follow the order.
 
-// File added
-{"event": "file_added", "data": {"id": "uuid", "filename": "...", "category": "..."}}
+---
+
+### BRANCH 0: `feature/infra-docker`
+**Depends on:** nothing
+**Goal:** `make dev` starts all 5 services, all healthy.
+
+#### Files to create:
+
+**`docker/docker-compose.yml`** — 6 services:
+- `postgres` — image `postgres:16-alpine`, volume `postgres_data:/var/lib/postgresql/data`, healthcheck `pg_isready`
+- `redis` — image `redis:7-alpine`, command `redis-server --appendonly yes`, volume `redis_data:/data`, healthcheck `redis-cli ping`
+- `minio` — image `minio/minio:latest`, command `server /data --console-address ":9001"`, volume `minio_data:/data`, healthcheck `curl -f http://localhost:9000/minio/health/live`
+- `backend` — build from `../backend/Dockerfile`, depends_on postgres+redis+minio (service_healthy), env_file `../.env`
+- `frontend` — build from `../frontend/Dockerfile`, depends_on backend, env_file `../.env`
+- All on network `notabene_net`
+
+**`docker/docker-compose.prod.yml`** — Same but with Traefik labels:
+- `backend`: `Host(\`${DOMAIN}\`) && PathPrefix(\`/api\`)`, entrypoint `websecure`, certresolver `letsencrypt`, port 8000
+- `frontend`: `Host(\`${DOMAIN}\`)`, entrypoint `websecure`, certresolver `letsencrypt`, port 3000
+- Network `notabene_net` set as `external: true` (uses existing Traefik network on the VPS)
+
+**`Makefile`** — Targets: `dev`, `prod`, `rebuild`, `logs`, `shell-backend`, `shell-db`, `migrate`, `test`, `backup`, `down`
+
+**`.env.example`** — All variables: POSTGRES_*, REDIS_URL, MINIO_*, SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS, BACKEND_URL, FRONTEND_URL, ENVIRONMENT, DOMAIN, ACME_EMAIL
+
+**`.gitignore`** — `.env`, `__pycache__`, `node_modules`, `.nuxt`, `.output`, `*.pyc`, `.pytest_cache`, `postgres_data`, `redis_data`, `minio_data`
+
+**`backend/Dockerfile`** — Python 3.12-slim, pip install requirements.txt, CMD uvicorn app.main:app --host 0.0.0.0 --port 8000
+**`frontend/Dockerfile`** — node:20-alpine, npm install, npm run build, CMD node .output/server/index.mjs
+
+**Success criteria:** `make dev` → all containers healthy. `curl localhost:8000/api/health` returns 200. `curl localhost:3000` returns Nuxt HTML.
+
+---
+
+### BRANCH 1: `feature/backend-foundation`
+**Depends on:** Branch 0
+**Goal:** FastAPI running with PostgreSQL + Redis connection, all models created via Alembic.
+
+#### Backend files to create:
+
+**`backend/requirements.txt`:**
+```
+fastapi[standard]==0.115.0
+uvicorn[standard]==0.30.0
+sqlalchemy[asyncio]==2.0.35
+asyncpg==0.29.0
+alembic==1.13.2
+pydantic==2.9.0
+pydantic-settings==2.5.0
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.9
+redis==5.1.0
+minio==7.2.9
+httpx==0.27.0
+pytest==8.3.0
+pytest-asyncio==0.24.0
+apscheduler==3.10.4
+websockets==13.0
 ```
 
-### WSManager (backend)
+**`backend/app/core/config.py`:**
+- Class `Settings(BaseSettings)` with all env vars typed
+- `model_config = SettingsConfigDict(env_file=".env")`
+- Properties: `DATABASE_URL` → `postgresql+asyncpg://{user}:{password}@{host}:{port}/{db}`
+
+**`backend/app/core/database.py`:**
+- `create_async_engine(settings.DATABASE_URL)`
+- `async_sessionmaker` with `expire_on_commit=False`
+- `async def get_db()` generator for FastAPI Depends
+
+**`backend/app/core/security.py`:**
+- `pwd_context = CryptContext(schemes=["bcrypt"])` for hash/verify
+- `create_access_token(data: dict)` → JWT with exp
+- `create_refresh_token(data: dict)` → JWT with longer exp
+- `decode_token(token: str)` → payload or raise
+
+**`backend/app/core/deps.py`:**
+- `get_current_user` — extracts Bearer token, decodes JWT, queries user from DB
+- `get_team_member` — extends `get_current_user`, verifies user.team_id is not null
+
+**`backend/app/models/__init__.py`:** Import all models (required for Alembic)
+
+**`backend/app/models/`:** One file per table. Every model uses `mapped_column`, UUID primary key, relationships.
+
+**`backend/app/main.py`:**
 ```python
-class WSManager:
-    def __init__(self):
-        self.rooms: dict[str, list[WebSocket]] = {}
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-    async def connect(self, room_id: str, ws: WebSocket):
-        await ws.accept()
-        self.rooms.setdefault(room_id, []).append(ws)
+app = FastAPI(title="NotaBene API", version="1.0.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
-    async def disconnect(self, room_id: str, ws: WebSocket):
-        self.rooms[room_id].remove(ws)
+# Include routers
+# app.include_router(auth.router)  # added in branch 2
 
-    async def broadcast(self, room_id: str, message: dict):
-        for ws in self.rooms.get(room_id, []):
-            await ws.send_json(message)
+@app.get("/api/health")
+async def health():
+    return {"status": "ok"}
 ```
 
-### Client Composable (frontend)
-```typescript
-// composables/useWebSocket.ts
-export function useWebSocket(url: string) {
-  const ws = ref<WebSocket | null>(null)
-  const isConnected = ref(false)
-  let reconnectTimer: ReturnType<typeof setTimeout>
+**Alembic setup:**
+- `alembic init alembic`
+- Configure `alembic/env.py` for async with `run_async_migrations`
+- First migration: `alembic revision --autogenerate -m "initial schema"` creates ALL tables from section 4
 
-  function connect() {
-    ws.value = new WebSocket(url)
-    ws.value.onopen = () => { isConnected.value = true }
-    ws.value.onclose = () => {
-      isConnected.value = false
-      reconnectTimer = setTimeout(connect, 3000) // Auto-reconnect
-    }
-    ws.value.onmessage = (event) => {
-      const data = JSON.parse(event.data)
-      // Emit to Pinia store based on data.event
-    }
-  }
-
-  function disconnect() {
-    clearTimeout(reconnectTimer)
-    ws.value?.close()
-  }
-
-  return { connect, disconnect, isConnected }
-}
-```
+**Success criteria:** `make migrate` applies all tables. `GET /api/health` returns 200. `make shell-db` → `\dt` shows all 14 tables.
 
 ---
 
-## 8. MinIO File Storage
+### BRANCH 2: `feature/auth-backend`
+**Depends on:** Branch 1
+**Goal:** Complete authentication system with tests.
 
-### Bucket Structure
+#### Endpoints to implement:
+
+**`POST /api/auth/register`**
+- Body: `{email, password, name, role?, lab?}`
+- Validate: email format, password ≥ 6 chars, email not already registered
+- Hash password with bcrypt
+- Create user in DB
+- Generate access token (60 min) + refresh token (7 days)
+- Store refresh token in `refresh_tokens` table
+- Return: `{access_token, refresh_token, user: {id, email, name, role, lab}}`
+- Error messages (matching original HTML):
+  - Email duplicate: "Cet email est déjà utilisé."
+  - Weak password: "Mot de passe trop court (6 car. min)."
+  - Missing fields: "Veuillez remplir tous les champs."
+
+**`POST /api/auth/login`**
+- Body: `{email, password}`
+- Find user by email, verify password with bcrypt
+- Generate new tokens, store refresh token
+- Clean up expired refresh tokens for this user
+- Return: same as register
+- Error messages:
+  - User not found: "Aucun compte trouvé."
+  - Wrong password: "Email ou mot de passe incorrect."
+
+**`POST /api/auth/refresh`**
+- Body: `{refresh_token}`
+- Find token in DB, verify not expired
+- Delete old refresh token (rotation!)
+- Generate new access + refresh tokens
+- Store new refresh token
+- Return: `{access_token, refresh_token}`
+
+**`POST /api/auth/logout`**
+- Body: `{refresh_token}`
+- Delete refresh token from DB
+- Return: `{message: "ok"}`
+
+**`GET /api/auth/me`**
+- Requires: Bearer token
+- Return: `{id, email, name, role, lab, team_id, created_at}`
+
+**`PATCH /api/auth/me`**
+- Requires: Bearer token
+- Body: `{name?, role?, lab?}` — partial update
+- Return: updated user
+
+#### JWT Payload:
+```json
+{"sub": "user-uuid-string", "exp": 1234567890, "iat": 1234567890}
 ```
-notabene-files/
-├── experiments/
-│   └── {exp_id}/
-│       ├── {uuid}_{original_filename}
-│       └── ...
-└── protocols/
-    └── {proto_id}/
-        └── {uuid}_{original_filename}
-```
 
-### Upload Flow
-1. Frontend sends file via `POST /api/experiments/:id/files` (multipart/form-data)
-2. Backend generates a unique `minio_key`: `experiments/{exp_id}/{uuid}_{filename}`
-3. File is uploaded to MinIO using the `minio` Python client
-4. Metadata is saved in `exp_files` table (filename, minio_key, size, content_type)
-5. A presigned URL (15 min TTL) is generated and returned to the client
-
-### Allowed File Types
+#### Tests (`tests/test_auth.py`):
 ```python
-ALLOWED_TYPES = {
-    "application/pdf",
-    "image/png", "image/jpeg", "image/webp",
-    "text/csv", "text/plain",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",  # .xlsx
-}
-MAX_FILE_SIZE = 50 * 1024 * 1024  # 50 MB
+async def test_register_success(client)
+async def test_register_duplicate_email(client)
+async def test_register_missing_fields(client)
+async def test_register_weak_password(client)
+async def test_login_success(client)
+async def test_login_wrong_password(client)
+async def test_login_nonexistent_user(client)
+async def test_refresh_token_success(client)
+async def test_refresh_token_expired(client)
+async def test_protected_route_no_token(client)
+async def test_protected_route_valid_token(client)
+async def test_update_profile(client)
 ```
 
----
-
-## 9. Automatic Alert Engine
-
-The alert engine runs as a background task (APScheduler, every 6 hours) and generates alerts based on:
-
-### Inventory Alerts
-| Condition | Level | Message Pattern |
-|-----------|-------|----------------|
-| `quantity <= threshold` | `warning` | "Stock bas: {name} ({quantity} restant)" |
-| `date_expiry` within 7 days | `warning` | "Proche péremption: {name} expire le {date}" |
-| `date_expiry` is past | `critical` | "Expiré: {name} a expiré le {date}" |
-
-### Order Alerts
-| Condition | Level | Message Pattern |
-|-----------|-------|----------------|
-| Status `en_attente` for > 14 days | `warning` | "Commande en attente depuis 14j: {product}" |
-| Status `commandé` for > 30 days | `warning` | "Commande non reçue depuis 30j: {product}" |
-
-### Deduplication
-Before creating an alert, check if an identical unresolved alert already exists (same message + same team + resolved=false). If it does, skip creation.
+**Success criteria:** All 12 tests pass with `make test`.
 
 ---
 
-## 10. Internationalization (i18n)
+### BRANCH 3: `feature/auth-frontend`
+**Depends on:** Branch 2
+**Goal:** Working login/signup, protected routes, sidebar+topbar layout, i18n configured.
 
-### Configuration
+#### Nuxt config (`nuxt.config.ts`):
 ```typescript
-// nuxt.config.ts
 export default defineNuxtConfig({
-  modules: ['@nuxtjs/i18n'],
+  ssr: true,
+  modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
+  css: ['~/assets/css/main.css', '~/assets/css/animations.css'],
   i18n: {
     locales: [
       { code: 'fr', file: 'fr.json', name: 'Français' },
@@ -848,335 +544,576 @@ export default defineNuxtConfig({
     defaultLocale: 'fr',
     lazy: true,
     langDir: 'locales/',
-    strategy: 'no_prefix'  // No URL prefix — language is a user preference
+    strategy: 'no_prefix'
+  },
+  runtimeConfig: {
+    public: { apiBase: process.env.BACKEND_URL || 'http://localhost:8000' }
   }
 })
 ```
 
-### Key Naming Convention
+#### `assets/css/main.css`:
+Copy ALL CSS variables from section 5. Also copy the complete badge system, button styles, form input styles, modal styles, table styles, card styles, stat-card styles, and layout grid from the original HTML. This is the entire design system.
+
+#### `plugins/api.ts`:
+Configure `$fetch` (ofetch) with:
+- `baseURL` from runtime config
+- Auto-attach `Authorization: Bearer {token}` from auth store
+- On 401: attempt token refresh, retry request, or redirect to /auth
+
+#### `stores/auth.ts` (Pinia):
+```typescript
+State: { user, accessToken, refreshToken, isAuthenticated }
+Actions: login(email, password), register(email, password, name, role, lab),
+         logout(), refreshToken(), fetchMe()
+```
+
+#### `middleware/auth.ts`:
+- If no token in store → redirect to `/auth`
+- If token exists but user not loaded → call `fetchMe()`
+
+#### `pages/auth.vue`:
+Reproduce the EXACT login/signup UI from the original HTML:
+- Two tabs: "Connexion" / "Inscription"
+- Login form: email + password + error message area + "Se connecter" button
+- Signup form: name + email + password + role dropdown (Chercheur/Technicien/PhD/Postdoc/PI/Étudiant) + lab name + "Créer mon compte" button
+- Same dark theme, circuit-pattern background animation, NotaBene logo with microscope SVG icon
+- Error messages displayed inline (not alert/toast)
+- The signup role dropdown options: Chercheur, Technicien, PhD, Postdoc, PI, Étudiant
+
+#### `layouts/default.vue`:
+- Left sidebar (`TheSidebar.vue`) + Top bar (`TheTopbar.vue`) + main content slot
+- Sidebar: nav-grid with 8 icon buttons (dashboard, experiments, inventory, animals, protocols, team, alerts, settings)
+- Each nav-item has an SVG icon + label + optional badge (alerts count)
+- Sidebar collapses on mobile with hamburger toggle
+- Topbar: shows user avatar (initials), user name, team name, language toggle button (FR/EN)
+- Avatar = first letters of name, uppercased, on colored circle
+
+#### `locales/fr.json` and `locales/en.json`:
+Extract ALL translation keys from the original HTML. The original uses a `t()` function with keys like:
+- `nav_dashboard`, `nav_experiments`, `nav_inventory`, `nav_animals`, `nav_protocols`, `nav_team`, `nav_alerts`, `nav_settings`
+- `dash_stat_exp`, `dash_stat_inv`, `dash_stat_alerts`, `dash_stat_team`, `dash_in_progress`, `dash_low_stock`, `dash_total`, `dash_no_team`, `dash_no_exp_short`, `dash_no_alert`
+- `exp_col_title`, `exp_col_type`, `exp_col_status`, `exp_col_progress`, `exp_col_created`, `exp_no_result`, `exp_empty_create`
+- `inv_col_name`, `inv_col_cat`, `inv_col_supplier`, `inv_col_ref`, `inv_col_qty`, `inv_col_status`, `inv_col_expiry`, `inv_col_loc`, `inv_empty`, `inv_empty_add`, `inv_lot_label`
+- `anim_col_id`, `anim_col_species`, `anim_col_sex`, `anim_col_geno`, `anim_col_colony`, `anim_col_status`, `anim_col_usage`, `anim_col_cage`, `anim_col_notes`, `anim_empty`, `anim_empty_add`, `anim_add_title`, `anim_edit_title`
+- All alert, team, protocol, and settings keys
+
+**Success criteria:** Login works. Sidebar visible. Clicking nav items changes route. FR/EN toggle works. Unauthenticated access redirects to /auth. Logout clears state and redirects.
+
+---
+
+### BRANCH 4: `feature/teams`
+**Depends on:** Branch 3
+**Goal:** Full team management with invite codes and permissions.
+
+#### Backend endpoints:
+
+**`POST /api/teams`** — Create team
+- Body: `{name}`
+- Generate 6-character uppercase alphanumeric invite code: `Math.random().toString(36).substring(2,8).toUpperCase()` equivalent in Python
+- Create team, add creator to team_members with all permissions true
+- Update user's `team_id`
+- Return: `{team}` with code
+
+**`POST /api/teams/join`** — Join with code
+- Body: `{invite_code}`
+- Validate: code is 6 chars, exists in DB
+- Error if code not found: "Code invalide. Vérifiez et réessayez."
+- Add user to team_members with default permissions (all true)
+- Update user's `team_id`
+
+**`GET /api/teams/me`** — Current user's team + members
+- Return: `{team, members: [{id, name, email, role, lab, permissions}]}`
+
+**`PATCH /api/teams/:id/members/:uid/permissions`**
+- Body: `{permissions: {experiments: bool, inventory: bool, animals: bool, protocols: bool, alerts: bool}}`
+- Only team creator can change permissions
+
+**`DELETE /api/teams/:id/members/:uid`** — Kick member
+- Only team creator can kick. Cannot kick self.
+- Remove from team_members, set user's team_id to null
+
+**`POST /api/teams/:id/leave`** — Current user leaves
+- Remove from team_members, set team_id to null
+
+**`DELETE /api/teams/:id`** — Disband team
+- Only creator. Set ALL members' team_id to null. Delete team_members entries. Delete team.
+
+#### Frontend — `pages/team.vue`:
+
+**Empty state (no team):**
+Large SVG people icon + "Vous n'avez pas encore d'équipe" heading + description text + two buttons:
+- "Créer une équipe" → opens create modal (input: team name)
+- "Rejoindre avec un code" → opens join modal (input: 6-char code, error display area)
+
+**Team view (has team):**
+- Header: team name + action buttons (copy invite code, permissions button if creator, disband/leave button)
+- Invite code displayed in a styled code-box with copy button
+- Member grid: cards with avatar (initials on colored circle), name, email, role badge, lab, "📓 Voir cahier" button, "Retirer" button (only for creator, not for self)
+- Role badge colors: PhD=badge-blue, Postdoc=badge-purple, Technicien=badge-orange, PI=badge-green
+
+**Copy code:** Copies invite code to clipboard with confirmation message.
+
+**Success criteria:** Create team → get code → another user joins with code → both see each other → creator can kick → creator can disband.
+
+---
+
+### BRANCH 5: `feature/files-minio`
+**Depends on:** Branch 1
+**Goal:** File upload/download system via MinIO.
+
+#### Backend service — `services/minio_service.py`:
+```python
+class MinIOService:
+    def __init__(self):
+        self.client = Minio(settings.MINIO_HOST + ":" + settings.MINIO_PORT,
+                           access_key=settings.MINIO_ROOT_USER,
+                           secret_key=settings.MINIO_ROOT_PASSWORD,
+                           secure=False)
+        self.bucket = settings.MINIO_BUCKET
+
+    async def ensure_bucket(self):
+        if not self.client.bucket_exists(self.bucket):
+            self.client.make_bucket(self.bucket)
+
+    async def upload(self, file: UploadFile, prefix: str) -> dict:
+        key = f"{prefix}/{uuid4()}_{file.filename}"
+        data = await file.read()
+        self.client.put_object(self.bucket, key, io.BytesIO(data), len(data), content_type=file.content_type)
+        return {"minio_key": key, "filename": file.filename, "size": len(data), "content_type": file.content_type}
+
+    def get_presigned_url(self, key: str, expires=timedelta(minutes=15)) -> str:
+        return self.client.presigned_get_object(self.bucket, key, expires=expires)
+
+    def delete(self, key: str):
+        self.client.remove_object(self.bucket, key)
+```
+
+#### Endpoints:
+**`POST /api/files/upload`** — Multipart file upload
+- Validate: file type in allowed list (pdf, png, jpg, jpeg, webp, csv, xlsx, txt)
+- Validate: size ≤ 50MB
+- Upload to MinIO with prefix
+- Return: `{minio_key, filename, size, content_type, url}`
+
+**`GET /api/files/{key:path}/url`** — Get presigned URL (15 min)
+**`DELETE /api/files/{key:path}`** — Delete from MinIO
+
+#### MinIO bucket structure:
+```
+notabene-files/
+├── experiments/{exp_id}/{uuid}_{filename}
+└── protocols/{proto_id}/{uuid}_{filename}
+```
+
+**Success criteria:** Upload a PDF → get minio_key → get presigned URL → file downloads correctly → delete works.
+
+---
+
+### BRANCH 6: `feature/experiments`
+**Depends on:** Branches 4, 5
+**Goal:** Complete experiment management — THE LARGEST BRANCH.
+
+This is the most complex module. The original HTML has ~2000 lines dedicated to experiments.
+
+#### Backend endpoints:
+
+**`GET /api/experiments`**
+- Query params: `project_id`, `status`, `search`, `page` (default 1), `limit` (default 20)
+- Filter by current user's team_id
+- Search matches title, type, tags
+- Return: `{items: [], total, page, pages}`
+
+**`POST /api/experiments`**
+- Body: all experiment fields + `steps: [{description: str}]`
+- Create experiment + exp_steps in a single transaction
+- Auto-add history entry: `{event: "created", date, author}`
+- Return: created experiment with steps
+
+**`GET /api/experiments/:id`**
+- Return: experiment with all related data: steps, notes, files (with presigned URLs)
+- Verify user belongs to the same team
+
+**`PATCH /api/experiments/:id`**
+- Partial update. Track changes in history: compare old vs new for fields title, type, goal, status, tags. Generate diff string like "Titre: 'old' → 'new' | Statut: 'En cours' → 'Terminée'"
+
+**`DELETE /api/experiments/:id`**
+- Also delete all exp_steps, exp_notes, exp_files (+ MinIO objects) in cascade
+
+**`PATCH /api/experiments/:id/status`**
+- Body: `{status}` — one of: "Planifiée", "En cours", "Terminée", "Suspendue"
+- Status cycle (for quick toggle): Planifiée → En cours → Terminée → Suspendue → Planifiée
+
+**Steps:**
+- `PATCH /api/experiments/:id/steps/:sid/toggle` — Toggle completed. Set completed_by + completed_at. Broadcast via WebSocket.
+- Reorder steps not needed (fixed order from creation)
+
+**Notes:**
+- `GET /api/experiments/:id/notes?type=note|result|incident` — Filter by note_type
+- `POST /api/experiments/:id/notes` — Body: `{text, note_type}`. note_type is one of: "observation", "resultat", "incident", "ecart", "essai_rate". Auto-set author_name from current user. Broadcast new note via WebSocket.
+- Note type labels (FR): observation="Observation", resultat="Résultat", incident="Incident", ecart="Écart", essai_rate="Essai raté"
+- Note type badge colors: observation=badge-blue, resultat=badge-green, incident=badge-yellow, ecart=badge-red, essai_rate=badge-purple
+
+**Files:**
+- `POST /api/experiments/:id/files` — Multipart upload. Stores in MinIO under `experiments/{exp_id}/`. Creates exp_files record. Auto-guesses category from extension:
+  - png/jpg/jpeg/gif/svg → "Image"
+  - xlsx/xls/csv → "Calcul"
+  - pdf/docx/doc → "Protocole"
+  - default → "Autre"
+- `PATCH /api/experiments/:id/files/:fid` — Body: `{category}`. Categories: "Photo", "Gel/Blot", "Graphique", "Fichier brut", "Protocole", "Résultat", "Calcul", "Image", "Autre"
+- `DELETE /api/experiments/:id/files/:fid` — Delete from MinIO + DB
+
+#### WebSocket — `WS /ws/experiments/:id`:
+- Auth via query param: `?token=<jwt>`
+- Events broadcasted to all connected clients in the same experiment room:
+```json
+{"event": "note_added", "data": {note object}}
+{"event": "step_toggled", "data": {step_id, completed, completed_by}}
+{"event": "status_changed", "data": {status}}
+{"event": "file_added", "data": {file object}}
+```
+- Use Redis pub/sub channel `exp:{exp_id}` to bridge multiple backend instances
+
+#### Frontend pages:
+
+**`pages/experiments/index.vue`:**
+- Search bar with live filtering (by title and type)
+- Table with columns: Title (+ project name below + tag chips), Type (badge-grey), Status (clickable badge that cycles: Planifiée→En cours→Terminée→Suspendue), Progress (X/Y steps + progress bar), Created date, Delete button
+- Empty state: microscope SVG + "Aucune expérience" + "Créez votre première expérience"
+- "Nouvelle Expérience" button opens create modal
+
+**`ExperimentModal.vue` (create/edit):**
+This is a COMPLEX modal. From the original HTML it has:
+1. **PDF Import zone** — Drag-and-drop area at the top. Accepts PDF files. Uses pdf.js to parse text, then calls `autoFillFromText()` which:
+   - Extracts title from filename or first line
+   - Detects experiment type from keywords (Western Blot, RT-qPCR, PCR/Génotypage, RNAscope/FISH, Immunofluorescence/IF, Culture cellulaire, Dissection, Histologie, Whole Mount, ELISA, FACS)
+   - Extracts tags from "Tags: xxx yyy" lines
+   - Extracts goal from "Goal:" or "Objectif:" lines
+   - Extracts readout from "Read-out:" lines
+   - Extracts numbered steps (lines matching `/^\d+[\.)] /` or lab keywords like ajouter, mélanger, incuber, centrifuger, laver...)
+
+2. **Title** (required, placeholder "Western Blot – protéine X")
+3. **Project** (text input)
+4. **Type** dropdown: Western Blot, RT-qPCR, PCR/Génotypage, RNAscope/FISH, Immunofluorescence/IF, Culture cellulaire, Dissection/Collecte tissus, Histologie/Coupes, Whole Mount, ELISA, FACS/Flow Cytometry, Autre…
+   - When type changes, show template suggestion chip: "Charger protocole {type}"
+   - If type is IF/Western Blot/Whole Mount → show antibody table section
+5. **Goal** (textarea)
+6. **Read-out** (textarea)
+7. **Tags** (chip input: type + Enter/comma to add, Backspace to remove last)
+8. **Status** dropdown: Planifiée, En cours, Terminée, Suspendue
+9. **Protocol mode toggle**: "Étapes" (step builder) / "Texte libre" (textarea)
+   - Step builder: numbered rows with text input + delete button + "Ajouter une étape" button
+   - Text mode: plain textarea for full protocol text
+10. **Template system**: When user clicks "Charger protocole {type}", pre-fill steps from built-in templates. Templates exist for: Immunofluorescence/IF, Western Blot, RT-qPCR, PCR/Génotypage, RNAscope/FISH, Culture cellulaire, Dissection/Collecte tissus, Whole Mount. Each template has: predefined steps, goal text, readout text, and whether to show antibody rows.
+11. **Antibody table** (visible for IF/WB/Whole Mount): columns — Type (Primary/Secondary dropdown), Name, Supplier, Species, Dilution, Channel, Conditions. Add row button. Delete row button per row.
+12. **Description** (textarea)
+
+**`pages/experiments/[id].vue` — Experiment detail:**
+- Header: title + status dropdown (changes status on select) + meta chips (type, project, date, tags)
+- Goal/Read-out box (if exists)
+- Antibody table (if exists)
+- Description
+- **Tabs:** Protocol | Notes & Results | Files | Discussion (real-time)
+  - **Protocol tab:** Checklist of steps with checkboxes. Clicking a checkbox toggles completion and broadcasts via WebSocket. Shows "completed by {name}" when done. If protocol is text mode, shows formatted text block instead.
+  - **Notes tab:** List of notes in reverse chronological order. Each note shows: author name, note type badge (colored), text, timestamp. Input area at bottom: textarea + type dropdown (observation/resultat/incident/ecart/essai_rate) + submit button + voice dictation button.
+  - **Files tab:** Table with columns: Name (+ size), Type (extension badge), Category (dropdown to change), Date, Actions (view/download/delete). Upload area with drag-and-drop.
+  - **Discussion tab:** Real-time comments via WebSocket. Shows unread badge count.
+- **Voice dictation:** Button toggles Web Speech API (fr-FR). When recording, shows "🔴 Dictée en cours…". Interim results shown live. Final text appended to note input. Auto-restarts on silence. Error handling for denied microphone.
+- Edit button opens edit modal (same as create but pre-filled)
+- Delete button with confirmation
+
+#### Tests:
+```python
+async def test_create_experiment(authenticated_client)
+async def test_list_experiments_filters(authenticated_client)
+async def test_experiment_team_isolation(client)  # user A can't see user B's experiments
+async def test_toggle_step(authenticated_client)
+async def test_add_note(authenticated_client)
+async def test_upload_file_to_experiment(authenticated_client)
+async def test_change_status(authenticated_client)
+```
+
+**Success criteria:** Full CRUD. Steps toggle with WebSocket broadcast. Notes appear in real-time for two connected clients. Files upload to MinIO and display with presigned URLs. PDF import fills form fields. Voice dictation works in Chrome.
+
+---
+
+### BRANCH 7: `feature/inventory`
+**Depends on:** Branch 4
+**Goal:** Inventory + Orders with automatic alerts.
+
+#### Backend endpoints:
+
+**Inventory:**
+- `GET /api/inventory` — Query: `category`, `status`, `search`. Filter by team.
+- `POST /api/inventory` — All fields from schema. Auto-calculate status:
+  - If `date_expiry` is past → "Expiré"
+  - If `date_expiry` within 14 days → "Proche péremption"
+  - If `date_ouverture` exists → "Ouvert"
+  - Default → "Neuf"
+- `GET /api/inventory/:id`
+- `PATCH /api/inventory/:id` — Recalculate status on update
+- `DELETE /api/inventory/:id`
+- `GET /api/inventory/alerts` — Return items where `quantity <= threshold` OR `date_expiry` within 30 days
+
+**Orders:**
+- `GET /api/orders` — Query: `status`, `search`. Filter by team.
+- `POST /api/orders` — Statuses: "a_commander", "en_cours", "recu", "retard", "annule"
+- `PATCH /api/orders/:id`
+- `DELETE /api/orders/:id`
+- `POST /api/orders/:id/receive` — Body: `{quantity?, lot?, expiry?, location?}`. Mark order as "recu" with `received_at`. If quantity provided, find matching inventory item by name and add quantity.
+
+#### Frontend — `pages/inventory.vue`:
+
+**Three tabs:** Stock | Commandes | Alertes
+
+**Stock tab:**
+- Search bar
+- Table columns: Name (+conditions below), Category (badge-purple), Supplier, Reference (+lot in cyan), Quantity (badge-red if ≤threshold, badge-green otherwise), Status (Neuf=green, Ouvert=blue, Proche péremption=yellow, Expiré=red), Expiry date (colored by status), Location, Actions (edit/delete)
+- Inventory categories: Anticorps, Réactif, Consommable, Milieu, Enzyme, Autre…
+- Storage conditions: 4°C, -20°C, -80°C, RT (Room Temperature), sec, à l'abri de la lumière
+- "Ajouter un article" button opens create modal with fields: name, category dropdown, supplier, reference, lot, batch, quantity, threshold, date_reception, date_ouverture, date_expiry, conditions, location
+
+**Orders tab:**
+- Table columns: Article (+link), Supplier, Qty (+unit), Responsible, Order date, Delivery date, Status (styled chip), Actions (edit/receive/delete)
+- Status labels: a_commander="À commander", en_cours="En cours", recu="Reçu", retard="Retardé", annule="Annulé"
+- "Créer une commande" button opens modal with: article name, supplier, reference, quantity, unit, responsible, order date, expected delivery date, link (URL), comment, status dropdown
+- "✅ Reçu" button opens receive modal: confirm quantity, lot number, expiry, location → marks as received and updates inventory
+
+**Alerts tab:**
+- Shows auto-generated alerts from inventory: stock épuisé (qty=0, high priority), stock bas (qty≤threshold, medium), périmé (expired, critical), péremption proche (≤30 days, medium), commande en retard (overdue delivery, high)
+
+**Success criteria:** CRUD inventory + orders. Receiving an order updates inventory. Alerts tab shows correct auto-generated alerts.
+
+---
+
+### BRANCH 8: `feature/animals`
+**Depends on:** Branch 4
+**Goal:** Complete animal facility management.
+
+#### Backend:
+- `GET /api/animals` — Query: `species`, `status`, `search`. Filter by team.
+- `POST /api/animals` — All fields. Required: animal_id, species.
+- `GET /api/animals/:id`
+- `PATCH /api/animals/:id`
+- `DELETE /api/animals/:id`
+
+#### Frontend — `pages/animals.vue`:
+- Table columns: ID (+birth date), Species (badge-blue), Sex, Genotype (monospace), Colony, Status (Vivant=green, Euthanasié=red, Décès naturel=grey, Transféré=blue), Usage, Cage (monospace), Notes (truncated), Actions (edit/delete)
+- Species options: Souris, Rat, Zebrafish, Drosophile, C. elegans, Autre…
+- Sex options: Mâle, Femelle, Inconnu
+- Status options: Vivant, Euthanasié, Décès naturel, Transféré
+- Create/edit modal: animal_id, species dropdown (with "Autre…" custom input), sex dropdown, genotype, cage, colony, birth date, usage (linked experiment dropdown), status, notes
+- Empty state: "Aucun animal enregistré" + "Ajoutez votre premier animal"
+
+**Success criteria:** Full CRUD with all fields matching original HTML.
+
+---
+
+### BRANCH 9: `feature/protocols`
+**Depends on:** Branches 4, 6
+**Goal:** Protocol library with link-to-experiment.
+
+#### Backend:
+- `GET /api/protocols` — Query: `category`, `search`, `archived` (default false). Filter by team.
+- `POST /api/protocols` — Fields: name, category, description, steps (text), tags[], reagents, conditions
+- `PATCH /api/protocols/:id`
+- `DELETE /api/protocols/:id`
+- `POST /api/protocols/:id/archive` — Toggle archived boolean
+- `POST /api/protocols/:id/duplicate` — Create copy with name + " (copie)", reset usage_count, new timestamps
+- `POST /api/experiments/:eid/link-protocol/:pid` — Snapshot protocol content into experiment fields (linkedProtocolId, linkedProtocolName, description, steps, goal). Increment protocol's usage_count.
+
+#### Frontend — `pages/protocols.vue`:
+- Search bar + category filter dropdown + status filter (Actif/Archivé)
+- Grid of protocol cards (not table). Each card shows:
+  - Category/type label at top
+  - Protocol name (bold)
+  - Description (truncated)
+  - Tag chips (cyan)
+  - Footer: "Par {author}" + "{N} expérience(s)"
+  - Action buttons: Modifier, Dupliquer, Archiver, Supprimer
+- Create/edit modal: name, type/category, tags (comma-separated), description, steps (textarea, one per line), reagents, conditions
+- Import modal: file input (JSON or TXT) → preview → save
+- Protocol preview: opens new window with formatted HTML (name, type, author, description, steps as ordered list, reagents, conditions)
+- Link protocol modal (accessed from experiment detail): search protocols by name/type → click "Lier" to snapshot into experiment
+
+**Success criteria:** CRUD + archive/unarchive + duplicate + link to experiment (experiment gets protocol's steps).
+
+---
+
+### BRANCH 10: `feature/alerts`
+**Depends on:** Branches 7, 8
+**Goal:** Automatic + manual alert system.
+
+#### Backend:
+
+**Auto-alert engine (`services/alert_engine.py`):**
+Runs as APScheduler background task every 6 hours. Also callable via `POST /api/alerts/auto-check`.
+
+Logic (from original HTML `checkAutoAlerts` function):
+1. **Stock épuisé:** quantity = 0 → priority "high", icon 📦
+2. **Stock bas:** quantity ≤ threshold AND quantity > 0 → priority "medium", icon ⚠️
+3. **Expiré:** date_expiry < today → priority "critical", icon 🚫
+4. **Péremption proche:** date_expiry within 30 days → priority "medium", icon ⏰
+5. **Commande en retard:** status = "en_cours" AND delivery_date < today → priority "high", icon 🔄
+
+Deduplication: before creating, check if identical unresolved alert exists (same title + team + resolved=false). Skip if exists.
+
+**Manual alerts:**
+- `POST /api/alerts` — Body: `{title, message, level, priority, category, source, destinations[], deadline?}`
+  - Source options: inventaire, expérience, animalerie, protocole, équipe, commande
+  - Priority: low, medium, high, critical
+  - Destinations: array of user UUIDs (empty = whole team)
+  - Support @mentions: parse `@username` from message text
+- `PATCH /api/alerts/:id/resolve` — Set resolved=true, resolved_at, resolved_by
+- `DELETE /api/alerts/:id`
+- `GET /api/alerts` — Query: `level`, `resolved`, `category`
+- `GET /api/alerts/count` — `{unresolved: number}` for sidebar badge
+
+#### Frontend — `pages/alerts.vue`:
+
+**Two tabs:** Automatiques | Manuelles
+
+Each alert card shows: priority emoji (🔴 critical, 🟠 warning/high, 🔵 info/medium), message, category + date, resolve button (if not resolved) or "Résolu" label, delete button. Resolved alerts shown at 50% opacity.
+
+Manual alert creation modal: title, message (with @mention support), priority dropdown, source dropdown, destinations (member selector with chips + "Tous" button), deadline date
+
+Sidebar badge: shows count of unresolved alerts, updates in real-time via WebSocket.
+
+**WebSocket — `WS /ws/alerts`:**
+- Broadcasts to team members when new alert is created
+- Updates sidebar badge count without page reload
+
+**Success criteria:** Auto-alerts generate correctly from inventory data. Manual alerts with @mentions work. Sidebar badge updates in real-time.
+
+---
+
+### BRANCH 11: `feature/dashboard`
+**Depends on:** Branches 6, 7, 8, 10
+**Goal:** Dashboard with real KPIs and charts.
+
+#### Backend:
+**`GET /api/dashboard/stats`** — Returns:
 ```json
 {
-  "nav": {
-    "dashboard": "Tableau de bord",
-    "experiments": "Expériences",
-    "inventory": "Inventaire",
-    "animals": "Animalerie",
-    "protocols": "Protocoles",
-    "team": "Équipe",
-    "alerts": "Alertes",
-    "settings": "Paramètres"
-  },
-  "experiments": {
-    "title": "Mes Expériences",
-    "new": "Nouvelle Expérience",
-    "status": {
-      "en_cours": "En cours",
-      "terminee": "Terminée",
-      "suspendue": "Suspendue",
-      "brouillon": "Brouillon"
-    }
-  }
+  "total_experiments": 42,
+  "active_experiments": 12,
+  "total_inventory": 156,
+  "low_stock_items": 5,
+  "live_animals": 23,
+  "active_alerts": 8,
+  "total_alerts": 45,
+  "team_members": 6,
+  "team_name": "Lab Neurosciences",
+  "experiments_by_status": {"En cours": 12, "Terminée": 25, "Suspendue": 3, "Planifiée": 2},
+  "recent_experiments": [{id, title, type, status, created_at}],  // last 5
+  "recent_alerts": [{id, message, level, category, created_at}]   // last 4 unresolved
 }
 ```
 
-### Rule
-**Never modify key names in i18n files — only values.** Keys are referenced throughout the codebase.
+#### Frontend — `pages/index.vue` (dashboard):
+
+**Header:** "Bonjour, {firstName}" + current date formatted as "lundi 12 juin 2026" (fr-BE locale)
+
+**4 stat cards** (matching original HTML exactly):
+1. Experiments: icon (blue), total count, "{N} en cours" subtitle
+2. Inventory: icon (green), total count, "{N} stock faible" subtitle
+3. Alerts: icon (orange), active count, "{N} total" subtitle
+4. Team: icon (purple), member count, team name subtitle (or "Pas d'équipe")
+
+**Recent experiments section:** List of last 5 experiments, each clickable (navigates to detail). Shows title, type, status badge.
+
+**Recent alerts section:** Last 4 unresolved alerts with level emoji and message.
+
+**Charts (vue-chartjs or Chart.js via composable):**
+- Doughnut chart: experiments by status (blue=En cours, green=Terminée, red=Suspendue, grey=Planifiée)
+
+**Success criteria:** Dashboard shows real data from all modules. Charts render correctly.
 
 ---
 
-## 11. CSS Design System
+### BRANCH 12: `feature/settings`
+**Depends on:** Branch 3
+**Goal:** User profile editing + language persistence.
 
-### Global Variables (from original HTML)
-```css
-/* assets/css/main.css */
-:root {
-  --bg: #0e1117;
-  --surface: #161b22;
-  --surface2: #1c2333;
-  --border: #2a3142;
-  --text: #e6edf3;
-  --text2: #8b949e;
-  --cyan: #00e5ff;
-  --cyan-dim: rgba(0,229,255,.12);
-  --green: #3fb950;
-  --red: #f85149;
-  --yellow: #d29922;
-  --blue: #58a6ff;
-  --purple: #bc8cff;
-}
-```
+#### Frontend — `pages/settings.vue`:
+- Form fields: Name (text), Email (readonly), Role (dropdown: same options as signup), Lab (text)
+- Save button → `PATCH /api/auth/me`
+- Success message: "Profil mis à jour ✓" (disappears after 3 seconds)
+- Language section: FR/EN toggle switch
+- Language persisted in localStorage (key: `notabene_lang`)
 
-### Badge Classes
-```css
-.badge-blue   { background: rgba(88,166,255,.15); color: var(--blue); }
-.badge-green  { background: rgba(63,185,80,.15);  color: var(--green); }
-.badge-red    { background: rgba(248,81,73,.15);  color: var(--red); }
-.badge-yellow { background: rgba(210,153,34,.15); color: var(--yellow); }
-.badge-grey   { background: rgba(139,148,158,.15); color: var(--text2); }
-```
-
-### Scoped Styles
-Every Vue component uses `<style scoped>`. Global variables from `main.css` are accessible everywhere. Component-specific styles are scoped to avoid collisions.
+**Success criteria:** Profile updates persist. Language toggle works and persists.
 
 ---
 
-## 12. Coding Conventions
+### BRANCH 13: `feature/realtime-polish`
+**Depends on:** Branches 6, 10
+**Goal:** WebSocket reliability across all modules.
 
-### Backend (Python / FastAPI)
+- Auto-reconnect on disconnect (3 second delay, exponential backoff max 30s)
+- Visual indicator in topbar: green dot = connected, red dot = disconnected
+- WebSocket for alerts badge (real-time count update without page reload)
+- WebSocket for experiment notes (already done in branch 6, polish edge cases)
+- Handle race conditions: if two users toggle the same step simultaneously, last-write-wins with UI refresh from server state
 
-```python
-# Imports: stdlib → third-party → local, alphabetical within each group
-import uuid
-from datetime import datetime
-
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.deps import get_current_user, get_db
-from app.models.experiment import Experiment
-from app.schemas.experiment import ExperimentCreate, ExperimentResponse
-
-# Router naming
-router = APIRouter(prefix="/api/experiments", tags=["experiments"])
-
-# Endpoint pattern
-@router.post("/", response_model=ExperimentResponse, status_code=status.HTTP_201_CREATED)
-async def create_experiment(
-    data: ExperimentCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Create a new experiment for the current user's team."""
-    if not current_user.team_id:
-        raise HTTPException(status_code=400, detail="User must belong to a team")
-
-    experiment = Experiment(**data.model_dump(), team_id=current_user.team_id, created_by=current_user.id)
-    db.add(experiment)
-    await db.commit()
-    await db.refresh(experiment)
-    return experiment
-
-# Error handling: always use HTTPException with clear detail messages
-# Never return raw 500 errors — catch and wrap
-
-# Naming: snake_case for everything (functions, variables, files)
-# Type hints on every function signature
-```
-
-### Frontend (TypeScript / Vue 3)
-
-```vue
-<!-- Component template -->
-<script setup lang="ts">
-// Imports
-import { ref, onMounted } from 'vue'
-import { useExperimentsStore } from '~/stores/experiments'
-import type { Experiment } from '~/types'
-
-// Props & Emits
-const props = defineProps<{ experimentId: string }>()
-const emit = defineEmits<{ (e: 'updated', exp: Experiment): void }>()
-
-// Store
-const store = useExperimentsStore()
-
-// State
-const loading = ref(false)
-
-// Methods
-async function loadExperiment() {
-  loading.value = true
-  try {
-    await store.fetchExperiment(props.experimentId)
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(loadExperiment)
-</script>
-
-<template>
-  <div class="experiment-detail">
-    <!-- Template uses kebab-case for custom components -->
-    <app-badge :variant="statusColor(store.current?.status)" />
-  </div>
-</template>
-
-<style scoped>
-.experiment-detail {
-  /* Component-specific styles using global CSS variables */
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.5rem;
-}
-</style>
-```
-
-### Naming Conventions
-
-| Context | Convention | Example |
-|---------|-----------|---------|
-| Python files | snake_case | `auth_service.py` |
-| Python classes | PascalCase | `ExperimentCreate` |
-| Python functions/variables | snake_case | `get_current_user` |
-| Vue components | PascalCase | `ExperimentModal.vue` |
-| Vue pages | kebab-case | `experiments/index.vue` |
-| Pinia stores | camelCase with `use` prefix | `useExperimentsStore` |
-| Composables | camelCase with `use` prefix | `useWebSocket` |
-| CSS classes | kebab-case | `.experiment-card` |
-| API routes | kebab-case | `/api/experiments/:id/notes` |
-| DB columns | snake_case | `created_at`, `team_id` |
-| Git commits | Conventional Commits | `feat: add experiment notes endpoint` |
-| Git branches | feature/ prefix | `feature/experiments` |
-| Env vars | UPPER_SNAKE | `POSTGRES_PASSWORD` |
-
-### Git Workflow (GitHub Flow)
-```bash
-git checkout main
-git pull origin main
-git checkout -b feature/branch-name
-# develop...
-git add .
-git commit -m "feat: description"
-git push origin feature/branch-name
-# Open PR → review → merge → delete branch
-git checkout main && git pull origin main
-```
-
-### Commit Convention
-```
-feat:     New feature
-fix:      Bug fix
-refactor: Code change that neither fixes a bug nor adds a feature
-chore:    Build process, dependencies, config
-docs:     Documentation only
-test:     Adding or updating tests
-style:    Formatting, missing semicolons (no code change)
-```
+**Success criteria:** Kill and restart the backend → frontend reconnects automatically. Badge updates without reload.
 
 ---
 
-## 13. Development Branch Order
+### BRANCH 14: `feature/prod-hardening`
+**Depends on:** All branches
+**Goal:** Production-ready deployment on Hetzner VPS.
 
-**Each branch must be completed and merged before starting the next one. Dependencies are strict.**
+- `docker-compose.prod.yml`: no exposed ports except through Traefik. Backend and frontend only reachable via Traefik labels.
+- CORS: restrict to production domain only (remove wildcard `*`)
+- Rate limiting: `slowapi` on auth endpoints (5 requests/minute on login/register)
+- Health check endpoints on both backend (`/api/health`) and frontend
+- Backup script: `make backup` → `pg_dump` to `backups/` folder with timestamp
+- Security headers via Traefik middleware: X-Frame-Options, X-Content-Type-Options, Referrer-Policy
+- `.env` production values documented in `.env.example` with comments
+- `README.md` with full deployment instructions (see separate file)
 
-| # | Branch | Depends On | Estimated Effort |
-|---|--------|-----------|-----------------|
-| 0 | `feature/infra-docker` | nothing | 1 day |
-| 1 | `feature/backend-foundation` | #0 | 1 day |
-| 2 | `feature/auth-backend` | #1 | 1-2 days |
-| 3 | `feature/auth-frontend` | #2 | 2 days |
-| 4 | `feature/teams` | #3 | 2 days |
-| 5 | `feature/files-minio` | #1 | 1 day |
-| 6 | `feature/experiments` | #4, #5 | 5-7 days |
-| 7 | `feature/inventory` | #4 | 2-3 days |
-| 8 | `feature/animals` | #4 | 1-2 days |
-| 9 | `feature/protocols` | #4, #6 | 2 days |
-| 10 | `feature/alerts` | #7, #8 | 2 days |
-| 11 | `feature/dashboard` | #6, #7, #8, #10 | 1-2 days |
-| 12 | `feature/settings` | #3 | 0.5 day |
-| 13 | `feature/realtime-polish` | #6, #10 | 1-2 days |
-| 14 | `feature/prod-hardening` | all | 1-2 days |
-
-**Total estimated:** 6-8 weeks for one developer.
+**Success criteria:** `git clone` + `cp .env.example .env` + edit values + `make prod` + `make migrate` → app running on HTTPS with valid SSL cert.
 
 ---
 
-## 14. Testing Strategy
+## 8. Branch Dependency Graph
 
-### Backend Tests (pytest + httpx)
-
-```python
-# tests/conftest.py
-import pytest
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from app.main import app
-from app.core.database import get_db
-
-TEST_DB_URL = "postgresql+asyncpg://test:test@localhost:5433/notabene_test"
-
-@pytest.fixture
-async def client():
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-        yield ac
-
-@pytest.fixture
-async def authenticated_client(client):
-    """Register a user and return client with auth headers."""
-    resp = await client.post("/api/auth/register", json={
-        "email": "test@test.com", "password": "TestPass123!", "name": "Test User"
-    })
-    token = resp.json()["access_token"]
-    client.headers["Authorization"] = f"Bearer {token}"
-    yield client
+```
+0: infra-docker
+1: backend-foundation ← 0
+2: auth-backend ← 1
+3: auth-frontend ← 2
+4: teams ← 3
+5: files-minio ← 1
+6: experiments ← 4, 5
+7: inventory ← 4
+8: animals ← 4
+9: protocols ← 4, 6
+10: alerts ← 7, 8
+11: dashboard ← 6, 7, 8, 10
+12: settings ← 3
+13: realtime-polish ← 6, 10
+14: prod-hardening ← all
 ```
 
-### What to Test (Priority)
-1. **Auth:** Registration, login, token refresh, protected routes, duplicate email
-2. **Experiments:** CRUD, team isolation (user A can't see user B's experiments), status transitions
-3. **Teams:** Create, join, permissions, member removal
-4. **Inventory:** CRUD, alert generation on low stock
-5. **Files:** Upload, presigned URL generation, deletion
-
-### What NOT to Test
-- UI rendering (no frontend tests for now)
-- Third-party libraries (MinIO SDK, bcrypt)
+Branches 7, 8, 12 can be developed in parallel after branch 4.
+Branch 5 can be developed in parallel with branches 3 and 4.
 
 ---
 
-## 15. Deployment
+## 9. Estimated Timeline (1 developer)
 
-### Production (Hetzner VPS with existing Traefik v2.11)
-
-```bash
-# First deployment
-git clone https://github.com/YOUR_ORG/notabene.git
-cd notabene
-cp .env.example .env
-# Edit .env with production values
-docker network create traefik_net  # if not already existing
-make prod
-make migrate
-
-# Subsequent deployments
-git pull origin main
-make rebuild
-```
-
-### Backup
-```bash
-# PostgreSQL backup
-make backup
-# Runs: docker exec notabene_postgres pg_dump -U $POSTGRES_USER $POSTGRES_DB > backup_$(date +%Y%m%d).sql
-```
-
-### Monitoring
-- `GET /api/health` — checks PostgreSQL + Redis + MinIO connectivity
-- Docker healthchecks on all 5 services
-- `make logs` — tail all container logs
+| Week | Branches | Focus |
+|------|----------|-------|
+| 1 | 0, 1, 2, 3 | Infrastructure + auth (full stack) |
+| 2 | 4, 5 | Teams + MinIO |
+| 3-4 | 6 | Experiments (largest branch) |
+| 5 | 7, 8 | Inventory + Animals |
+| 6 | 9, 10, 11 | Protocols + Alerts + Dashboard |
+| 7 | 12, 13 | Settings + Realtime polish |
+| 8 | 14 | Production hardening + deploy |
 
 ---
 
-## 16. Security Checklist
-
-- [ ] Passwords hashed with bcrypt (never stored in plain text)
-- [ ] JWT access tokens expire in 60 minutes
-- [ ] Refresh tokens rotate on use (old token invalidated)
-- [ ] CORS restricted to production domain only
-- [ ] Rate limiting on auth endpoints (slowapi: 5 req/min on login)
-- [ ] File upload: type validation + size limit (50MB)
-- [ ] SQL injection prevented by SQLAlchemy ORM (parameterized queries)
-- [ ] XSS prevented by Vue 3's default template escaping
-- [ ] All API endpoints require authentication except `/api/auth/register`, `/api/auth/login`, `/api/health`
-- [ ] Team data isolation: users can only access their own team's data
-- [ ] No secrets in the repository — all in `.env` (gitignored)
-- [ ] MinIO presigned URLs expire in 15 minutes
-- [ ] Traefik handles HTTPS with Let's Encrypt certificates
-
----
-
-*Last updated: June 2026*
-*Stack: Nuxt 3 + FastAPI + PostgreSQL + Redis + MinIO + Docker + Traefik v2.11*
+*Last updated: June 2026 — Stack: Nuxt 3 + FastAPI + PostgreSQL + Redis + MinIO + Docker + Traefik v2.11*
