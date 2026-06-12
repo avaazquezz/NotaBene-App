@@ -1,0 +1,9 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# NotaBene Backend — Python dependencies
+# Branch 0: minimal bootstrap (health endpoint only)
+# Branch 1 will expand this with all production dependencies
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Web framework
+fastapi[standard]==0.115.0
+uvicorn[standard]==0.30.0
