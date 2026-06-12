@@ -61,33 +61,33 @@ logs-frontend: ## Stream frontend logs only
 
 # ─── Shells ───────────────────────────────────────────────────────────────────
 shell-backend: ## Open a bash shell inside the backend container
-	$(COMPOSE) exec backend bash
+	$(COMPOSE) exec -w /app backend bash
 
 shell-frontend: ## Open a sh shell inside the frontend container
-	$(COMPOSE) exec frontend sh
+	$(COMPOSE) exec -w /app frontend sh
 
 shell-db: ## Open psql inside the postgres container
 	$(COMPOSE) exec postgres sh -c 'psql -U $$POSTGRES_USER -d $$POSTGRES_DB'
 
 # ─── Database Migrations (Alembic) ────────────────────────────────────────────
 migrate: ## Apply all pending migrations (alembic upgrade head)
-	$(COMPOSE) exec backend alembic upgrade head
+	$(COMPOSE) exec -w /app backend alembic upgrade head
 
 migrate-down: ## Roll back the last migration
-	$(COMPOSE) exec backend alembic downgrade -1
+	$(COMPOSE) exec -w /app backend alembic downgrade -1
 
 migrate-history: ## Show full migration history
-	$(COMPOSE) exec backend alembic history --verbose
+	$(COMPOSE) exec -w /app backend alembic history --verbose
 
 migrate-create: ## Create a new migration (usage: make migrate-create MSG="add users table")
-	$(COMPOSE) exec backend alembic revision --autogenerate -m "$(MSG)"
+	$(COMPOSE) exec -w /app backend alembic revision --autogenerate -m "$(MSG)"
 
 # ─── Tests ────────────────────────────────────────────────────────────────────
 test: ## Run backend test suite
-	$(COMPOSE) exec backend pytest -v --tb=short
+	$(COMPOSE) exec -w /app backend pytest -v --tb=short
 
 test-cov: ## Run tests with coverage report
-	$(COMPOSE) exec backend pytest --cov=app --cov-report=term-missing -v
+	$(COMPOSE) exec -w /app backend pytest --cov=app --cov-report=term-missing -v
 
 # ─── Backup ───────────────────────────────────────────────────────────────────
 backup: ## Dump PostgreSQL database to backups/<timestamp>.sql
