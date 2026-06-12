@@ -59,3 +59,5 @@ Thumbs.db
 
 # ── Traefik ACME (TLS certificates — never commit) ─
 docker/traefik/acme/acme.json
+
+/.cursor/rules/
