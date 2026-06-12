@@ -1,13 +1,10 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# NotaBene API — main.py
-#
-# Branch 0: minimal bootstrap — health endpoint only.
-# Branch 1 will add: database, models, CORS restricted to ENVIRONMENT,
-#                    and all feature routers.
-# ─────────────────────────────────────────────────────────────────────────────
-
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.core.database import get_db
 
 app = FastAPI(
     title="NotaBene API",
@@ -26,8 +23,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ── Feature routers (added per branch) ───────────────────────────────────────
+# from app.api import auth, teams, experiments, ...
+# app.include_router(auth.router, prefix="/api")
+
 
 @app.get("/api/health", tags=["infrastructure"])
-async def health() -> dict:
-    """Liveness probe — returns 200 when the API process is running."""
-    return {"status": "ok", "service": "notabene-backend"}
+async def health(db: AsyncSession = Depends(get_db)) -> dict:
+    """Liveness + readiness probe — checks API process AND database connection."""
+    try:
+        await db.execute(text("SELECT 1"))
+        db_status = "ok"
+    except Exception as exc:
+        db_status = f"error: {exc}"
+
+    return {
+        "status": "ok" if db_status == "ok" else "degraded",
+        "database": db_status,
+        "environment": settings.ENVIRONMENT,
+    }
