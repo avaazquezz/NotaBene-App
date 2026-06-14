@@ -12,6 +12,7 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 from alembic import op
+from sqlalchemy.schema import DDL
 
 revision: str = "0001"
 down_revision: Union[str, None] = None
@@ -61,19 +62,21 @@ def upgrade() -> None:
     )
 
     # ── 4. team_members ───────────────────────────────────────────────────────
-    # Use raw SQL — sa.text() misinterprets :true as a bind parameter → NULL
-    op.execute("""
-        CREATE TABLE team_members (
-            team_id     UUID        NOT NULL,
-            user_id     UUID        NOT NULL,
-            permissions JSONB       NOT NULL
-                DEFAULT '{"experiments":true,"inventory":true,"animals":true,"protocols":true,"alerts":true}'::jsonb,
-            joined_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-            PRIMARY KEY (team_id, user_id),
-            FOREIGN KEY (team_id) REFERENCES teams  (id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users  (id) ON DELETE CASCADE
-        )
-    """)
+    # DDL() passes SQL verbatim — no bind-param interpolation, unlike text() or
+    # plain strings passed to op.execute() which both treat :true as $1 → NULL
+    op.execute(DDL(
+        "CREATE TABLE team_members ("
+        "  team_id     UUID        NOT NULL,"
+        "  user_id     UUID        NOT NULL,"
+        "  permissions JSONB       NOT NULL"
+        "    DEFAULT '{\"experiments\":true,\"inventory\":true,\"animals\":true"
+        ",\"protocols\":true,\"alerts\":true}'::jsonb,"
+        "  joined_at   TIMESTAMPTZ NOT NULL DEFAULT now(),"
+        "  PRIMARY KEY (team_id, user_id),"
+        "  FOREIGN KEY (team_id) REFERENCES teams (id) ON DELETE CASCADE,"
+        "  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE"
+        ")"
+    ))
 
     # ── 5. projects ───────────────────────────────────────────────────────────
     op.create_table(
