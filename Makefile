@@ -59,41 +59,46 @@ logs-backend: ## Stream backend logs only
 logs-frontend: ## Stream frontend logs only
 	$(COMPOSE) logs -f frontend
 
+# Use docker exec directly to avoid OCI CWD namespace issues with --project-directory
+EXEC_BACKEND  := docker exec -w /app notabene_backend
+EXEC_FRONTEND := docker exec -w /app notabene_frontend
+EXEC_POSTGRES := docker exec notabene_postgres
+
 # ─── Shells ───────────────────────────────────────────────────────────────────
 shell-backend: ## Open a bash shell inside the backend container
-	$(COMPOSE) exec backend bash
+	docker exec -it -w /app notabene_backend bash
 
 shell-frontend: ## Open a sh shell inside the frontend container
-	$(COMPOSE) exec frontend sh
+	docker exec -it -w /app notabene_frontend sh
 
 shell-db: ## Open psql inside the postgres container
-	$(COMPOSE) exec postgres sh -c 'psql -U $$POSTGRES_USER -d $$POSTGRES_DB'
+	docker exec -it notabene_postgres sh -c 'psql -U $$POSTGRES_USER -d $$POSTGRES_DB'
 
 # ─── Database Migrations (Alembic) ────────────────────────────────────────────
 migrate: ## Apply all pending migrations (alembic upgrade head)
-	$(COMPOSE) exec backend alembic upgrade head
+	$(EXEC_BACKEND) alembic upgrade head
 
 migrate-down: ## Roll back the last migration
-	$(COMPOSE) exec backend alembic downgrade -1
+	$(EXEC_BACKEND) alembic downgrade -1
 
 migrate-history: ## Show full migration history
-	$(COMPOSE) exec backend alembic history --verbose
+	$(EXEC_BACKEND) alembic history --verbose
 
 migrate-create: ## Create a new migration (usage: make migrate-create MSG="add users table")
-	$(COMPOSE) exec backend alembic revision --autogenerate -m "$(MSG)"
+	$(EXEC_BACKEND) alembic revision --autogenerate -m "$(MSG)"
 
 # ─── Tests ────────────────────────────────────────────────────────────────────
 test: ## Run backend test suite
-	$(COMPOSE) exec backend pytest -v --tb=short
+	$(EXEC_BACKEND) pytest -v --tb=short
 
 test-cov: ## Run tests with coverage report
-	$(COMPOSE) exec backend pytest --cov=app --cov-report=term-missing -v
+	$(EXEC_BACKEND) pytest --cov=app --cov-report=term-missing -v
 
 # ─── Backup ───────────────────────────────────────────────────────────────────
 backup: ## Dump PostgreSQL database to backups/<timestamp>.sql
 	@mkdir -p backups
 	@TIMESTAMP=$$(date +%Y%m%d_%H%M%S); \
-	$(COMPOSE) exec -T postgres sh -c \
+	docker exec notabene_postgres sh -c \
 		'pg_dump -U $$POSTGRES_USER $$POSTGRES_DB' \
 		> backups/notabene_$$TIMESTAMP.sql && \
 	echo "✅  Backup saved to backups/notabene_$$TIMESTAMP.sql"
