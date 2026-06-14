@@ -61,21 +61,19 @@ def upgrade() -> None:
     )
 
     # ── 4. team_members ───────────────────────────────────────────────────────
-    op.create_table(
-        "team_members",
-        sa.Column("team_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("permissions", postgresql.JSONB, nullable=False,
-                  server_default=sa.text(
-                      "'{\"experiments\":true,\"inventory\":true,"
-                      "\"animals\":true,\"protocols\":true,\"alerts\":true}'::jsonb"
-                  )),
-        sa.Column("joined_at", sa.DateTime(timezone=True),
-                  server_default=sa.func.now(), nullable=False),
-        sa.ForeignKeyConstraint(["team_id"], ["teams.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("team_id", "user_id"),
-    )
+    # Use raw SQL — sa.text() misinterprets :true as a bind parameter → NULL
+    op.execute("""
+        CREATE TABLE team_members (
+            team_id     UUID        NOT NULL,
+            user_id     UUID        NOT NULL,
+            permissions JSONB       NOT NULL
+                DEFAULT '{"experiments":true,"inventory":true,"animals":true,"protocols":true,"alerts":true}'::jsonb,
+            joined_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (team_id, user_id),
+            FOREIGN KEY (team_id) REFERENCES teams  (id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users  (id) ON DELETE CASCADE
+        )
+    """)
 
     # ── 5. projects ───────────────────────────────────────────────────────────
     op.create_table(
