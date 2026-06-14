@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.api import auth
 
 app = FastAPI(
     title="NotaBene API",
@@ -23,11 +24,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ── Feature routers (added per branch) ───────────────────────────────────────
-# from app.api import auth, teams, experiments, ...
-# app.include_router(auth.router, prefix="/api")
+# ── Routers ───────────────────────────────────────────────────────────────────
+app.include_router(auth.router, prefix="/api")
 
 
+# ── Health ────────────────────────────────────────────────────────────────────
 @app.get("/api/health", tags=["infrastructure"])
 async def health(db: AsyncSession = Depends(get_db)) -> dict:
     """Liveness + readiness probe — checks API process AND database connection."""
