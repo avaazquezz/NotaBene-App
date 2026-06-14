@@ -60,4 +60,4 @@ Thumbs.db
 # ── Traefik ACME (TLS certificates — never commit) ─
 docker/traefik/acme/acme.json
 
-/.cursor/rules/
+# .cursor/rules/ is intentionally tracked — project AI conventions

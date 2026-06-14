@@ -1,0 +1,62 @@
+---
+description: NotaBene i18n strategy — French primary, English secondary, browser-detected
+alwaysApply: true
+---
+
+# NotaBene — Language Strategy
+
+## Regla general
+- **Idioma principal:** Francés (`fr`)
+- **Idioma secundario:** Inglés (`en`)
+- La lengua se detecta automáticamente del navegador
+- Si el navegador está en francés → se muestra en francés
+- Cualquier otro idioma → inglés (fallback)
+- El usuario puede cambiar manualmente (persistido en cookie `notabene_lang`)
+
+## Backend (FastAPI)
+- Todos los mensajes de error de la API van **siempre en francés**
+- NO hay i18n en el backend — los mensajes son strings FR directamente en el código
+- Ejemplo correcto: `"Cet email est déjà utilisé."`
+- Ejemplo incorrecto: `"This email is already in use."`
+
+## Frontend (Nuxt 3 + @nuxtjs/i18n)
+
+### Configuración en `nuxt.config.ts`
+```typescript
+i18n: {
+  locales: [
+    { code: 'fr', file: 'fr.json', name: 'Français' },
+    { code: 'en', file: 'en.json', name: 'English' },
+  ],
+  defaultLocale: 'fr',
+  lazy: true,
+  langDir: 'locales/',
+  strategy: 'no_prefix',
+  detectBrowserLanguage: {
+    useCookie: true,
+    cookieKey: 'notabene_lang',
+    redirectOn: 'root',
+    fallbackLocale: 'en',
+  },
+}
+```
+
+### Archivos de traducción
+- `frontend/locales/fr.json` — todas las claves en francés (fuente de verdad)
+- `frontend/locales/en.json` — mismas claves en inglés
+- **NUNCA cambiar los nombres de las claves**, solo los valores
+- Las claves siguen el patrón: `nav_dashboard`, `exp_col_title`, `auth_login`, etc.
+
+### Uso en componentes
+```vue
+<script setup lang="ts">
+const { t } = useI18n()
+</script>
+<template>
+  <h1>{{ t('nav_dashboard') }}</h1>
+</template>
+```
+
+### Toggle manual
+- Botón FR/EN en el topbar → `setLocale('fr')` / `setLocale('en')`
+- Persiste en cookie `notabene_lang` (no localStorage)
