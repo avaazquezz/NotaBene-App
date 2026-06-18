@@ -1,22 +1,23 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+import uuid
 
+import bcrypt
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from app.core.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
 
 # ── Password ──────────────────────────────────────────────────────────────────
+# Using bcrypt directly (bypasses passlib's detect_wrap_bug which is
+# incompatible with bcrypt >= 4.0 and raises ValueError on long passwords).
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(12)).decode("utf-8")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
 # ── JWT ───────────────────────────────────────────────────────────────────────
@@ -26,6 +27,7 @@ def _build_payload(data: dict, expires_delta: timedelta) -> dict:
     payload = data.copy()
     payload["iat"] = now
     payload["exp"] = now + expires_delta
+    payload["jti"] = str(uuid.uuid4())  # unique per token — prevents duplicate JWTs when iat is the same second
     return payload
 
 
