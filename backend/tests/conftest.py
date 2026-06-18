@@ -1,99 +1,114 @@
 """
 Test infrastructure for NotaBene backend.
 
-Architecture:
-  - One isolated PostgreSQL database (notabene_test) created once per session.
-  - All ORM tables created at session start and dropped at session end.
-  - `db` fixture: a plain AsyncSession for direct DB assertions / setup.
-  - `client` fixture: AsyncClient whose get_db override creates a *fresh* session
-    per request — this prevents the asyncpg "another operation is in progress"
-    error that occurs when the same session is shared across async boundaries.
-  - Between tests, `db` truncates all tables for a clean slate.
+Key design decisions
+────────────────────
+1. NullPool on the test engine:
+   asyncpg's default pool binds connections to the event loop in which they
+   were first created.  With asyncio_mode=auto, each test function runs in its
+   *own* event loop, so a pooled connection from a session-scoped fixture would
+   be "from a different loop" when reused.  NullPool opens and closes a fresh
+   connection for every operation, eliminating that binding entirely.
+
+2. Sync session-scoped fixture for DB bootstrap:
+   Using asyncio.run() in a plain (non-async) session fixture creates a
+   temporary event loop just for the one-time setup work, completely decoupled
+   from pytest-asyncio's per-test loops.
+
+3. No Base.metadata.drop_all() in teardown:
+   users.team_id → teams  AND  teams.created_by → users  form a circular FK
+   that SQLAlchemy cannot resolve into a safe DROP order.  Tables in the test
+   database are left in place; create_all() is idempotent on subsequent runs.
+   Data is cleaned between tests via TRUNCATE … CASCADE.
 """
 from __future__ import annotations
 
+import asyncio
+
 import asyncpg
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
-import app.models  # noqa: F401 — registers all ORM models on Base.metadata
+import app.models  # noqa: F401 — ensures all ORM models are registered on Base.metadata
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
 
-# ── Test database config ──────────────────────────────────────────────────────
+# ── Test database ─────────────────────────────────────────────────────────────
 
 _TEST_DB = f"{settings.POSTGRES_DB}_test"
-_TEST_URL = settings.DATABASE_URL.replace(
-    f"/{settings.POSTGRES_DB}", f"/{_TEST_DB}"
-)
+_TEST_URL = settings.DATABASE_URL.replace(f"/{settings.POSTGRES_DB}", f"/{_TEST_DB}")
 
-_test_engine = create_async_engine(_TEST_URL, echo=False)
+# NullPool: no persistent connections, no event-loop binding across tests
+_test_engine = create_async_engine(_TEST_URL, poolclass=NullPool)
 _TestSession = async_sessionmaker(_test_engine, expire_on_commit=False)
 
-# Truncation order respects FK constraints (children before parents)
-_TRUNCATE_ORDER = (
-    "refresh_tokens, alerts, animals, orders, inventory, "
+_TRUNCATE_SQL = (
+    "TRUNCATE refresh_tokens, alerts, animals, orders, inventory, "
     "exp_files, exp_notes, exp_steps, experiments, protocols, "
-    "projects, team_members, users, teams"
+    "projects, team_members, users, teams CASCADE"
 )
 
 
-# ── Session-scoped: create DB + tables once per test run ─────────────────────
-# loop_scope="session" is required by pytest-asyncio >= 0.23 so this fixture
-# shares the same event loop as all other session-scoped async fixtures.
+# ── One-time setup (sync → no loop conflicts) ─────────────────────────────────
 
-@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
-async def _setup_test_db():
-    sys_conn = await asyncpg.connect(
-        user=settings.POSTGRES_USER,
-        password=settings.POSTGRES_PASSWORD,
-        host=settings.POSTGRES_HOST,
-        port=settings.POSTGRES_PORT,
-        database="postgres",
-    )
-    try:
-        await sys_conn.execute(f'CREATE DATABASE "{_TEST_DB}"')
-    except asyncpg.exceptions.DuplicateDatabaseError:
-        pass  # already exists from a previous run
-    finally:
-        await sys_conn.close()
+@pytest.fixture(scope="session", autouse=True)
+def _setup_test_db() -> None:
+    """Create the test DB and all ORM tables once per pytest session."""
 
-    async with _test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    async def _bootstrap() -> None:
+        sys_conn = await asyncpg.connect(
+            user=settings.POSTGRES_USER,
+            password=settings.POSTGRES_PASSWORD,
+            host=settings.POSTGRES_HOST,
+            port=settings.POSTGRES_PORT,
+            database="postgres",
+        )
+        try:
+            await sys_conn.execute(f'CREATE DATABASE "{_TEST_DB}"')
+        except asyncpg.exceptions.DuplicateDatabaseError:
+            pass
+        finally:
+            await sys_conn.close()
 
+        async with _test_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+    asyncio.run(_bootstrap())
     yield
-
-    async with _test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-    await _test_engine.dispose()
+    # No drop_all: circular FK users ↔ teams prevents SQLAlchemy from resolving
+    # the DROP order.  The test DB is reused across runs; create_all is idempotent.
 
 
-# ── Function-scoped: fresh session per test + cleanup afterwards ──────────────
+# ── Per-test: clean session + TRUNCATE on teardown ────────────────────────────
 
 @pytest_asyncio.fixture
 async def db() -> AsyncSession:
-    """Plain DB session for direct assertions / data setup inside tests."""
+    """Plain AsyncSession for direct DB assertions / data setup inside tests."""
     async with _TestSession() as session:
         yield session
-        await session.execute(text(f"TRUNCATE {_TRUNCATE_ORDER} CASCADE"))
+        await session.execute(text(_TRUNCATE_SQL))
         await session.commit()
 
 
-# ── HTTP client — get_db creates a NEW session per request ───────────────────
-# IMPORTANT: the override must create a fresh session on every call, not reuse
-# the `db` fixture's session. Sharing one AsyncSession between the test and the
-# ASGI handler causes asyncpg's "another operation is in progress" error.
+# ── Per-test: HTTP client with isolated get_db override ──────────────────────
 
 @pytest_asyncio.fixture
-async def client(db: AsyncSession) -> AsyncClient:  # noqa: ARG001 (db drives cleanup order)
-    async def _override_get_db():
+async def client(db: AsyncSession) -> AsyncClient:  # noqa: ARG001 — db drives teardown order
+    """
+    AsyncClient backed by the FastAPI ASGI app.
+    get_db is overridden to create a *fresh* session per request so that the
+    FastAPI handler never shares a connection with the test's `db` fixture.
+    """
+    async def _get_db():
         async with _TestSession() as session:
             yield session
 
-    app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_db] = _get_db
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
