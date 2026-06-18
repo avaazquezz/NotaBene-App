@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+import uuid
 
 import bcrypt
 from jose import JWTError, jwt
@@ -26,6 +27,7 @@ def _build_payload(data: dict, expires_delta: timedelta) -> dict:
     payload = data.copy()
     payload["iat"] = now
     payload["exp"] = now + expires_delta
+    payload["jti"] = str(uuid.uuid4())  # unique per token — prevents duplicate JWTs when iat is the same second
     return payload
 
 
