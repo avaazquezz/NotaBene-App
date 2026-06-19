@@ -3395,35 +3395,49 @@ Use this to verify nothing is missed before shipping.
 - [x] Receive order (updates inventory quantity)
 - [x] Alerts tab (auto-generated from stock/expiry/orders)
 
-### Animals — Backend ✅ / Frontend ❌
+### ✅ Animals — Backend ✅ / Frontend ✅
 - [x] Backend: animals, matings, litters, cohorts, stats, import, notes, weaning endpoints (api/animals.py — 20+ routes)
-- [ ] `pages/animals.vue` with 6-tab sub-navigation (Registre / Accouplements / Portées / Cohortes / Statistiques / Archivés)
-- [ ] `stores/animals.ts`
-- [ ] AnimalModal + AnimalDetailModal (with Fiche / Notes / Historique tabs)
-- [ ] Weaning alert chip + "Marquer comme sevré" (frontend side)
-- [ ] MatingModal + Accouplements view
-- [ ] LitterModal + Portées view (with animals table inside litter detail)
-- [ ] CohortModal + Cohortes view (add/remove animals, CSV export button)
-- [ ] AnimalStatsView (10 KPI cards + 4 Chart.js charts)
-- [ ] AnimalPickerModal (for linking animals in experiments)
-- [ ] Import wizard (3-step, same pattern as inventory)
-- [ ] Export stats CSV
+- [x] `pages/animals.vue` with 6-tab sub-navigation (Registre / Accouplements / Portées / Cohortes / Statistiques / Archivés)
+- [x] `stores/animals.ts`
+- [x] AnimalModal + AnimalDetailModal (with Fiche / Notes / Historique tabs)
+- [x] Weaning alert chip + "Marquer comme sevré" (frontend side)
+- [x] MatingModal + Accouplements view
+- [x] LitterModal + Portées view (with animals table inside litter detail)
+- [x] CohortModal + Cohortes view (add/remove animals, CSV export button)
+- [x] AnimalStatsView (10 KPI cards + 4 Chart.js charts)
+- [x] AnimalPickerModal (for linking animals in experiments)
+- [x] Import wizard (3-step, same pattern as inventory)
+- [x] Export stats CSV
 
-### Protocols
-- [ ] Create/edit/delete
-- [ ] Archive/unarchive
-- [ ] Duplicate
-- [ ] Preview in new window
-- [ ] Link to experiment (snapshot + usage_count++)
-- [ ] Import from TXT/JSON
+### ✅ Protocols
+- [x] Backend: schemas, repository, 11 API endpoints (api/protocols.py)
+- [x] `stores/protocols.ts` with full CRUD, tag/category filters, import
+- [x] `pages/protocols.vue` — grid/list toggle, debounced search, tag cloud, archived toggle
+- [x] ProtocolCard (category-colour-coded, badges, tag chips)
+- [x] ProtocolModal (3-tab form: General / Étapes / Réactifs)
+- [x] ProtocolPreview (numbered steps, reagents block, link/edit actions)
+- [x] ProtocolImportModal (JSON paste + manual table modes)
+- [x] Create/edit/delete + archive/unarchive + duplicate
+- [x] Link to experiment (snapshot + usage_count++)
+- [x] Import from JSON (max 500 rows)
+- [x] 22 backend tests
 
-### Alerts
-- [ ] Auto-alert engine (stock, expiry, orders)
-- [ ] Manual alerts with destinations
-- [ ] @mention parsing + mention sub-alerts
-- [ ] 5-tab filter (Toutes/Auto/Manuelles/Mentions/Résolues)
-- [ ] Resolve alert
-- [ ] Sidebar badge (real-time via WS)
+### ✅ Alerts
+- [x] `services/ws_manager.py` — WebSocket connection manager singleton (team-scoped broadcast)
+- [x] `services/alert_engine.py` — APScheduler 6h: inventory stock/expiry/expired + order overdue + animal weaning
+- [x] `schemas/alerts.py` — ManualAlertCreate, AlertOut, AlertPaginated, AlertStats
+- [x] `repositories/alert_repo.py` — list_for_team (5 tabs), stats aggregation, resolve, bulk_resolve_auto
+- [x] `api/alerts.py` — 6 REST endpoints + WebSocket /api/alerts/ws
+- [x] Auto-alert deduplication via SHA-256 alert_key (upsert, no duplicates)
+- [x] Manual alerts with destinations + mentions
+- [x] 5-tab filter (Toutes / Auto / Manuelles / Mentions / Résolues)
+- [x] Resolve alert (+ WS broadcast)
+- [x] `stores/alerts.ts` with WS event handler
+- [x] `pages/alerts.vue` — 5 tabs, level filter, pagination, stats badges
+- [x] AlertCard (level colour-coded, priority chip, resolve/delete actions)
+- [x] ManualAlertModal (create form with title/message/level/priority/category/deadline)
+- [x] i18n keys added (fr.json + en.json)
+- [x] 16 backend tests
 
 ### Dashboard
 - [ ] 4 stat cards (experiments, inventory, alerts, team)

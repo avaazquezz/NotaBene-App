@@ -321,17 +321,33 @@ export interface Protocol {
 export interface Alert {
   id: string
   team_id: string
-  type: string
-  title: string
+  title: string | null
   message: string
-  status: string
-  severity: string
-  source_id: string | null
-  source_type: string | null
-  mentioned_uids: string[] | null
-  resolved_by: string | null
+  level: 'info' | 'warning' | 'critical'
+  priority: 'low' | 'medium' | 'high' | 'critical'
+  category: string | null
+  source: string | null
+  destinations: string[]
+  type: 'auto' | 'manual'
+  alert_key: string | null
+  mentions: string[]
+  resolved: boolean
   resolved_at: string | null
+  resolved_by: string | null
+  deadline: string | null
+  created_by: string | null
   created_at: string
+}
+
+export interface AlertStats {
+  total: number
+  unresolved: number
+  critical: number
+  warning: number
+  info: number
+  auto: number
+  manual: number
+  mentions: number
 }
 
 export interface PaginatedResponse<T> {
