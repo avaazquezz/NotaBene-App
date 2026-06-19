@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.api import auth, inventory, teams, animals
+from app.api import auth, inventory, teams, animals, protocols
 from app.api.experiments import experiment_router, project_router
 from app.api.files import files_router
 from app.api.ws import ws_router
@@ -66,6 +66,7 @@ app.include_router(project_router)
 app.include_router(experiment_router)
 app.include_router(ws_router)
 app.include_router(animals.router)
+app.include_router(protocols.router)
 
 
 # ── Health ────────────────────────────────────────────────────────────────────

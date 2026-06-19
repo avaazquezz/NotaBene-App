@@ -1,0 +1,187 @@
+<script setup lang="ts">
+import type { Protocol } from '~/types'
+
+const props = defineProps<{ open: boolean; editProtocol: Protocol | null }>()
+const emit = defineEmits<{ close: []; saved: [p: Protocol] }>()
+const store = useProtocolsStore()
+
+const CATEGORIES = [
+  'Western Blot', 'ELISA', 'PCR', 'qPCR', 'RT-PCR',
+  'Immunofluorescence', 'IHC', 'FACS / Flow cytometry',
+  'Immunoprécipitation', 'Microscopie', 'Culture cellulaire',
+  'Procédure animale', 'Chirurgie', 'Génotypage',
+  'Extraction ADN/ARN', 'Séquençage', 'Clonage', 'CRISPR', 'Autre',
+]
+
+const form = reactive({
+  name: '', category: '' as string | null, description: '',
+  steps: '', reagents: '', conditions: '', tags: [] as string[],
+})
+const tagInput = ref('')
+const saving = ref(false); const error = ref('')
+const activeTab = ref<'general' | 'steps' | 'reagents'>('general')
+
+watch(() => props.open, v => {
+  if (!v) return
+  activeTab.value = 'general'; error.value = ''
+  if (props.editProtocol) {
+    Object.assign(form, {
+      name: props.editProtocol.name,
+      category: props.editProtocol.category || '',
+      description: props.editProtocol.description || '',
+      steps: props.editProtocol.steps || '',
+      reagents: props.editProtocol.reagents || '',
+      conditions: props.editProtocol.conditions || '',
+      tags: [...(props.editProtocol.tags || [])],
+    })
+  } else {
+    Object.assign(form, { name: '', category: '', description: '', steps: '', reagents: '', conditions: '', tags: [] })
+  }
+})
+
+function addTag() {
+  const t = tagInput.value.trim().toLowerCase()
+  if (t && !form.tags.includes(t) && form.tags.length < 20) {
+    form.tags.push(t); tagInput.value = ''
+  }
+}
+
+function removeTag(t: string) {
+  form.tags = form.tags.filter(x => x !== t)
+}
+
+function onTagKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag() }
+}
+
+async function save() {
+  if (!form.name.trim()) { error.value = 'Le nom est requis.'; return }
+  saving.value = true; error.value = ''
+  try {
+    const payload = {
+      name: form.name.trim(),
+      category: form.category || null,
+      description: form.description || null,
+      steps: form.steps || null,
+      reagents: form.reagents || null,
+      conditions: form.conditions || null,
+      tags: form.tags,
+    }
+    let saved: Protocol
+    if (props.editProtocol) saved = await store.updateProtocol(props.editProtocol.id, payload)
+    else saved = await store.createProtocol(payload)
+    emit('saved', saved)
+  } catch (e: any) {
+    error.value = e?.data?.detail || e?.message || 'Erreur lors de l\'enregistrement.'
+  } finally { saving.value = false }
+}
+</script>
+
+<template>
+<AppModal :open="open" :title="editProtocol ? 'Modifier le protocole' : 'Nouveau protocole'" width="720px" @close="$emit('close')">
+  <div class="modal-tabs">
+    <button v-for="tab in (['general', 'steps', 'reagents'] as const)" :key="tab"
+      :class="['mtab', { active: activeTab === tab }]"
+      @click="activeTab = tab">
+      {{ tab === 'general' ? '📋 Général' : tab === 'steps' ? '🔢 Étapes' : '🧪 Réactifs' }}
+    </button>
+  </div>
+
+  <form @submit.prevent="save">
+    <!-- Général -->
+    <div v-show="activeTab === 'general'" class="tab-pane">
+      <div class="field field-full">
+        <label>Nom du protocole <span class="required">*</span></label>
+        <input v-model="form.name" class="input" placeholder="ex: Western Blot Anti-tubuline" autofocus />
+      </div>
+      <div class="field">
+        <label>Catégorie</label>
+        <select v-model="form.category" class="input">
+          <option value="">— Sans catégorie —</option>
+          <option v-for="c in CATEGORIES" :key="c">{{ c }}</option>
+        </select>
+      </div>
+      <div class="field field-full">
+        <label>Description</label>
+        <textarea v-model="form.description" class="input textarea" rows="4"
+          placeholder="Objectif, contexte, conditions générales…" />
+      </div>
+      <div class="field field-full">
+        <label>Tags</label>
+        <div class="tags-input-wrap">
+          <div class="tags-list">
+            <span v-for="t in form.tags" :key="t" class="tag-chip">
+              {{ t }}
+              <button type="button" class="tag-rm" @click="removeTag(t)">×</button>
+            </span>
+          </div>
+          <input v-model="tagInput" class="tag-input" placeholder="Ajouter un tag…"
+            @keydown="onTagKeydown" @blur="addTag" />
+        </div>
+        <div class="field-hint">Appuyez sur Entrée ou virgule pour ajouter</div>
+      </div>
+    </div>
+
+    <!-- Étapes -->
+    <div v-show="activeTab === 'steps'" class="tab-pane">
+      <div class="field field-full">
+        <label>Étapes du protocole</label>
+        <div class="field-hint" style="margin-bottom:8px">Une étape par ligne. Utilisez des numéros pour ordonner : <code>1. Lyse les cellules</code></div>
+        <textarea v-model="form.steps" class="input textarea steps-area" rows="16"
+          placeholder="1. Lyse les cellules (RIPA buffer, 30 min sur glace)&#10;2. Centrifugation 12 000g, 10 min, 4°C&#10;3. Dosage protéique (Bradford)&#10;4. SDS-PAGE (12%)&#10;5. Transfert semi-sec sur membrane PVDF&#10;6. Blocking 5% lait / TBST, 1h RT&#10;7. Anticorps primaire O/N 4°C&#10;8. Lavages TBST (3 × 10 min)&#10;9. Anticorps secondaire HRP, 1h RT&#10;10. Révélation ECL" />
+        <div class="step-count-hint">
+          {{ (form.steps.split('\n').filter(l => l.trim()).length) }} étape(s) détectée(s)
+        </div>
+      </div>
+    </div>
+
+    <!-- Réactifs -->
+    <div v-show="activeTab === 'reagents'" class="tab-pane">
+      <div class="field field-full">
+        <label>Réactifs & matériel</label>
+        <textarea v-model="form.reagents" class="input textarea" rows="7"
+          placeholder="RIPA buffer (Sigma R0278)&#10;PVDF membrane&#10;PageRuler Prestained Protein Ladder&#10;Laemmli Sample Buffer 4x&#10;…" />
+      </div>
+      <div class="field field-full">
+        <label>Conditions & notes techniques</label>
+        <textarea v-model="form.conditions" class="input textarea" rows="5"
+          placeholder="Températures, durées, concentrations critiques…&#10;ex: Anticorps primaire 1:1000 dans 5% BSA/TBST, incubation O/N à 4°C" />
+      </div>
+    </div>
+
+    <div v-if="error" class="form-error">{{ error }}</div>
+    <div class="form-footer">
+      <button type="button" class="btn btn-ghost" @click="$emit('close')">Annuler</button>
+      <button type="submit" class="btn btn-blue" :disabled="saving">
+        {{ saving ? 'Enregistrement…' : editProtocol ? 'Modifier' : 'Créer le protocole' }}
+      </button>
+    </div>
+  </form>
+</AppModal>
+</template>
+
+<style scoped>
+.modal-tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:20px }
+.mtab { background:transparent; border:none; border-bottom:2px solid transparent; color:var(--text2); padding:8px 16px; cursor:pointer; font-size:13px; font-weight:600; font-family:inherit; transition:.15s }
+.mtab:hover { color:var(--text) }
+.mtab.active { color:var(--cyan); border-bottom-color:var(--cyan) }
+.tab-pane { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+.field { display:flex; flex-direction:column; gap:5px }
+.field-full { grid-column:1/-1 }
+label { font-size:12px; color:var(--text2); font-weight:600; letter-spacing:.2px }
+.required { color:var(--red) }
+.input { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:9px 12px; color:var(--text); font-size:13px; font-family:inherit; width:100%; box-sizing:border-box; transition:border-color .15s }
+.input:focus { outline:none; border-color:var(--cyan); background:var(--surface3) }
+.textarea { resize:vertical; min-height:80px; line-height:1.6 }
+.steps-area { font-family:monospace; font-size:13px; line-height:1.7 }
+.step-count-hint { font-size:11px; color:var(--muted); margin-top:4px; text-align:right }
+.tags-input-wrap { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:6px 8px; display:flex; flex-wrap:wrap; gap:6px; min-height:40px; align-items:center; cursor:text }
+.tags-input-wrap:focus-within { border-color:var(--cyan) }
+.tags-list { display:flex; flex-wrap:wrap; gap:4px }
+.tag-chip { background:var(--cyan-dim); color:var(--cyan); border-radius:12px; padding:2px 8px; font-size:12px; display:flex; align-items:center; gap:4px }
+.tag-rm { background:transparent; border:none; color:var(--cyan); cursor:pointer; font-size:14px; line-height:1; padding:0 2px }
+.tag-input { background:transparent; border:none; outline:none; color:var(--text); font-size:13px; font-family:inherit; min-width:100px; flex:1 }
+.field-hint { font-size:11px; color:var(--muted) }
+.form-error { grid-column:1/-1; background:rgba(255,59,59,.1); border:1px solid var(--red); border-radius:6px; padding:8px 12px; color:var(--red); font-size:13px; margin-top:6px }
+.form-footer { grid-column:1/-1; display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:16px; border-top:1px solid var(--border) }
+</style>
