@@ -1,0 +1,428 @@
+<script setup lang="ts">
+// ─────────────────────────────────────────────────────────────────────────────
+// NotaBene — TeamView.vue
+// Main team view: header with invite code, member grid with roles/permissions,
+// notebook access, kick member, danger zone (leave/disband)
+// ─────────────────────────────────────────────────────────────────────────────
+import type { TeamMember } from '~/types'
+import { useTeamStore } from '~/stores/team'
+import { useAuthStore } from '~/stores/auth'
+
+const { t } = useI18n()
+const teamStore = useTeamStore()
+const auth = useAuthStore()
+const router = useRouter()
+
+// ── Invite code copy ──
+const copied = ref(false)
+
+function copyCode() {
+  if (!teamStore.team?.invite_code) return
+  navigator.clipboard.writeText(teamStore.team.invite_code).catch(() => {
+    // Fallback
+    const input = document.createElement('input')
+    input.value = teamStore.team!.invite_code
+    document.body.appendChild(input)
+    input.select()
+    document.execCommand('copy')
+    document.body.removeChild(input)
+  })
+  copied.value = true
+  setTimeout(() => (copied.value = false), 2000)
+}
+
+// ── Permissions modal ──
+const permModalOpen = ref(false)
+const permTarget = ref<TeamMember | null>(null)
+
+function openPermModal(member: TeamMember) {
+  permTarget.value = member
+  permModalOpen.value = true
+}
+
+// ── Member notebook ──
+const nbOpen = ref(false)
+const nbMemberId = ref('')
+const nbMemberName = ref('')
+
+function openNotebook(member: TeamMember) {
+  nbMemberId.value = member.id
+  nbMemberName.value = member.name
+  nbOpen.value = true
+}
+
+// ── Kick member ──
+async function handleKick(member: TeamMember) {
+  if (!confirm(`${t('team_kick_confirm')}: ${member.name}?`)) return
+  await teamStore.kickMember(member.id)
+}
+
+// ── Leave / Disband ──
+const leaving = ref(false)
+const disbanding = ref(false)
+
+async function handleLeave() {
+  if (!confirm(t('team_leave_confirm'))) return
+  leaving.value = true
+  try {
+    await teamStore.leaveTeam()
+  } finally {
+    leaving.value = false
+  }
+}
+
+async function handleDisband() {
+  if (!confirm(t('team_disband_confirm'))) return
+  disbanding.value = true
+  try {
+    await teamStore.disbandTeam()
+  } finally {
+    disbanding.value = false
+  }
+}
+
+// ── Helpers ──
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/)
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  return name.slice(0, 2).toUpperCase()
+}
+
+function getRoleBadge(role: string): string {
+  const map: Record<string, string> = {
+    PI: 'green',
+    Postdoc: 'purple',
+    PhD: 'blue',
+    Chercheur: 'blue',
+    Technicien: 'orange',
+    'Étudiant': 'yellow',
+  }
+  return map[role] || 'grey'
+}
+
+// Check if the current user can see another member's notebook
+function canViewNotebook(memberId: string): boolean {
+  if (teamStore.isCreator) return true
+  const grants = teamStore.team?.access_grants || {}
+  const myId = auth.user?.id
+  if (!myId) return false
+  return (grants[myId] || []).includes(memberId)
+}
+
+const confirmDeleteOpen = ref(false)
+const confirmAction = ref<'leave' | 'disband' | null>(null)
+
+function openConfirm(action: 'leave' | 'disband') {
+  confirmAction.value = action
+  confirmDeleteOpen.value = true
+}
+</script>
+
+<template>
+  <div class="team-view">
+    <!-- Header -->
+    <div class="tv-header">
+      <div>
+        <h1 class="tv-name">{{ teamStore.team?.name }}</h1>
+        <div class="tv-meta">
+          <span class="tv-members">{{ teamStore.memberCount }} {{ t('team_members_count') }}</span>
+          <AppBadge v-if="teamStore.isCreator" variant="green">PI</AppBadge>
+        </div>
+      </div>
+      <div class="tv-actions">
+        <!-- Invite code -->
+        <div class="code-box">
+          <span class="code-label">{{ t('team_invite_code_label') }}</span>
+          <div class="code-value-row">
+            <code>{{ teamStore.team?.invite_code }}</code>
+            <button class="btn btn-sm btn-outline" @click="copyCode">
+              {{ copied ? '✓' : t('team_copy_code') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Member grid -->
+    <div class="tv-section">
+      <h3 class="tv-section-title">{{ t('team_members_title') }}</h3>
+      <div class="tv-grid">
+        <div
+          v-for="member in teamStore.members"
+          :key="member.id"
+          class="tv-card"
+          :class="{ 'is-self': member.id === auth.user?.id }"
+        >
+          <div class="tv-card-top">
+            <div class="tv-avatar">{{ getInitials(member.name) }}</div>
+            <div class="tv-info">
+              <div class="tv-member-name">{{ member.name }}</div>
+              <div class="tv-member-email">{{ member.email }}</div>
+            </div>
+            <AppBadge :variant="getRoleBadge(member.role)">
+              {{ member.role }}
+            </AppBadge>
+          </div>
+
+          <div v-if="member.lab" class="tv-lab">
+            {{ member.lab }}
+          </div>
+
+          <div class="tv-card-actions">
+            <button
+              v-if="canViewNotebook(member.id) && member.id !== auth.user?.id"
+              class="btn btn-sm btn-outline"
+              @click="openNotebook(member)"
+            >
+              📓 {{ t('team_view_notebook') }}
+            </button>
+            <button
+              v-if="teamStore.isCreator"
+              class="btn btn-sm btn-outline"
+              @click="openPermModal(member)"
+            >
+              ⚙ {{ t('team_permissions') }}
+            </button>
+            <button
+              v-if="teamStore.isCreator && member.id !== auth.user?.id"
+              class="btn btn-sm btn-red"
+              @click="handleKick(member)"
+            >
+              🚫 {{ t('team_kick') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Danger zone -->
+    <div class="tv-section danger-zone">
+      <h3 class="tv-section-title danger-title">{{ t('team_danger_zone') }}</h3>
+      <div class="danger-actions">
+        <button
+          class="btn btn-red"
+          :disabled="leaving"
+          @click="openConfirm('leave')"
+        >
+          {{ leaving ? t('general_loading') : t('team_leave') }}
+        </button>
+        <button
+          v-if="teamStore.isCreator"
+          class="btn btn-red"
+          :disabled="disbanding"
+          @click="openConfirm('disband')"
+        >
+          {{ disbanding ? t('general_loading') : t('team_disband') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Confirm dialog -->
+    <AppModal
+      :open="confirmDeleteOpen"
+      :title="t('general_confirm')"
+      @close="confirmDeleteOpen = false"
+    >
+      <p style="margin-bottom: var(--spacing-md, 16px); color: var(--text2);">
+        {{ confirmAction === 'leave' ? t('team_leave_confirm') : t('team_disband_confirm') }}
+      </p>
+      <template #footer>
+        <button class="btn btn-outline" @click="confirmDeleteOpen = false">
+          {{ t('general_cancel') }}
+        </button>
+        <button
+          class="btn btn-red"
+          @click="confirmAction === 'leave' ? handleLeave() : handleDisband(); confirmDeleteOpen = false"
+        >
+          {{ t('general_yes') }}
+        </button>
+      </template>
+    </AppModal>
+
+    <!-- Permissions modal -->
+    <TeamPermissionsModal
+      :open="permModalOpen"
+      :member="permTarget"
+      @close="permModalOpen = false"
+    />
+
+    <!-- MemberNotebook modal -->
+    <MemberNotebook
+      :open="nbOpen"
+      :member-id="nbMemberId"
+      :member-name="nbMemberName"
+      @close="nbOpen = false"
+    />
+  </div>
+</template>
+
+<style scoped>
+.team-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg, 24px);
+}
+
+.tv-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-md, 16px);
+}
+
+.tv-name {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--white);
+}
+
+.tv-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm, 8px);
+  margin-top: 4px;
+}
+
+.tv-members {
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.tv-actions {
+  display: flex;
+}
+
+.code-box {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-md, 8px);
+  padding: 10px 14px;
+}
+
+.code-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.code-value-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm, 8px);
+  margin-top: 4px;
+}
+
+.code-value-row code {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 18px;
+  letter-spacing: 0.15em;
+  color: var(--cyan);
+  background: var(--cyan-dim);
+  padding: 2px 10px;
+  border-radius: 4px;
+}
+
+.tv-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: var(--spacing-sm, 12px);
+}
+
+.tv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--spacing-sm, 12px);
+}
+
+.tv-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 12px);
+  padding: var(--spacing-md, 16px);
+  transition: border-color 0.15s;
+}
+
+.tv-card:hover {
+  border-color: var(--border2);
+}
+
+.tv-card.is-self {
+  border-color: var(--cyan-dim);
+}
+
+.tv-card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm, 10px);
+  margin-bottom: var(--spacing-sm, 8px);
+}
+
+.tv-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--cyan-dim), var(--purple-l));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cyan);
+  flex-shrink: 0;
+}
+
+.tv-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.tv-member-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-member-email {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-lab {
+  font-size: 12px;
+  color: var(--text2);
+  margin-bottom: var(--spacing-sm, 10px);
+  padding-left: 50px;
+}
+
+.tv-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Danger zone */
+.danger-zone {
+  background: var(--surface);
+  border: 1px solid rgba(255, 77, 109, 0.2);
+  border-radius: var(--radius-lg, 12px);
+  padding: var(--spacing-md, 16px);
+}
+
+.danger-title {
+  color: var(--red) !important;
+}
+
+.danger-actions {
+  display: flex;
+  gap: var(--spacing-sm, 10px);
+}
+</style>
