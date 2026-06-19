@@ -1,0 +1,107 @@
+<script setup lang="ts">
+import type { Animal } from '~/types'
+defineProps<{ open: boolean }>()
+const emit = defineEmits<{ close: []; selected: [ids: string[]] }>()
+
+const { $api } = useNuxtApp()
+const api = $api as ReturnType<typeof $fetch.create>
+
+const search = ref(''); const results = ref<Animal[]>([]); const loading = ref(false)
+const selected = ref<Set<string>>(new Set())
+
+let timer: ReturnType<typeof setTimeout> | null = null
+watch(search, () => {
+  if (timer) clearTimeout(timer)
+  timer = setTimeout(doSearch, 300)
+})
+
+async function doSearch() {
+  if (!search.value.trim()) { results.value = []; return }
+  loading.value = true
+  try {
+    const res = await api<{ items: Animal[] }>(`/api/animals?search=${encodeURIComponent(search.value)}&limit=20`)
+    results.value = res.items
+  } finally { loading.value = false }
+}
+
+function toggle(id: string) {
+  if (selected.value.has(id)) selected.value.delete(id)
+  else selected.value.add(id)
+}
+
+function confirm() {
+  if (selected.value.size === 0) return
+  emit('selected', [...selected.value])
+  selected.value = new Set(); search.value = ''; results.value = []
+}
+
+function onClose() {
+  selected.value = new Set(); search.value = ''; results.value = []
+  emit('close')
+}
+
+function trackingVariant(s: string) {
+  if (['Disponible', 'Génotype confirmé'].includes(s)) return 'green'
+  if (['En expérience', 'Réservé'].includes(s)) return 'blue'
+  return 'grey'
+}
+</script>
+
+<template>
+<AppModal :open="open" title="Ajouter des animaux à la cohorte" width="580px" @close="onClose">
+  <div class="picker-search">
+    <input v-model="search" class="input" placeholder="Rechercher par ID, génotype, cage…" autofocus />
+  </div>
+  <div v-if="loading" class="loading-state">Recherche…</div>
+  <div v-else-if="search && !results.length" class="empty-inline">Aucun résultat.</div>
+  <div v-else-if="!search" class="empty-inline">Tapez pour rechercher des animaux.</div>
+  <div v-else class="results-list">
+    <div v-for="a in results" :key="a.id"
+      :class="['result-item', { selected: selected.has(a.id) }]"
+      @click="toggle(a.id)">
+      <div class="result-check">
+        <span v-if="selected.has(a.id)" class="check-on">✓</span>
+        <span v-else class="check-off"></span>
+      </div>
+      <div class="result-info">
+        <div class="result-id">{{ a.animal_id || a.tmp_id || a.id.slice(0,8) }}</div>
+        <div class="result-meta">
+          <span>{{ a.species }}</span>
+          <span v-if="a.sex"> · {{ a.sex }}</span>
+          <span v-if="a.genotype"> · <code>{{ a.genotype }}</code></span>
+          <span v-if="a.cage"> · 🏠{{ a.cage }}</span>
+        </div>
+      </div>
+      <AppBadge :variant="trackingVariant(a.tracking_status)">{{ a.tracking_status }}</AppBadge>
+    </div>
+  </div>
+  <div v-if="selected.size > 0" class="selection-footer">
+    <span class="text-muted text-sm">{{ selected.size }} animal(s) sélectionné(s)</span>
+    <button class="btn btn-blue btn-sm" @click="confirm">Ajouter à la cohorte</button>
+  </div>
+  <template #footer>
+    <button class="btn btn-ghost" @click="onClose">Fermer</button>
+  </template>
+</AppModal>
+</template>
+
+<style scoped>
+.picker-search { margin-bottom:12px }
+.input { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:8px 10px; color:var(--text); font-size:13px; font-family:inherit; width:100%; box-sizing:border-box }
+.input:focus { outline:none; border-color:var(--cyan) }
+.loading-state, .empty-inline { text-align:center; color:var(--muted); padding:32px; font-size:13px }
+.results-list { display:flex; flex-direction:column; gap:4px; max-height:320px; overflow-y:auto }
+.result-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; cursor:pointer; border:1px solid transparent; transition:.15s }
+.result-item:hover { background:var(--surface2) }
+.result-item.selected { background:var(--cyan-dim); border-color:var(--cyan) }
+.result-check { width:20px; height:20px; border-radius:50%; border:2px solid var(--border); display:flex; align-items:center; justify-content:center; flex-shrink:0 }
+.result-item.selected .result-check { background:var(--cyan); border-color:var(--cyan) }
+.check-on { color:#000; font-size:12px; font-weight:700 }
+.result-info { flex:1 }
+.result-id { font-weight:600; font-size:13px }
+.result-meta { font-size:12px; color:var(--text2) }
+.result-meta code { font-family:monospace; font-size:11px; color:var(--cyan) }
+.selection-footer { display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid var(--border) }
+.text-muted { color:var(--text2) }
+.text-sm { font-size:12px }
+</style>

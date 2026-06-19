@@ -1,0 +1,136 @@
+<script setup lang="ts">
+import type { AnimalStats } from '~/stores/animals'
+defineProps<{ stats: AnimalStats | null; loading: boolean }>()
+
+function pct(n: number, total: number) {
+  if (!total) return 0
+  return Math.round((n / total) * 100)
+}
+
+function barColor(label: string) {
+  const m: Record<string, string> = {
+    'Vivant': 'var(--green)', 'Euthanasié': 'var(--red)', 'Décédé': 'var(--grey)',
+    'Transféré': 'var(--cyan)', 'Disponible': 'var(--green)', 'En expérience': 'var(--cyan)',
+    'À sevrer': 'var(--yellow)', 'À génotyper': 'var(--orange)'
+  }
+  return m[label] || 'var(--border2)'
+}
+</script>
+
+<template>
+<div class="stats-view">
+  <div v-if="loading" class="loading-state">Chargement des statistiques…</div>
+  <div v-else-if="!stats" class="empty-inline">Aucune statistique disponible.</div>
+  <div v-else>
+    <!-- KPI cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-value">{{ stats.total }}</div>
+        <div class="kpi-label">Total animaux</div>
+      </div>
+      <div class="kpi-card kpi-green">
+        <div class="kpi-value">{{ stats.vivants }}</div>
+        <div class="kpi-label">Vivants</div>
+      </div>
+      <div class="kpi-card kpi-cyan">
+        <div class="kpi-value">{{ stats.en_experience }}</div>
+        <div class="kpi-label">En expérience</div>
+      </div>
+      <div class="kpi-card kpi-yellow">
+        <div class="kpi-value">{{ stats.à_sevrer }}</div>
+        <div class="kpi-label">À sevrer</div>
+      </div>
+      <div class="kpi-card kpi-orange">
+        <div class="kpi-value">{{ stats.à_génotyper }}</div>
+        <div class="kpi-label">À génotyper</div>
+      </div>
+      <div class="kpi-card kpi-red">
+        <div class="kpi-value">{{ stats.notes_critiques }}</div>
+        <div class="kpi-label">Notes critiques</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">{{ stats.accouplements_actifs }}</div>
+        <div class="kpi-label">Accouplements actifs</div>
+      </div>
+    </div>
+
+    <!-- Bar charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">Par statut</div>
+        <div class="bars">
+          <div v-for="[k, v] in Object.entries(stats.by_status)" :key="k" class="bar-row">
+            <div class="bar-label">{{ k }}</div>
+            <div class="bar-track">
+              <div class="bar-fill" :style="{ width: pct(v, stats.total)+'%', background: barColor(k) }"></div>
+            </div>
+            <div class="bar-count">{{ v }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">Par suivi</div>
+        <div class="bars">
+          <div v-for="[k, v] in Object.entries(stats.by_tracking)" :key="k" class="bar-row">
+            <div class="bar-label">{{ k }}</div>
+            <div class="bar-track">
+              <div class="bar-fill" :style="{ width: pct(v, stats.total)+'%', background: barColor(k) }"></div>
+            </div>
+            <div class="bar-count">{{ v }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="Object.keys(stats.by_lineage).length" class="chart-card">
+        <div class="chart-title">Par lignée</div>
+        <div class="bars">
+          <div v-for="[k, v] in Object.entries(stats.by_lineage).slice(0,10)" :key="k" class="bar-row">
+            <div class="bar-label">{{ k || 'N/A' }}</div>
+            <div class="bar-track">
+              <div class="bar-fill" :style="{ width: pct(v, stats.total)+'%' }"></div>
+            </div>
+            <div class="bar-count">{{ v }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="Object.keys(stats.by_usage).length" class="chart-card">
+        <div class="chart-title">Par usage</div>
+        <div class="bars">
+          <div v-for="[k, v] in Object.entries(stats.by_usage).slice(0,10)" :key="k" class="bar-row">
+            <div class="bar-label">{{ k || 'N/A' }}</div>
+            <div class="bar-track">
+              <div class="bar-fill" :style="{ width: pct(v, stats.total)+'%' }"></div>
+            </div>
+            <div class="bar-count">{{ v }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</template>
+
+<style scoped>
+.stats-view { padding-top:4px }
+.loading-state, .empty-inline { text-align:center; color:var(--muted); padding:48px; font-size:14px }
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:12px; margin-bottom:24px }
+.kpi-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; text-align:center }
+.kpi-value { font-size:28px; font-weight:800; color:var(--text); line-height:1 }
+.kpi-label { font-size:11px; color:var(--text2); margin-top:4px; text-transform:uppercase; letter-spacing:.4px }
+.kpi-green .kpi-value { color:var(--green) }
+.kpi-cyan .kpi-value { color:var(--cyan) }
+.kpi-yellow .kpi-value { color:var(--yellow) }
+.kpi-orange .kpi-value { color:var(--orange) }
+.kpi-red .kpi-value { color:var(--red) }
+.charts-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px }
+.chart-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px }
+.chart-title { font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:12px }
+.bars { display:flex; flex-direction:column; gap:7px }
+.bar-row { display:grid; grid-template-columns:140px 1fr 32px; align-items:center; gap:8px }
+.bar-label { font-size:12px; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.bar-track { background:var(--surface2); border-radius:4px; height:8px; overflow:hidden }
+.bar-fill { height:100%; border-radius:4px; background:var(--cyan); transition:width .5s ease }
+.bar-count { font-size:12px; color:var(--text2); text-align:right }
+</style>
