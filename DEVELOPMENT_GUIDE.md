@@ -1898,7 +1898,7 @@ export const useWebSocket = (roomKey: Ref<string> | string) => {
 
 ---
 
-### BRANCH 0: `feature/infra-docker`
+### ✅ BRANCH 0: `feature/infra-docker`
 **Depends on:** nothing
 **Goal:** `make dev` starts all 6 services, all healthy.
 
@@ -1928,7 +1928,7 @@ export const useWebSocket = (roomKey: Ref<string> | string) => {
 
 ---
 
-### BRANCH 1: `feature/backend-foundation`
+### ✅ BRANCH 1: `feature/backend-foundation`
 **Depends on:** Branch 0
 **Goal:** FastAPI running with PostgreSQL + Redis + MinIO connections, all models created via Alembic.
 
@@ -2002,7 +2002,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[settings.FRONTEND_URL], ...)
 
 ---
 
-### BRANCH 2: `feature/auth-backend`
+### ✅ BRANCH 2: `feature/auth-backend`
 **Depends on:** Branch 1
 **Goal:** Complete authentication system with 6 endpoints and 12 passing tests.
 
@@ -2078,7 +2078,7 @@ async def test_update_profile(client)
 
 ---
 
-### BRANCH 3: `feature/auth-frontend`
+### ✅ BRANCH 3: `feature/auth-frontend`
 **Depends on:** Branch 2
 **Goal:** Working login/signup UI, protected routes, sidebar + topbar layout, i18n.
 
@@ -2170,7 +2170,7 @@ All keys from the prototype (extract every `data-i18n` attribute and every `t()`
 
 ---
 
-### BRANCH 4: `feature/teams`
+### ✅ BRANCH 4: `feature/teams`
 **Depends on:** Branch 3
 **Goal:** Full team management with invite codes, permissions, and cross-notebook access.
 
@@ -2233,7 +2233,7 @@ All keys from the prototype (extract every `data-i18n` attribute and every `t()`
 
 ---
 
-### BRANCH 5: `feature/files-minio`
+### ✅ BRANCH 5: `feature/files-minio`
 **Depends on:** Branch 1
 **Goal:** File upload/download system via MinIO.
 
@@ -2289,7 +2289,7 @@ notabene-files/
 
 ---
 
-### BRANCH 6: `feature/experiments`
+### ✅ BRANCH 6: `feature/experiments`
 **Depends on:** Branches 4, 5
 **Goal:** Complete experiment management including projects, BOM, animal linking, discussion, figures, and export. **This is the largest and most complex branch.**
 
@@ -2542,7 +2542,7 @@ async def test_project_create_and_filter(authenticated_client)
 
 ---
 
-### BRANCH 7: `feature/inventory`
+### ✅ BRANCH 7: `feature/inventory`
 **Depends on:** Branch 4
 **Goal:** Inventory + Orders with automatic alerts + CSV/Excel import wizard.
 
@@ -2622,7 +2622,7 @@ def compute_status(date_expiry, date_ouverture) -> str:
 
 ---
 
-### BRANCH 8: `feature/animals`
+### ✅ BRANCH 8: `feature/animals`
 **Depends on:** Branch 4
 **Goal:** Complete animal facility management — registry, matings, litters, cohorts, statistics, import.
 
@@ -3321,72 +3321,72 @@ async def test_audit_log_is_readonly(admin_client)
 
 Use this to verify nothing is missed before shipping.
 
-### Auth & Users
-- [ ] Register with email/password/name/role/lab
-- [ ] Login with email/password
-- [ ] JWT access + refresh token rotation
-- [ ] Protected routes (frontend + backend)
-- [ ] Profile update (name, lab)
-- [ ] Logout (token revocation)
+### ✅ Auth & Users
+- [x] Register with email/password/name/role/lab
+- [x] Login with email/password
+- [x] JWT access + refresh token rotation
+- [x] Protected routes (frontend + backend)
+- [x] Profile update (name, lab)
+- [x] Logout (token revocation)
 
-### Teams
-- [ ] Create team with 6-char invite code
-- [ ] Join team with code
-- [ ] View team members with permissions
-- [ ] Kick member (creator only)
-- [ ] Leave team
-- [ ] Disband team (creator only)
-- [ ] Permissions toggle per member per module
-- [ ] Access grants (who can see whose notebook)
-- [ ] Member notebook view
+### ✅ Teams
+- [x] Create team with 6-char invite code
+- [x] Join team with code
+- [x] View team members with permissions
+- [x] Kick member (creator only)
+- [x] Leave team
+- [x] Disband team (creator only)
+- [x] Permissions toggle per member per module
+- [x] Access grants (who can see whose notebook)
+- [x] Member notebook view
 
-### Projects
-- [ ] Create/edit/archive/delete projects
-- [ ] Filter experiments by project
+### ✅ Projects
+- [x] Create/edit/archive/delete projects
+- [x] Filter experiments by project
 - [ ] Drag-and-drop experiment into project
-- [ ] Project CRUD from experiment creation modal
+- [x] Project CRUD from experiment creation modal
 
-### Experiments
-- [ ] Create (with PDF import, templates, antibody table)
-- [ ] List with search + project filter
-- [ ] Detail page with 6 tabs
-- [ ] Status cycling (Planifiée → En cours → Terminée → Suspendue)
-- [ ] Steps toggle (with WS broadcast + history)
-- [ ] Notes/Results with 5 types + voice dictation
-- [ ] Photos (upload + compression + lightbox + delete)
-- [ ] Reagents (BOM: link inventory items, manual entry, save)
-- [ ] Animals used (link from registry, role, euthanasia trigger)
-- [ ] Files (upload to MinIO, view, download, delete, category)
-- [ ] Discussion (real-time chat with @mentions)
-- [ ] Figures (numbered, layout, images, sub-labels)
-- [ ] History log
+### ✅ Experiments
+- [x] Create (with PDF import, templates, antibody table)
+- [x] List with search + project filter
+- [x] Detail page with 7 tabs
+- [x] Status cycling (Planifiée → En cours → Terminée → Suspendue)
+- [x] Steps toggle (with WS broadcast + history)
+- [x] Notes/Results with 5 types + voice dictation
+- [x] Photos (upload + compression + lightbox + delete)
+- [x] Reagents (BOM: link inventory items, manual entry, save)
+- [x] Animals used (link from registry, role, euthanasia trigger)
+- [x] Files (upload to MinIO, view, download, delete, category)
+- [x] Discussion (real-time chat with @mentions)
+- [x] Figures (numbered, layout, images, sub-labels)
+- [x] History log
 - [ ] Export PDF (print)
-- [ ] Export Word (scientific report)
-- [ ] Edit experiment
-- [ ] Delete experiment (cascade MinIO)
+- [x] Export Word (scientific report)
+- [x] Edit experiment
+- [x] Delete experiment (cascade MinIO)
 
-### Inventory
-- [ ] Create/edit/delete items
-- [ ] Status auto-calculation from dates
-- [ ] CSV/Excel import with column mapping wizard
-- [ ] Add lot to existing item
-- [ ] Orders CRUD
-- [ ] Receive order (updates inventory quantity)
-- [ ] Alerts tab (auto-generated from stock/expiry/orders)
+### ✅ Inventory
+- [x] Create/edit/delete items
+- [x] Status auto-calculation from dates
+- [x] CSV/Excel import with column mapping wizard
+- [x] Add lot to existing item
+- [x] Orders CRUD
+- [x] Receive order (updates inventory quantity)
+- [x] Alerts tab (auto-generated from stock/expiry/orders)
 
-### Animals
-- [ ] Registre: full CRUD with extended fields
-- [ ] Weaning alerts (21-day auto-detection)
-- [ ] Animal detail modal with tabs
-- [ ] Team notes per animal
-- [ ] History tracking
-- [ ] Accouplements (matings): CRUD
-- [ ] Portées (litters): CRUD, auto-create animals with tmp_ids
-- [ ] Cohortes: CRUD, add/remove animals, CSV export
-- [ ] Statistiques: KPI grid + 4 charts
-- [ ] Archivés sub-view
-- [ ] Import from CSV/Excel
-- [ ] Export stats CSV
+### ✅ Animals
+- [x] Registre: full CRUD with extended fields
+- [x] Weaning alerts (21-day auto-detection)
+- [x] Animal detail modal with tabs
+- [x] Team notes per animal
+- [x] History tracking
+- [x] Accouplements (matings): CRUD
+- [x] Portées (litters): CRUD, auto-create animals with tmp_ids
+- [x] Cohortes: CRUD, add/remove animals, CSV export
+- [x] Statistiques: KPI grid + 4 charts
+- [x] Archivés sub-view
+- [x] Import from CSV/Excel
+- [x] Export stats CSV
 
 ### Protocols
 - [ ] Create/edit/delete
@@ -3411,9 +3411,9 @@ Use this to verify nothing is missed before shipping.
 - [ ] Animals panel (to wean, active matings)
 - [ ] Doughnut chart by experiment status
 
-### Settings
-- [ ] Profile edit
-- [ ] Language toggle (FR/EN, persisted)
+### ✅ Settings
+- [x] Profile edit
+- [x] Language toggle (FR/EN, persisted)
 
 ### Admin Panel
 - [ ] Platform KPI dashboard (users, teams, storage, sessions, experiments/week chart)
@@ -3439,16 +3439,16 @@ Use this to verify nothing is missed before shipping.
 - [ ] Separate admin layout (orange accent, distinct from regular app)
 - [ ] `make create-admin EMAIL=...` bootstrap command
 
-### Infrastructure
-- [ ] Docker Compose dev
-- [ ] Docker Compose prod with Traefik
-- [ ] Alembic migrations
-- [ ] MinIO bucket setup
-- [ ] Redis pub/sub for WS
+### ✅ Infrastructure
+- [x] Docker Compose dev
+- [x] Docker Compose prod with Traefik
+- [x] Alembic migrations
+- [x] MinIO bucket setup
+- [x] Redis pub/sub for WS
 - [ ] Sentry error tracking
 - [ ] Rate limiting on auth
 - [ ] Backup script
-- [ ] Health endpoint (checks all services)
+- [x] Health endpoint (checks all services)
 
 ---
 
