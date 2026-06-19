@@ -38,5 +38,5 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.rollback()
             raise
 
-
+# For non-request contexts (e.g. WebSocket)
 async_session_factory = AsyncSessionLocal

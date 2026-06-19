@@ -8,54 +8,73 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.api import auth, teams
-from app.api.experiments import experiment_router, project_router
-from app.api.files import files_router
-from app.api.ws import ws_router
+from app.api import auth, teams, animals
+from app.api.files import files_router, photo_router
 
 logger = logging.getLogger(__name__)
 
 
+# ── Lifespan (Section 11.6) ───────────────────────────────────────────────────
+
 @asynccontextmanager
 async def lifespan(application: FastAPI):
+    """Startup / shutdown lifecycle — initialise MinIO and other services."""
+    # ── STARTUP ────────────────────────────────────────────────
     from app.services.minio_service import MinIOService
+
     if settings.ENVIRONMENT != "testing":
         minio_service = MinIOService()
         await minio_service.ensure_bucket()
         application.state.minio = minio_service
         logger.info("MinIO initialised (bucket: %s)", settings.MINIO_BUCKET)
+
     logger.info("NotaBene API startup complete")
-    yield
+    yield  # App runs
+
+    # ── SHUTDOWN ───────────────────────────────────────────────
     logger.info("NotaBene API shutdown complete")
 
 
+# ── App ───────────────────────────────────────────────────────────────────────
+
 app = FastAPI(
-    title="NotaBene API", version="1.0.0",
+    title="NotaBene API",
+    version="1.0.0",
     description="Digital laboratory notebook for scientific research teams.",
-    docs_url="/api/docs", redoc_url="/api/redoc", openapi_url="/api/openapi.json",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], allow_credentials=True,
-    allow_methods=["*"], allow_headers=["*"],
+    allow_origins=["*"],  # Restricted to FRONTEND_URL in Branch 14 (prod-hardening)
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
+# ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(auth.router, prefix="/api")
 app.include_router(teams.router)
 app.include_router(files_router)
-app.include_router(project_router)
-app.include_router(experiment_router)
-app.include_router(ws_router)
+app.include_router(photo_router)
+app.include_router(animals.router)
 
 
+# ── Health ────────────────────────────────────────────────────────────────────
 @app.get("/api/health", tags=["infrastructure"])
 async def health(db: AsyncSession = Depends(get_db)) -> dict:
+    """Liveness + readiness probe — checks API process AND database connection."""
     try:
         await db.execute(text("SELECT 1"))
         db_status = "ok"
     except Exception as exc:
         db_status = f"error: {exc}"
-    return {"status": "ok" if db_status == "ok" else "degraded",
-            "database": db_status, "environment": settings.ENVIRONMENT}
+
+    return {
+        "status": "ok" if db_status == "ok" else "degraded",
+        "database": db_status,
+        "environment": settings.ENVIRONMENT,
+    }
