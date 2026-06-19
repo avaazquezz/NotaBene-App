@@ -197,10 +197,12 @@
 
 <script setup lang="ts">
 import type { Experiment } from '~/types'
+import { useWebSocket } from '~/composables/useWebSocket'
 
 definePageMeta({ middleware: 'auth' })
 const route = useRoute()
 const store = useExperimentsStore()
+const config = useRuntimeConfig()
 
 const expId = computed(() => route.params.id as string)
 const exp = computed(() => store.activeExperiment)
@@ -230,17 +232,34 @@ const expStatus = computed({
   get: () => exp.value?.status || 'Planifiée',
   set: (_v) => {},
 })
-const wsClass = computed(() => store.wsConnected ? 'ws-on' : 'ws-off')
-const wsTitle = computed(() => store.wsConnected ? 'WebSocket connecté' : 'WebSocket déconnecté')
+const wsClass = computed(() =>
+  wsStatus.value === 'connected' ? 'ws-on' : wsStatus.value === 'reconnecting' ? 'ws-reconnecting' : 'ws-off'
+)
+const wsTitle = computed(() => {
+  if (wsStatus.value === 'connected') return 'WebSocket connecté'
+  if (wsStatus.value === 'reconnecting') return 'Reconnexion…'
+  return 'WebSocket déconnecté'
+})
 const unreadComments = ref(0)
+
+// ── WebSocket (Branch 13) ─────────────────────────────────────────────────
+const { status: wsStatus, connect: wsConnect, disconnect: wsDisconnect } = useWebSocket({
+  url: () => {
+    const wsBase = config.public.apiBase.replace(/^http/, 'ws')
+    return `${wsBase}/api/ws/experiments/${expId.value}`
+  },
+  onMessage: (data) => store.handleWsEvent(data),
+  roomKey: 'experiments',
+})
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {
   await store.fetchExperiment(expId.value)
-  store.connectWebSocket(expId.value)
+  wsConnect()
 })
 
 onUnmounted(() => {
+  wsDisconnect()
   store.clearActiveExperiment()
 })
 

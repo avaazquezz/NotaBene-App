@@ -131,6 +131,7 @@ body::before {
 /* ── Keyframes ── */
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+@keyframes dot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .5; transform: scale(1.3); } }
 
 /* ── Buttons ── */
 .btn {
@@ -407,6 +408,19 @@ body::before {
   flex-shrink: 0;
 }
 .topbar-name { color: #7a9cbf; font-size: 13px; }
+
+/* ── WS connection dot (Branch 13) ── */
+.ws-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 10px; flex-shrink: 0; transition: background .3s;
+}
+.ws-dot-hidden { display: none; }
+.ws-dot-on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.ws-dot-reconnecting { background: var(--orange); box-shadow: 0 0 6px var(--orange); animation: dot-pulse .8s infinite; }
+.ws-dot-off { background: var(--red); box-shadow: 0 0 4px var(--red); }
+
+/* ── Page-level WS indicator (experiment detail) ── */
+.ws-reconnecting { background: var(--orange); box-shadow: 0 0 6px var(--orange); animation: dot-pulse .8s infinite; }
 
 /* ── Hamburger (mobile) ── */
 .hamburger {

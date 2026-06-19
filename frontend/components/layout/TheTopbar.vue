@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // ─────────────────────────────────────────────────────────────────────────────
 // NotaBene — TheTopbar.vue
-// Logo, breadcrumb, language toggle FR/EN, user avatar + name, logout
+// Logo, breadcrumb, language toggle FR/EN, WS status dot, user avatar + name, logout
 // ─────────────────────────────────────────────────────────────────────────────
 import { useAuthStore } from '~/stores/auth'
+import { wsGlobalStatus } from '~/composables/useWebSocket'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
@@ -31,6 +32,20 @@ const initials = computed(() => {
 })
 
 const langLabel = computed(() => (locale.value === 'fr' ? 'EN' : 'FR'))
+
+// ── WS status dot (Branch 13) ─────────────────────────────────────────────
+const wsDotClass = computed(() => {
+  if (wsGlobalStatus.overall === 'all-connected') return 'ws-dot-on'
+  if (wsGlobalStatus.overall === 'some-reconnecting') return 'ws-dot-reconnecting'
+  if (wsGlobalStatus.overall === 'all-disconnected') return 'ws-dot-off'
+  return 'ws-dot-hidden'
+})
+const wsDotTitle = computed(() => {
+  if (wsGlobalStatus.overall === 'all-connected') return 'Temps réel connecté'
+  if (wsGlobalStatus.overall === 'some-reconnecting') return 'Reconnexion en cours…'
+  if (wsGlobalStatus.overall === 'all-disconnected') return 'Temps réel déconnecté'
+  return ''
+})
 </script>
 
 <template>
@@ -65,8 +80,9 @@ const langLabel = computed(() => (locale.value === 'fr' ? 'EN' : 'FR'))
     <!-- Center (breadcrumb placeholder) -->
     <div class="topbar-center" />
 
-    <!-- Right: lang + user + logout -->
+    <!-- Right: WS indicator + lang + user + logout -->
     <div class="topbar-right">
+      <span class="ws-dot" :class="wsDotClass" :title="wsDotTitle"></span>
       <button class="btn-lang" @click="toggleLang" :title="t('language')">
         {{ langLabel }}
       </button>

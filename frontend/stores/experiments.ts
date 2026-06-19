@@ -4,7 +4,6 @@ import type { Experiment, Project, ExpStep, ExpNote, ExpFile, Comment, Paginated
 export const useExperimentsStore = defineStore('experiments', () => {
   const experiments = ref<Experiment[]>([]); const total = ref(0); const page = ref(1); const pages = ref(1); const loading = ref(false)
   const projects = ref<Project[]>([]); const activeExperiment = ref<Experiment | null>(null); const activeExperimentLoading = ref(false)
-  const ws = ref<WebSocket | null>(null); const wsConnected = ref(false); const wsReconnectAttempts = ref(0)
 
   function getApi() { const { $api } = useNuxtApp(); return $api as ReturnType<typeof $fetch.create> }
   function getToken(): string | null { try { return useAuthStore().accessToken } catch { return null } }
@@ -54,16 +53,53 @@ export const useExperimentsStore = defineStore('experiments', () => {
 
   async function exportWord(eid: string) { const token=getToken(); const config=useRuntimeConfig(); const r=await fetch(`${config.public.apiBase}/api/experiments/${eid}/export/word`,{headers:{Authorization:`Bearer ${token}`}}); const b=await r.blob(); const url=URL.createObjectURL(b); const a=document.createElement('a'); a.href=url; a.download='experiment.doc'; a.click(); URL.revokeObjectURL(url) }
 
-  function connectWebSocket(eid: string) { const token=getToken(); if(!token) return; disconnectWebSocket(); const config=useRuntimeConfig(); const wsUrl=config.public.apiBase.replace(/^http/,'ws'); const s=new WebSocket(`${wsUrl}/api/ws/experiments/${eid}?token=${token}`); s.onopen=()=>{wsConnected.value=true;wsReconnectAttempts.value=0}; s.onmessage=(ev)=>{try{const m=JSON.parse(ev.data);handleWs(eid,m)}catch{}}; s.onclose=()=>{wsConnected.value=false;if(wsReconnectAttempts.value<5){const d=Math.min(3000*Math.pow(2,wsReconnectAttempts.value),30000);wsReconnectAttempts.value++;setTimeout(()=>connectWebSocket(eid),d)}}; s.onerror=()=>{wsConnected.value=false}; ws.value=s }
-  function disconnectWebSocket() { if(ws.value) {ws.value.onclose=null;ws.value.close();ws.value=null}; wsConnected.value=false; wsReconnectAttempts.value=0 }
-  function handleWs(eid: string, m: any) { if(!activeExperiment.value||activeExperiment.value.id!==eid) return; const e=activeExperiment.value; switch(m.event) { case'step_toggled': {const s=e.steps?.find(x=>x.id===m.data.step_id); if(s) {s.completed=m.data.completed;s.completed_by_name=m.data.completed_by_name}} break; case'note_added': {if(!e.notes) e.notes=[]; e.notes.unshift(m.data.note)} break; case'comment_added': {if(!e.comments) e.comments=[]; e.comments.push(m.data.comment)} break; case'status_changed': {e.status=m.data.status} break; case'file_added': {if(!e.files) e.files=[]; e.files.unshift(m.data.file)} break } }
-  function clearActiveExperiment() { disconnectWebSocket(); activeExperiment.value=null }
+  // ── WebSocket event handler (Branch 13) — called by useWebSocket composable ─
+  function handleWsEvent(data: any) {
+    if (!activeExperiment.value) return
+    const e = activeExperiment.value
+    switch (data.event) {
+      case 'step_toggled': {
+        const s = e.steps?.find(x => x.id === data.data.step_id)
+        if (s) {
+          s.completed = data.data.completed
+          s.completed_by_name = data.data.completed_by_name
+        }
+        break
+      }
+      case 'note_added': {
+        if (!e.notes) e.notes = []
+        e.notes.unshift(data.data.note)
+        break
+      }
+      case 'comment_added': {
+        if (!e.comments) e.comments = []
+        e.comments.push(data.data.comment)
+        break
+      }
+      case 'status_changed': {
+        e.status = data.data.status
+        break
+      }
+      case 'file_added': {
+        if (!e.files) e.files = []
+        e.files.unshift(data.data.file)
+        break
+      }
+    }
+  }
 
-  return { experiments, total, page, pages, loading, projects, activeExperiment, activeExperimentLoading, wsConnected,
+  function clearActiveExperiment() {
+    activeExperiment.value = null
+  }
+
+  return {
+    experiments, total, page, pages, loading,
+    projects, activeExperiment, activeExperimentLoading,
     fetchProjects, createProject, updateProject, deleteProject, archiveProject,
     fetchExperiments, createExperiment, updateExperiment, deleteExperiment, changeStatus,
     fetchExperiment, addStep, toggleStep, deleteStep, fetchNotes, addNote,
     addComment, updateProducts, updateAnimalsUsed, updateFigures,
     uploadFile, updateFileCategory, deleteFile, exportWord,
-    connectWebSocket, disconnectWebSocket, clearActiveExperiment }
+    handleWsEvent, clearActiveExperiment,
+  }
 })

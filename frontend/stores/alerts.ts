@@ -117,6 +117,28 @@ export const useAlertsStore = defineStore('alerts', () => {
   }
 
   // ── Inbound WS push ───────────────────────────────────────────────────────
+  let _wsDisconnect: (() => void) | null = null
+
+  function connectWs() {
+    // Lazy import to avoid circular dependency
+    import('~/composables/useWebSocket').then(({ useWebSocket }) => {
+      const config = useRuntimeConfig()
+      const wsBase = config.public.apiBase.replace(/^http/, 'ws')
+      const { connect, disconnect } = useWebSocket({
+        url: () => `${wsBase}/api/alerts/ws`,
+        onMessage: (data) => handleWsEvent(data),
+        roomKey: 'alerts',
+      })
+      _wsDisconnect = disconnect
+      connect()
+    })
+  }
+
+  function disconnectWs() {
+    _wsDisconnect?.()
+    _wsDisconnect = null
+  }
+
   function handleWsEvent(event: { event: string; alert?: Alert; alert_id?: string }) {
     if (event.event === 'new_alert' && event.alert) {
       if (activeTab.value === 'all' || activeTab.value === event.alert.type) {
@@ -137,6 +159,6 @@ export const useAlertsStore = defineStore('alerts', () => {
     alerts, stats, loading, loadingStats, total, page, pages, limit,
     activeTab, levelFilter, categoryFilter,
     fetchAlerts, fetchStats, createManualAlert, resolveAlert, deleteAlert,
-    setTab, setLevelFilter, handleWsEvent,
+    setTab, setLevelFilter, connectWs, disconnectWs, handleWsEvent,
   }
 })
