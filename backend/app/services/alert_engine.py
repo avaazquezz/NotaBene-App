@@ -29,6 +29,11 @@ logger = logging.getLogger(__name__)
 
 _scheduler: AsyncIOScheduler | None = None
 
+# Health tracking — exposed via /api/admin/system
+last_run_at: datetime | None = None
+last_run_error: str | None = None
+last_run_alerts_created: int = 0
+
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
@@ -62,21 +67,27 @@ def stop() -> None:
 
 async def run_all_checks() -> None:
     """Execute all alert checks across all teams in a single DB session."""
+    global last_run_at, last_run_error, last_run_alerts_created
+    last_run_error = None
+    last_run_alerts_created = 0
     logger.info("Alert engine — running checks")
     try:
         async with AsyncSessionLocal() as db:
-            await _check_inventory(db)
-            await _check_orders(db)
-            await _check_animals(db)
+            c1 = await _check_inventory(db)
+            c2 = await _check_orders(db)
+            c3 = await _check_animals(db)
             await db.commit()
-        logger.info("Alert engine — checks complete")
+        last_run_alerts_created = c1 + c2 + c3
+        last_run_at = datetime.now(timezone.utc)
+        logger.info("Alert engine — checks complete (alerts created: %d)", last_run_alerts_created)
     except Exception:
+        last_run_error = str(_)
         logger.exception("Alert engine — unhandled error during check run")
 
 
 # ── Check: Inventory ──────────────────────────────────────────────────────────
 
-async def _check_inventory(db: AsyncSession) -> None:
+async def _check_inventory(db: AsyncSession) -> int:
     from app.models.inventory import Inventory
 
     today = date.today()
@@ -84,6 +95,8 @@ async def _check_inventory(db: AsyncSession) -> None:
 
     result = await db.execute(select(Inventory).where(Inventory.quantity >= 0))
     items: list[Inventory] = list(result.scalars().all())
+
+    created = 0
 
     for item in items:
         # Low stock
@@ -102,6 +115,7 @@ async def _check_inventory(db: AsyncSession) -> None:
                 source=str(item.id),
                 alert_key=_make_key(item.team_id, "stock_bas", item.id),
             )
+            created += 1
 
         # Near expiry
         if item.date_expiry and today <= item.date_expiry <= near_expiry_limit:
@@ -120,6 +134,7 @@ async def _check_inventory(db: AsyncSession) -> None:
                 source=str(item.id),
                 alert_key=_make_key(item.team_id, "peremption", item.id),
             )
+            created += 1
 
         # Expired
         if item.date_expiry and item.date_expiry < today:
@@ -137,6 +152,9 @@ async def _check_inventory(db: AsyncSession) -> None:
                 source=str(item.id),
                 alert_key=_make_key(item.team_id, "expire", item.id),
             )
+            created += 1
+
+    return created
 
 
 # ── Check: Orders ─────────────────────────────────────────────────────────────
@@ -155,6 +173,7 @@ async def _check_orders(db: AsyncSession) -> None:
     )
     orders: list[Order] = list(result.scalars().all())
 
+    created = 0
     for order in orders:
         if order.delivery_date and order.delivery_date < today:
             overdue_days = (today - order.delivery_date).days
@@ -173,11 +192,14 @@ async def _check_orders(db: AsyncSession) -> None:
                 source=str(order.id),
                 alert_key=_make_key(order.team_id, "commande_retard", order.id),
             )
+            created += 1
+
+    return created
 
 
 # ── Check: Animals ────────────────────────────────────────────────────────────
 
-async def _check_animals(db: AsyncSession) -> None:
+async def _check_animals(db: AsyncSession) -> int:
     from app.models.animal import Animal
 
     today = date.today()
@@ -195,6 +217,7 @@ async def _check_animals(db: AsyncSession) -> None:
     )
     animals_to_wean: list[Animal] = list(result.scalars().all())
 
+    created = 0
     for animal in animals_to_wean:
         age_days = (today - animal.birth_date).days  # type: ignore[operator]
         label = animal.animal_id or animal.tmp_id or str(animal.id)[:8]
@@ -212,6 +235,9 @@ async def _check_animals(db: AsyncSession) -> None:
             source=str(animal.id),
             alert_key=_make_key(animal.team_id, "sevrage", animal.id),
         )
+        created += 1
+
+    return created
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

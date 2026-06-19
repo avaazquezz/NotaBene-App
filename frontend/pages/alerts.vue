@@ -140,9 +140,14 @@ function onAlertCreated() {
   store.fetchStats()
 }
 
-// Initial load
+// Initial load + WS connect (Branch 13)
 onMounted(async () => {
   await Promise.all([store.fetchStats(), store.fetchAlerts()])
+  store.connectWs()
+})
+
+onUnmounted(() => {
+  store.disconnectWs()
 })
 </script>
 
