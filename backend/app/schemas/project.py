@@ -36,3 +36,8 @@ class ProjectResponse(BaseModel):
     experiment_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProjectListResponse(BaseModel):
+    items: list[ProjectResponse] = Field(default_factory=list)
+    total: int = 0

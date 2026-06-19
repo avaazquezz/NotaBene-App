@@ -1,6 +1,3 @@
-# Import all models here so that Alembic's env.py picks up Base.metadata
-# and autogenerate/upgrade works correctly.
-
 from app.models.user import User
 from app.models.team import Team
 from app.models.team_member import TeamMember
@@ -17,18 +14,7 @@ from app.models.alert import Alert
 from app.models.refresh_token import RefreshToken
 
 __all__ = [
-    "User",
-    "Team",
-    "TeamMember",
-    "Project",
-    "Experiment",
-    "ExpStep",
-    "ExpNote",
-    "ExpFile",
-    "Protocol",
-    "Inventory",
-    "Order",
-    "Animal",
-    "Alert",
-    "RefreshToken",
+    "User","Team","TeamMember","Project","Experiment","ExpStep","ExpNote","ExpFile",
+    "Protocol","Inventory","Order","Animal",
+    "Alert","RefreshToken",
 ]
