@@ -69,7 +69,7 @@ async def _build_stats(db: AsyncSession, team_id: uuid.UUID) -> DashboardStats:
     for row in exp_result.all():
         by_status[row.status] = row.n
         total_experiments += row.n
-        if row.status == "En cours":
+        if row.status in ("En cours", "In progress"):
             active_experiments = row.n
 
     recent_exp_result = await db.execute(
@@ -146,7 +146,7 @@ async def _build_stats(db: AsyncSession, team_id: uuid.UUID) -> DashboardStats:
 
     mating_count = await db.scalar(
         select(func.count()).where(
-            and_(Mating.team_id == team_id, Mating.status == "Actif")
+            and_(Mating.team_id == team_id, Mating.status == "active")
         )
     ) or 0
 

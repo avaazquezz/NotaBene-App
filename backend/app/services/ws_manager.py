@@ -69,13 +69,13 @@ class ConnectionManager:
                 for ws in dead:
                     self._rooms[(team_id, room)].discard(ws)
 
-    async def broadcast_to_team(self, team_id: str, payload: dict[str, Any]) -> None:
-        """Broadcast to ALL rooms belonging to a team (e.g. a new alert notification)."""
+    async def broadcast_to_team(self, team_id: str, payload: dict[str, Any], room: str | None = None) -> None:
+        """Broadcast to rooms belonging to a team. If *room* is given, only that room."""
         async with self._lock:
-            rooms = [r for (t, r) in self._rooms if t == team_id]
+            rooms = [r for (t, r) in self._rooms if t == team_id and (room is None or r == room)]
 
-        for room in rooms:
-            await self.broadcast(team_id, room, payload)
+        for r in rooms:
+            await self.broadcast(team_id, r, payload)
 
     # ── Stats ─────────────────────────────────────────────────────────────────
 

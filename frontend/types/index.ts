@@ -160,23 +160,23 @@ export interface Product {
   reference: string
   lot: string
   supplier: string
-  qty: number | string
+  qty: string
   unit: string
   dilution: string
   channel: string
   conditions: string
-  dateExpiry?: string
+  date_expiry?: string | null
 }
 
 export interface AnimalUsed {
   id?: string
-  animalId: string
-  sex?: string
-  genotype?: string
-  colony?: string
-  cage?: string
+  animal_id: string | null
+  sex?: string | null
+  genotype?: string | null
+  colony?: string | null
+  cage?: string | null
   role: string
-  useDate: string
+  use_date: string
   note: string
 }
 

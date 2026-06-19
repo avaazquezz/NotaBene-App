@@ -267,5 +267,7 @@
   "team_danger_zone": "Zone dangereuse",
   "team_notebook_title": "Cahier du membre",
   "nb_no_experiments": "Aucune expérience.",
-  "nb_no_animals": "Aucun animal."
+  "nb_no_animals": "Aucun animal.",
+  "close": "Fermer",
+  "created": "Créé le"
 }

@@ -18,7 +18,7 @@
       </thead>
       <tbody>
         <tr v-for="(a, i) in animals" :key="i">
-          <td><input v-model="a.animalId" class="inline-input" placeholder="ID e.g. MOUSE-001" @input="markDirty" /></td>
+          <td><input v-model="a.animal_id" class="inline-input" placeholder="ID e.g. MOUSE-001" @input="markDirty" /></td>
           <td>
             <select v-model="a.role" class="inline-select" @change="onRoleChange(a)">
               <option value="">—</option>
@@ -32,7 +32,7 @@
               <option value="Transfert">Transfert</option>
             </select>
           </td>
-          <td><input v-model="a.useDate" type="date" class="inline-input" @input="markDirty" /></td>
+          <td><input v-model="a.use_date" type="date" class="inline-input" @input="markDirty" /></td>
           <td><input v-model="a.note" class="inline-input" @input="markDirty" /></td>
           <td><button class="icon-btn" @click="removeAnimal(i)">🗑️</button></td>
         </tr>
@@ -79,7 +79,7 @@ function onRoleChange(a: AnimalUsed) {
 
 function addManual() {
   localAnimals.value.push({
-    animalId: '', role: '', useDate: new Date().toISOString().slice(0, 10), note: '',
+    animal_id: '', role: '', use_date: new Date().toISOString().slice(0, 10), note: '',
   })
   dirty.value = true
 }

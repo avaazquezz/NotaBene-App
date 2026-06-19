@@ -267,5 +267,7 @@
   "team_danger_zone": "Danger zone",
   "team_notebook_title": "Member notebook",
   "nb_no_experiments": "No experiments.",
-  "nb_no_animals": "No animals."
+  "nb_no_animals": "No animals.",
+  "close": "Close",
+  "created": "Created"
 }

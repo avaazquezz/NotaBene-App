@@ -36,7 +36,7 @@
             </select>
           </td>
           <td><input v-model="p.conditions" class="inline-input" @input="markDirty" /></td>
-          <td><input v-model="p.dateExpiry" type="date" class="inline-input" @input="markDirty" /></td>
+          <td><input v-model="p.date_expiry" type="date" class="inline-input" @input="markDirty" /></td>
           <td><button class="icon-btn" @click="removeProduct(i)">🗑️</button></td>
         </tr>
         <tr v-if="!products.length">
@@ -75,7 +75,7 @@ function markDirty() { dirty.value = true }
 function addManual() {
   localProducts.value.push({
     name: '', reference: '', lot: '', supplier: '',
-    qty: '', unit: '', dilution: '', channel: '', conditions: '', dateExpiry: '',
+    qty: '', unit: '', dilution: '', channel: '', conditions: '', date_expiry: '',
   })
   dirty.value = true
 }
