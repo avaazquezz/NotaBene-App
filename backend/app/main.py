@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.api import auth, inventory, teams, animals, protocols
+from app.api.alerts import router as alerts_router
 from app.api.experiments import experiment_router, project_router
 from app.api.files import files_router
 from app.api.ws import ws_router
@@ -30,10 +31,17 @@ async def lifespan(application: FastAPI):
         application.state.minio = minio_service
         logger.info("MinIO initialised (bucket: %s)", settings.MINIO_BUCKET)
 
+        from app.services.alert_engine import start as start_alert_engine
+        start_alert_engine()
+
     logger.info("NotaBene API startup complete")
     yield  # App runs
 
     # ── SHUTDOWN ───────────────────────────────────────────────
+    if settings.ENVIRONMENT != "testing":
+        from app.services.alert_engine import stop as stop_alert_engine
+        stop_alert_engine()
+
     logger.info("NotaBene API shutdown complete")
 
 
@@ -67,6 +75,7 @@ app.include_router(experiment_router)
 app.include_router(ws_router)
 app.include_router(animals.router)
 app.include_router(protocols.router)
+app.include_router(alerts_router)
 
 
 # ── Health ────────────────────────────────────────────────────────────────────
