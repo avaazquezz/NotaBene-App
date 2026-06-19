@@ -139,7 +139,7 @@ export const useAdminStore = defineStore('admin', () => {
   // ── System Health ───────────────────────────────────────────────────────
   async function fetchSystemHealth() {
     try {
-      systemHealth.value = await getApi()<SystemHealth>('/api/admin/system/health')
+      systemHealth.value = await getApi()<SystemHealth>('/api/admin/system')
       storageBreakdown.value = systemHealth.value?.storage_breakdown || []
     } catch {
       systemHealth.value = null
