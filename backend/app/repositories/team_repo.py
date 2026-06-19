@@ -238,7 +238,21 @@ class TeamRepository:
                 current = list(current) + [owner_key]
             grants[viewer_key] = current
         else:
-            grants.pop(viewer_key, None)
+            # Remove only the specific owner from this viewer's grants
+            if viewer_key in grants:
+                current = grants[viewer_key]
+                if isinstance(current, list):
+                    try:
+                        current.remove(owner_key)
+                    except ValueError:
+                        pass  # owner_key wasn't in the list
+                    if not current:
+                        del grants[viewer_key]
+                    else:
+                        grants[viewer_key] = current
+                else:
+                    # Defensive: if it's not a list, pop the whole entry
+                    grants.pop(viewer_key, None)
 
         team.access_grants = grants
         self.db.add(team)

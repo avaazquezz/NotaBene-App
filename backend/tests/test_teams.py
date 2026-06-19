@@ -487,6 +487,88 @@ async def test_access_grants_flow(client: AsyncClient):
     assert r.status_code == 403
 
 
+async def test_revoke_one_grant_keeps_others(client: AsyncClient):
+    """Revoking viewer→owner_A leaves viewer→owner_B intact in the same viewer entry."""
+    # Setup: creator + 3 members
+    creator_data = await _register(client, "pi3@lab.be", "PI Three")
+    creator_token = creator_data["access_token"]
+    team = await _create_team(client, creator_token, "MultiGrant Lab")
+
+    viewer_data = await _register(client, "alice.viewer@lab.be", "Alice Viewer")
+    viewer_token = viewer_data["access_token"]
+    await client.post(
+        f"{BASE}/join",
+        json={"invite_code": team["invite_code"]},
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+
+    owner1_data = await _register(client, "bob.owner1@lab.be", "Bob Owner1")
+    owner1_token = owner1_data["access_token"]
+    await client.post(
+        f"{BASE}/join",
+        json={"invite_code": team["invite_code"]},
+        headers={"Authorization": f"Bearer {owner1_token}"},
+    )
+
+    owner2_data = await _register(client, "charlie.owner2@lab.be", "Charlie Owner2")
+    owner2_token = owner2_data["access_token"]
+    await client.post(
+        f"{BASE}/join",
+        json={"invite_code": team["invite_code"]},
+        headers={"Authorization": f"Bearer {owner2_token}"},
+    )
+
+    viewer_id = viewer_data["user"]["id"]
+    owner1_id = owner1_data["user"]["id"]
+    owner2_id = owner2_data["user"]["id"]
+
+    # Grant Alice access to both Bob and Charlie
+    await client.patch(
+        f"{BASE}/access-grants",
+        json={"viewer_id": viewer_id, "owner_id": owner1_id, "granted": True},
+        headers={"Authorization": f"Bearer {creator_token}"},
+    )
+    await client.patch(
+        f"{BASE}/access-grants",
+        json={"viewer_id": viewer_id, "owner_id": owner2_id, "granted": True},
+        headers={"Authorization": f"Bearer {creator_token}"},
+    )
+
+    # Verify both grants exist
+    r = await client.get(
+        f"{BASE}/access-grants",
+        headers={"Authorization": f"Bearer {creator_token}"},
+    )
+    grants = r.json()["access_grants"]
+    assert owner1_id in grants.get(viewer_id, [])
+    assert owner2_id in grants.get(viewer_id, [])
+
+    # Revoke only Alice→Bob
+    await client.patch(
+        f"{BASE}/access-grants",
+        json={"viewer_id": viewer_id, "owner_id": owner1_id, "granted": False},
+        headers={"Authorization": f"Bearer {creator_token}"},
+    )
+
+    # Verify Alice→Charlie still exists
+    r = await client.get(
+        f"{BASE}/access-grants",
+        headers={"Authorization": f"Bearer {creator_token}"},
+    )
+    grants_after = r.json()["access_grants"]
+    assert owner1_id not in grants_after.get(viewer_id, []), \
+        "Alice→Bob should have been revoked"
+    assert owner2_id in grants_after.get(viewer_id, []), \
+        "Alice→Charlie should still exist (was not revoked)"
+
+    # Functional check: Alice can still view Charlie's notebook
+    r = await client.get(
+        f"{BASE}/members/{owner2_id}/notebook",
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    assert r.status_code == 200
+
+
 # ── Edge cases ────────────────────────────────────────────────────────────────
 
 async def test_invite_code_case_insensitive(client: AsyncClient):
