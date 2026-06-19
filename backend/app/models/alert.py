@@ -34,6 +34,13 @@ class Alert(Base):
     destinations: Mapped[list[uuid.UUID]] = mapped_column(
         ARRAY(UUID(as_uuid=True)), server_default=text("'{}'"), nullable=False
     )
+    type: Mapped[str] = mapped_column(
+        String(50), default="manual", nullable=False
+    )
+    alert_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mentions: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), default=list, nullable=False
+    )
     resolved: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false")
     )

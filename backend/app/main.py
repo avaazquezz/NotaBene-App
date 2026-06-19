@@ -1,3 +1,6 @@
+from contextlib import asynccontextmanager
+import logging
+
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -6,6 +9,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.api import auth
+from app.api.files import files_router, photo_router
+
+logger = logging.getLogger(__name__)
+
+
+# ── Lifespan (Section 11.6) ───────────────────────────────────────────────────
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Startup / shutdown lifecycle — initialise MinIO and other services."""
+    # ── STARTUP ────────────────────────────────────────────────
+    from app.services.minio_service import MinIOService
+
+    if settings.ENVIRONMENT != "testing":
+        minio_service = MinIOService()
+        await minio_service.ensure_bucket()
+        application.state.minio = minio_service
+        logger.info("MinIO initialised (bucket: %s)", settings.MINIO_BUCKET)
+
+    logger.info("NotaBene API startup complete")
+    yield  # App runs
+
+    # ── SHUTDOWN ───────────────────────────────────────────────
+    logger.info("NotaBene API shutdown complete")
+
+
+# ── App ───────────────────────────────────────────────────────────────────────
 
 app = FastAPI(
     title="NotaBene API",
@@ -14,6 +44,7 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -26,6 +57,8 @@ app.add_middleware(
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(auth.router, prefix="/api")
+app.include_router(files_router)
+app.include_router(photo_router)
 
 
 # ── Health ────────────────────────────────────────────────────────────────────

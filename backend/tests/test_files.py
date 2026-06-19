@@ -1,0 +1,472 @@
+"""
+Branch 5 — File upload / download / delete tests (MinIO mocked).
+
+All MinIO operations are mocked via ``app.state.minio`` so no real object
+storage is required.
+"""
+from __future__ import annotations
+
+import uuid
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.security import create_access_token
+from app.models.exp_file import ExpFile
+from app.models.experiment import Experiment
+from app.models.team import Team
+from app.models.user import User
+from app.main import app
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+async def _create_team_and_user(db: AsyncSession) -> tuple[Team, User]:
+    """Bootstrap a team + user, return both."""
+    team = Team(name="Test Lab", invite_code="TST01")
+    db.add(team)
+    await db.flush()
+
+    user = User(
+        email="filetester@lab.be",
+        name="File Tester",
+        hashed_password="ignored",
+        team_id=team.id,
+    )
+    db.add(user)
+    await db.flush()
+    await db.commit()
+    return team, user
+
+
+async def _create_experiment(db: AsyncSession, team_id: uuid.UUID, user_id: uuid.UUID) -> Experiment:
+    """Insert a minimal experiment for file-linking tests."""
+    exp = Experiment(
+        team_id=team_id,
+        title="Test Experiment",
+        type="Western Blot",
+        status="En cours",
+        created_by=user_id,
+    )
+    db.add(exp)
+    await db.flush()
+    await db.commit()
+    return exp
+
+
+def _auth_headers(user: User) -> dict:
+    """Bearer token for a given user."""
+    token = create_access_token({"sub": str(user.id)})
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _mock_minio() -> MagicMock:
+    """Return a MagicMock that behaves like MinIOService for tests."""
+    mock = MagicMock()
+    mock.ensure_bucket = AsyncMock()
+
+    async def _upload(file, prefix):
+        key = f"{prefix}/mock-uuid_test.pdf"
+        return {
+            "minio_key": key,
+            "filename": "test.pdf",
+            "size": 1024,
+            "content_type": "application/pdf",
+        }
+
+    mock.upload = _upload
+    mock.get_presigned_url.return_value = "https://minio.example.com/presigned/mock-url"
+    mock.delete.return_value = None
+    return mock
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _setup_minio():
+    """Inject a mock MinIO service on app.state before every test."""
+    app.state.minio = _mock_minio()
+    yield
+    # No teardown needed — next test replaces it
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Upload
+# ═══════════════════════════════════════════════════════════════════════════════
+
+async def test_upload_file_without_experiment(client: AsyncClient, db: AsyncSession):
+    """Upload a file without linking to an experiment — MinIO only, no DB row."""
+    team, user = await _create_team_and_user(db)
+    headers = _auth_headers(user)
+
+    r = await client.post(
+        "/api/files/upload",
+        files={"file": ("test.pdf", b"%PDF-1.4 fake content", "application/pdf")},
+        data={"exp_id": ""},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    data = r.json()
+    assert data["minio_key"].startswith(f"general/{team.id}/")
+    assert data["filename"] == "test.pdf"
+    assert data["size"] == 1024
+    assert data["url"] == "https://minio.example.com/presigned/mock-url"
+    assert data["id"] is None  # no DB row without exp_id
+
+
+async def test_upload_file_with_experiment(client: AsyncClient, db: AsyncSession):
+    """Upload a file linked to an experiment → MinIO + DB record."""
+    team, user = await _create_team_and_user(db)
+    exp = await _create_experiment(db, team.id, user.id)
+    headers = _auth_headers(user)
+
+    r = await client.post(
+        "/api/files/upload",
+        files={"file": ("results.pdf", b"%PDF-1.4 results content", "application/pdf")},
+        data={"exp_id": str(exp.id)},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    data = r.json()
+    assert data["minio_key"].startswith(f"experiments/{exp.id}/")
+    assert data["filename"] == "results.pdf"
+    assert data["size"] == 1024
+    assert data["id"] is not None  # DB row created
+
+    # Verify the DB record
+    file_uuid = uuid.UUID(data["id"])
+    result = await db.execute(select(ExpFile).where(ExpFile.id == file_uuid))
+    record = result.scalar_one()
+    assert record.exp_id == exp.id
+    assert record.filename == "results.pdf"
+    assert record.size_bytes == 1024
+    assert record.uploaded_by == user.id
+
+
+async def test_upload_invalid_extension(client: AsyncClient, db: AsyncSession):
+    """Reject files with unsupported extensions."""
+    team, user = await _create_team_and_user(db)
+    headers = _auth_headers(user)
+
+    r = await client.post(
+        "/api/files/upload",
+        files={"file": ("virus.exe", b"malicious", "application/octet-stream")},
+        data={"exp_id": ""},
+        headers=headers,
+    )
+    assert r.status_code == 422
+    detail = r.json()["detail"]
+    assert "non autorisée" in detail.lower()
+
+
+async def test_upload_wrong_mime(client: AsyncClient, db: AsyncSession):
+    """Reject files whose Content-Type doesn't match the extension."""
+    team, user = await _create_team_and_user(db)
+    headers = _auth_headers(user)
+
+    r = await client.post(
+        "/api/files/upload",
+        # .pdf but claims image/png
+        files={"file": ("fake.pdf", b"content", "image/png")},
+        data={"exp_id": ""},
+        headers=headers,
+    )
+    assert r.status_code == 422
+    assert "mime" in r.json()["detail"].lower()
+
+
+async def test_upload_too_large(client: AsyncClient, db: AsyncSession):
+    """Reject files exceeding 50 MB."""
+    team, user = await _create_team_and_user(db)
+    headers = _auth_headers(user)
+
+    # Generate > 50 MB of fake data
+    big = b"X" * (50 * 1024 * 1024 + 1)
+    r = await client.post(
+        "/api/files/upload",
+        files={"file": ("huge.pdf", big, "application/pdf")},
+        data={"exp_id": ""},
+        headers=headers,
+    )
+    assert r.status_code == 422
+    assert "volumineux" in r.json()["detail"].lower()
+
+
+async def test_upload_empty_file(client: AsyncClient, db: AsyncSession):
+    """Reject zero-byte files."""
+    team, user = await _create_team_and_user(db)
+    headers = _auth_headers(user)
+
+    r = await client.post(
+        "/api/files/upload",
+        files={"file": ("empty.pdf", b"", "application/pdf")},
+        data={"exp_id": ""},
+        headers=headers,
+    )
+    assert r.status_code == 422
+    assert "vide" in r.json()["detail"].lower()
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Download / get file info
+# ═══════════════════════════════════════════════════════════════════════════════
+
+async def test_get_file_info(client: AsyncClient, db: AsyncSession):
+    """GET /api/files/{id} returns metadata + presigned URL."""
+    team, user = await _create_team_and_user(db)
+    exp = await _create_experiment(db, team.id, user.id)
+    headers = _auth_headers(user)
+
+    # Create a file record directly in DB (bypass upload endpoint)
+    ef = ExpFile(
+        exp_id=exp.id,
+        filename="data.csv",
+        minio_key=f"experiments/{exp.id}/abc_data.csv",
+        size_bytes=512,
+        content_type="text/csv",
+        uploaded_by=user.id,
+    )
+    db.add(ef)
+    await db.commit()
+    await db.refresh(ef)
+
+    r = await client.get(f"/api/files/{ef.id}", headers=headers)
+    assert r.status_code == 200
+    data = r.json()
+    assert data["id"] == str(ef.id)
+    assert data["filename"] == "data.csv"
+    assert data["url"] == "https://minio.example.com/presigned/mock-url"
+
+
+async def test_get_file_not_found(client: AsyncClient, db: AsyncSession):
+    """GET /api/files/{id} on missing id → 404."""
+    team, user = await _create_team_and_user(db)
+    headers = _auth_headers(user)
+
+    r = await client.get(f"/api/files/{uuid.uuid4()}", headers=headers)
+    assert r.status_code == 404
+
+
+async def test_download_file_redirect(client: AsyncClient, db: AsyncSession):
+    """GET /api/files/{id}/download → 307 redirect to presigned URL."""
+    team, user = await _create_team_and_user(db)
+    exp = await _create_experiment(db, team.id, user.id)
+    headers = _auth_headers(user)
+
+    ef = ExpFile(
+        exp_id=exp.id,
+        filename="report.pdf",
+        minio_key=f"experiments/{exp.id}/report.pdf",
+        size_bytes=2048,
+        content_type="application/pdf",
+        uploaded_by=user.id,
+    )
+    db.add(ef)
+    await db.commit()
+    await db.refresh(ef)
+
+    r = await client.get(f"/api/files/{ef.id}/download", headers=headers, follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"] == "https://minio.example.com/presigned/mock-url"
+
+
+async def test_download_wrong_team(client: AsyncClient, db: AsyncSession):
+    """A user from a different team cannot download the file."""
+    team_a, user_a = await _create_team_and_user(db)
+    exp_a = await _create_experiment(db, team_a.id, user_a.id)
+
+    ef = ExpFile(
+        exp_id=exp_a.id,
+        filename="secret.pdf",
+        minio_key=f"experiments/{exp_a.id}/secret.pdf",
+        size_bytes=999,
+        content_type="application/pdf",
+        uploaded_by=user_a.id,
+    )
+    db.add(ef)
+    await db.commit()
+
+    # Create a second team + user
+    team_b = Team(name="Other Lab", invite_code="OTH01")
+    db.add(team_b)
+    await db.flush()
+    user_b = User(
+        email="intruder@lab.be",
+        name="Intruder",
+        hashed_password="ignored",
+        team_id=team_b.id,
+    )
+    db.add(user_b)
+    await db.commit()
+
+    headers_b = _auth_headers(user_b)
+    r = await client.get(f"/api/files/{ef.id}/download", headers=headers_b, follow_redirects=False)
+    assert r.status_code == 403
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Delete
+# ═══════════════════════════════════════════════════════════════════════════════
+
+async def test_delete_file_success(client: AsyncClient, db: AsyncSession):
+    """DELETE /api/files/{id} removes from MinIO + DB."""
+    team, user = await _create_team_and_user(db)
+    exp = await _create_experiment(db, team.id, user.id)
+    headers = _auth_headers(user)
+
+    ef = ExpFile(
+        exp_id=exp.id,
+        filename="todelete.pdf",
+        minio_key=f"experiments/{exp.id}/todelete.pdf",
+        size_bytes=0,
+        content_type="application/pdf",
+        uploaded_by=user.id,
+    )
+    db.add(ef)
+    await db.commit()
+    await db.refresh(ef)
+
+    r = await client.delete(f"/api/files/{ef.id}", headers=headers)
+    assert r.status_code == 204
+
+    # DB row should be gone
+    result = await db.execute(select(ExpFile).where(ExpFile.id == ef.id))
+    assert result.scalar_one_or_none() is None
+
+    # MinIO mock's delete should have been called
+    app.state.minio.delete.assert_called_once_with(ef.minio_key)
+
+
+async def test_delete_file_not_found(client: AsyncClient, db: AsyncSession):
+    """DELETE /api/files/{id} on missing id → 404."""
+    team, user = await _create_team_and_user(db)
+    headers = _auth_headers(user)
+
+    r = await client.delete(f"/api/files/{uuid.uuid4()}", headers=headers)
+    assert r.status_code == 404
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Photo upload
+# ═══════════════════════════════════════════════════════════════════════════════
+
+async def test_upload_photo_success(client: AsyncClient, db: AsyncSession):
+    """POST /api/experiments/{id}/photos stores photo in MinIO."""
+    team, user = await _create_team_and_user(db)
+    exp = await _create_experiment(db, team.id, user.id)
+    headers = _auth_headers(user)
+
+    # Update mock to return photo-like metadata
+    async def _photo_upload(file, prefix):
+        return {
+            "minio_key": f"{prefix}/mock-uuid_photo.jpg",
+            "filename": "photo.jpg",
+            "size": 5000,
+            "content_type": "image/jpeg",
+        }
+    # Re-create the mock for this test
+    new_mock = _mock_minio()
+    new_mock.upload = _photo_upload
+    app.state.minio = new_mock
+
+    r = await client.post(
+        f"/api/experiments/{exp.id}/photos",
+        files={"file": ("photo.jpg", b"\xff\xd8\xff\xe0" + b"X" * 5000, "image/jpeg")},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    data = r.json()
+    assert data["minio_key"].startswith(f"exp-photos/{exp.id}/")
+    assert data["filename"] == "photo.jpg"
+    assert data["size"] == 5000
+    assert data["content_type"] == "image/jpeg"
+    assert data["url"] == "https://minio.example.com/presigned/mock-url"
+
+
+async def test_upload_photo_wrong_team(client: AsyncClient, db: AsyncSession):
+    """Cannot upload a photo to another team's experiment."""
+    team_a, user_a = await _create_team_and_user(db)
+    exp_a = await _create_experiment(db, team_a.id, user_a.id)
+
+    team_b = Team(name="Other Lab", invite_code="OTH02")
+    db.add(team_b)
+    await db.flush()
+    user_b = User(
+        email="photo_intruder@lab.be",
+        name="Photo Intruder",
+        hashed_password="ignored",
+        team_id=team_b.id,
+    )
+    db.add(user_b)
+    await db.commit()
+
+    headers_b = _auth_headers(user_b)
+    r = await client.post(
+        f"/api/experiments/{exp_a.id}/photos",
+        files={"file": ("sneaky.jpg", b"data", "image/jpeg")},
+        headers=headers_b,
+    )
+    assert r.status_code == 404
+
+
+async def test_upload_photo_too_large(client: AsyncClient, db: AsyncSession):
+    """Reject photos > 5 MB."""
+    team, user = await _create_team_and_user(db)
+    exp = await _create_experiment(db, team.id, user.id)
+    headers = _auth_headers(user)
+
+    big = b"\xff\xd8\xff\xe0" + b"X" * (5 * 1024 * 1024 + 1)
+    r = await client.post(
+        f"/api/experiments/{exp.id}/photos",
+        files={"file": ("big.jpg", big, "image/jpeg")},
+        headers=headers,
+    )
+    assert r.status_code == 422
+    assert "volumineux" in r.json()["detail"].lower()
+
+
+async def test_upload_photo_wrong_type(client: AsyncClient, db: AsyncSession):
+    """Only JPEG/PNG/WebP allowed for photos."""
+    team, user = await _create_team_and_user(db)
+    exp = await _create_experiment(db, team.id, user.id)
+    headers = _auth_headers(user)
+
+    r = await client.post(
+        f"/api/experiments/{exp.id}/photos",
+        files={"file": ("chart.pdf", b"%PDF-1.4", "application/pdf")},
+        headers=headers,
+    )
+    assert r.status_code == 422
+    assert "non autorisée" in r.json()["detail"].lower()
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Auth required
+# ═══════════════════════════════════════════════════════════════════════════════
+
+async def test_upload_unauthenticated(client: AsyncClient):
+    """All file endpoints require authentication."""
+    r = await client.post(
+        "/api/files/upload",
+        files={"file": ("test.pdf", b"data", "application/pdf")},
+    )
+    assert r.status_code == 403
+
+
+async def test_download_unauthenticated(client: AsyncClient):
+    r = await client.get(f"/api/files/{uuid.uuid4()}/download")
+    assert r.status_code == 403
+
+
+async def test_delete_unauthenticated(client: AsyncClient):
+    r = await client.delete(f"/api/files/{uuid.uuid4()}")
+    assert r.status_code == 403
+
+
+async def test_photo_upload_unauthenticated(client: AsyncClient):
+    r = await client.post(
+        f"/api/experiments/{uuid.uuid4()}/photos",
+        files={"file": ("photo.jpg", b"data", "image/jpeg")},
+    )
+    assert r.status_code == 403

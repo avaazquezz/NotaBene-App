@@ -70,7 +70,7 @@ const today = computed(() => {
         <div>
           <div class="stat-label">{{ t('dash_stat_alerts') }}</div>
           <div class="stat-value">0</div>
-          <div class="stat-sub">0 Active</div>
+          <div class="stat-sub">{{ t('dash_no_active') }}</div>
         </div>
       </div>
 
@@ -89,7 +89,7 @@ const today = computed(() => {
     </div>
 
     <!-- Content panels -->
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px">
+    <div class="dash-panels">
       <div class="table-card">
         <div class="table-top">
           <h3>🔬 {{ t('dashboard_recent') }}</h3>
@@ -114,4 +114,9 @@ const today = computed(() => {
 
 <style scoped>
 /* Dashboard uses global styles from main.css */
+.dash-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-md, 20px);
+}
 </style>

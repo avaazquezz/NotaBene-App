@@ -24,6 +24,10 @@ Key design decisions
 from __future__ import annotations
 
 import asyncio
+import os
+
+# ── Must run before *any* app import so pydantic-settings picks up the value ──
+os.environ["ENVIRONMENT"] = "testing"
 
 import asyncpg
 import pytest

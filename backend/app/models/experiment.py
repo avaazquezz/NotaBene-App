@@ -42,6 +42,25 @@ class Experiment(Base):
     antibodies: Mapped[list] = mapped_column(
         JSONB, server_default=text("'[]'::jsonb"), nullable=False
     )
+    project_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    products_used: Mapped[list] = mapped_column(
+        JSONB, default=list, nullable=False
+    )
+    animals_used: Mapped[list] = mapped_column(
+        JSONB, default=list, nullable=False
+    )
+    photos: Mapped[list] = mapped_column(
+        JSONB, default=list, nullable=False
+    )
+    figures: Mapped[list] = mapped_column(
+        JSONB, default=list, nullable=False
+    )
+    comments: Mapped[list] = mapped_column(
+        JSONB, default=list, nullable=False
+    )
+    history: Mapped[list] = mapped_column(
+        JSONB, default=list, nullable=False
+    )
     linked_protocol_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), nullable=True
     )

@@ -4,7 +4,7 @@
 // Persist tokens in memory with refresh token rotation
 // ─────────────────────────────────────────────────────────────────────────────
 import { defineStore } from 'pinia'
-import type { User, LoginPayload, RegisterPayload, AuthTokens, UpdateProfilePayload } from '~/types'
+import type { User, LoginPayload, RegisterPayload, AuthResponse, UpdateProfilePayload } from '~/types'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
@@ -19,7 +19,7 @@ export const useAuthStore = defineStore('auth', () => {
     return $api as ReturnType<typeof $fetch.create>
   }
 
-  function setTokens(tokens: AuthTokens) {
+  function setTokens(tokens: AuthResponse) {
     accessToken.value = tokens.access_token
     refreshToken.value = tokens.refresh_token
   }
@@ -32,7 +32,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(payload: LoginPayload) {
     const api = getApi()
-    const tokens = await api<AuthTokens>('/api/auth/login', {
+    const tokens = await api<AuthResponse>('/api/auth/login', {
       method: 'POST',
       body: payload,
     })
@@ -42,7 +42,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function register(payload: RegisterPayload) {
     const api = getApi()
-    const tokens = await api<AuthTokens>('/api/auth/register', {
+    const tokens = await api<AuthResponse>('/api/auth/register', {
       method: 'POST',
       body: payload,
     })
@@ -53,19 +53,25 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout() {
     try {
       const api = getApi()
-      await api('/api/auth/logout', { method: 'POST' })
+      await api('/api/auth/logout', {
+        method: 'POST',
+        body: { refresh_token: refreshToken.value }
+      })
     } catch {
-      // Ignore errors during logout
+      // still clear local state even if request fails
+    } finally {
+      user.value = null
+      accessToken.value = null
+      refreshToken.value = null
+      await navigateTo('/auth')
     }
-    clearState()
-    await navigateTo('/auth')
   }
 
   async function refreshAccessToken(): Promise<boolean> {
     if (!refreshToken.value) return false
     try {
       const api = getApi()
-      const tokens = await api<AuthTokens>('/api/auth/refresh', {
+      const tokens = await api<AuthResponse>('/api/auth/refresh', {
         method: 'POST',
         body: { refresh_token: refreshToken.value },
       })

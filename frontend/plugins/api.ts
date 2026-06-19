@@ -6,12 +6,15 @@
 //  - On 401: refresh token, retry, or redirect to /auth
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin((nuxtApp) => {
   const config = useRuntimeConfig()
+  const baseURL = import.meta.server
+    ? config.apiInternalUrl
+    : config.public.apiBase
   const router = useRouter()
 
   const api = $fetch.create({
-    baseURL: config.public.apiBase,
+    baseURL,
     onRequest({ options }) {
       try {
         const authStore = useAuthStore()

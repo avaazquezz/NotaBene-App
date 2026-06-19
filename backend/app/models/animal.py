@@ -3,8 +3,8 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, String, Text, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -21,7 +21,7 @@ class Animal(Base):
         ForeignKey("teams.id", ondelete="CASCADE"),
         nullable=False,
     )
-    animal_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    animal_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     species: Mapped[str | None] = mapped_column(String(255), nullable=True)
     sex: Mapped[str | None] = mapped_column(String(50), nullable=True)
     genotype: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -39,6 +39,37 @@ class Animal(Base):
         nullable=True,
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tmp_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    lineage: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    generation: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    father: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    mother: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    father_animal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("animals.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    mother_animal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("animals.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    litter_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    dob_approx: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    tracking_status: Mapped[str] = mapped_column(
+        String(100), default="Disponible", nullable=False
+    )
+    project: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    team_notes: Mapped[list] = mapped_column(
+        JSONB, default=list, nullable=False
+    )
+    history: Mapped[list] = mapped_column(
+        JSONB, default=list, nullable=False
+    )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
