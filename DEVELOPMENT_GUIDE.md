@@ -3315,6 +3315,27 @@ async def test_audit_log_is_readonly(admin_client)
 - Branches 9, 10 can be developed in parallel after branch 6 and their direct deps.
 - Branch 15 can be developed in parallel with branch 14 (both depend on all core modules being done).
 
+### Recommended Order (as of 2026-06-19 — backend branches 0–8 complete, animals frontend pending)
+
+| Step | Work | Why |
+|------|------|-----|
+| 1 | **Animals Frontend** (close Branch 8) | Backend is done and waiting. Unblocks Branches 10 and 11. Needs: `pages/animals.vue`, `stores/animals.ts`, 7 components |
+| 2 | **Branch 9** — Protocols | Zero pending deps (4 ✅, 6 ✅). Independent feature, medium complexity. Backend + frontend. |
+| 3 | **Branch 12** — Settings polish | Tiny (profile save + language persistence). Only depends on Branch 3. Slot it between larger branches. |
+| 4 | **Branch 10** — Alerts | Alert engine + alerts API + frontend. Unblocks Branch 11 and 13. |
+| 5 | **Branch 11** — Dashboard | All data sources now available. Aggregates real KPIs from all modules. Unblocks Branch 15. |
+| 6 | **Branch 13** — Realtime Polish | `useWebSocket` composable, WS status indicator, race-condition handling. |
+| 7 | **Branch 15** — Admin Panel | Superadmin panel. Large but isolated. Needs Branch 11 for stats. |
+| 8 | **Branch 14** — Prod Hardening | Last step before deploy: security headers, structlog, backup, README. |
+
+**Missing infrastructure to add alongside branches 10–11:**
+- `backend/core/middleware.py` — RequestID + Timing (spec §11.5)
+- `backend/services/alert_engine.py` — APScheduler (needed by Branch 10)
+- `backend/services/ws_manager.py` — WebSocket manager (needed by Branch 10)
+- `backend/services/cache_service.py` — Redis helper (needed by Branch 11)
+- `frontend/composables/useWebSocket.ts` — auto-reconnect (Branch 13)
+- `frontend/assets/css/animations.css` — keyframes spin/pulse/circuit-bg
+
 ---
 
 ## 15. Complete Feature Checklist
@@ -3374,19 +3395,19 @@ Use this to verify nothing is missed before shipping.
 - [x] Receive order (updates inventory quantity)
 - [x] Alerts tab (auto-generated from stock/expiry/orders)
 
-### ✅ Animals
-- [x] Registre: full CRUD with extended fields
-- [x] Weaning alerts (21-day auto-detection)
-- [x] Animal detail modal with tabs
-- [x] Team notes per animal
-- [x] History tracking
-- [x] Accouplements (matings): CRUD
-- [x] Portées (litters): CRUD, auto-create animals with tmp_ids
-- [x] Cohortes: CRUD, add/remove animals, CSV export
-- [x] Statistiques: KPI grid + 4 charts
-- [x] Archivés sub-view
-- [x] Import from CSV/Excel
-- [x] Export stats CSV
+### Animals — Backend ✅ / Frontend ❌
+- [x] Backend: animals, matings, litters, cohorts, stats, import, notes, weaning endpoints (api/animals.py — 20+ routes)
+- [ ] `pages/animals.vue` with 6-tab sub-navigation (Registre / Accouplements / Portées / Cohortes / Statistiques / Archivés)
+- [ ] `stores/animals.ts`
+- [ ] AnimalModal + AnimalDetailModal (with Fiche / Notes / Historique tabs)
+- [ ] Weaning alert chip + "Marquer comme sevré" (frontend side)
+- [ ] MatingModal + Accouplements view
+- [ ] LitterModal + Portées view (with animals table inside litter detail)
+- [ ] CohortModal + Cohortes view (add/remove animals, CSV export button)
+- [ ] AnimalStatsView (10 KPI cards + 4 Chart.js charts)
+- [ ] AnimalPickerModal (for linking animals in experiments)
+- [ ] Import wizard (3-step, same pattern as inventory)
+- [ ] Export stats CSV
 
 ### Protocols
 - [ ] Create/edit/delete
@@ -3466,5 +3487,6 @@ Use this to verify nothing is missed before shipping.
 
 ---
 
-*Last updated: June 2026 (v2.1 — admin panel added) — Stack: Nuxt 3 + FastAPI + PostgreSQL + Redis + MinIO + Docker + Traefik v2.11*
+*Last updated: June 2026 (v2.2 — animals checklist corrected, recommended implementation order added) — Stack: Nuxt 3 + FastAPI + PostgreSQL + Redis + MinIO + Docker + Traefik v2.11*
 *Prototype analyzed: `old-version/notabene-app.html` (7,300 lines, Firebase-based)*
+*Current progress: 53% — branches 0–8 backend complete, animals frontend pending, branches 9–15 not started*
