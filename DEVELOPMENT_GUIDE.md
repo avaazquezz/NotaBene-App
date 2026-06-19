@@ -2841,7 +2841,7 @@ def parse_mentions(text: str, team_members: list[User]) -> list[UUID]:
 
 ---
 
-### BRANCH 11: `feature/dashboard`
+### ✅ BRANCH 11: `feature/dashboard`
 **Depends on:** Branches 6, 7, 8, 10
 **Goal:** Dashboard with live KPIs, recent activity, and charts.
 
@@ -3437,12 +3437,18 @@ Use this to verify nothing is missed before shipping.
 - [x] i18n keys added (fr.json + en.json)
 - [x] 16 backend tests
 
-### Dashboard
-- [ ] 4 stat cards (experiments, inventory, alerts, team)
-- [ ] Recent experiments list (clickable)
-- [ ] Recent alerts list
-- [ ] Animals panel (to wean, active matings)
-- [ ] Doughnut chart by experiment status
+### ✅ Dashboard
+- [x] `services/cache_service.py` — Redis get/set/delete helper (TTL 60s)
+- [x] `schemas/dashboard.py` — DashboardStats, RecentExperiment, RecentAlert
+- [x] `api/dashboard.py` — GET /api/dashboard/stats (cached per team_id)
+- [x] `stores/dashboard.ts` — Pinia store with client-side 60s dedup
+- [x] 4 stat cards (experiments/inventory/alerts/team) with live data
+- [x] Recent experiments list (clickable, → /experiments/{id})
+- [x] Recent alerts list (colour-coded by level)
+- [x] Animals mini panel (to wean + active matings + live count)
+- [x] Doughnut chart (Chart.js, experiments by status, dynamic import)
+- [x] Greeting with first name + date in fr-BE/en-GB locale
+- [x] i18n keys added (fr + en)
 
 ### ✅ Settings
 - [x] Profile edit
