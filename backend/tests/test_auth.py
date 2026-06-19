@@ -54,7 +54,7 @@ async def test_register_duplicate_email(client: AsyncClient):
     assert r1.status_code == 201
 
     r2 = await client.post(f"{BASE}/register", json=payload)
-    assert r2.status_code == 400
+    assert r2.status_code == 409
     assert "déjà utilisé" in r2.json()["detail"]
 
 
@@ -106,8 +106,9 @@ async def test_login_nonexistent_user(client: AsyncClient):
         "email": "ghost@lab.be",
         "password": "anything123",
     })
-    assert r.status_code == 404
-    assert "trouvé" in r.json()["detail"]
+    # No more user enumeration: same 401 error as wrong password
+    assert r.status_code == 401
+    assert "incorrect" in r.json()["detail"]
 
 
 # ── Refresh token ─────────────────────────────────────────────────────────────
@@ -137,6 +138,7 @@ async def test_refresh_token_expired(client: AsyncClient, db: AsyncSession):
     # Insert an already-expired refresh token directly into the test DB
     expired_token = RefreshToken(
         user_id=user_id,
+        jti=str(uuid.uuid4()),
         token="expired.refresh.token.string",
         expires_at=datetime.now(timezone.utc) - timedelta(days=1),
     )

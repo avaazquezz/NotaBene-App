@@ -78,8 +78,8 @@ def _mock_minio() -> MagicMock:
         }
 
     mock.upload = _upload
-    mock.get_presigned_url.return_value = "https://minio.example.com/presigned/mock-url"
-    mock.delete.return_value = None
+    mock.get_presigned_url = AsyncMock(return_value="https://minio.example.com/presigned/mock-url")
+    mock.delete = AsyncMock()
     return mock
 
 
@@ -155,7 +155,7 @@ async def test_upload_invalid_extension(client: AsyncClient, db: AsyncSession):
         data={"exp_id": ""},
         headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 400
     detail = r.json()["detail"]
     assert "non autorisée" in detail.lower()
 
@@ -172,7 +172,7 @@ async def test_upload_wrong_mime(client: AsyncClient, db: AsyncSession):
         data={"exp_id": ""},
         headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 400
     assert "mime" in r.json()["detail"].lower()
 
 
@@ -189,7 +189,7 @@ async def test_upload_too_large(client: AsyncClient, db: AsyncSession):
         data={"exp_id": ""},
         headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 400
     assert "volumineux" in r.json()["detail"].lower()
 
 
@@ -204,8 +204,23 @@ async def test_upload_empty_file(client: AsyncClient, db: AsyncSession):
         data={"exp_id": ""},
         headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 400
     assert "vide" in r.json()["detail"].lower()
+
+
+async def test_upload_path_traversal(client: AsyncClient, db: AsyncSession):
+    """Reject filenames containing path separators (path traversal)."""
+    team, user = await _create_team_and_user(db)
+    headers = _auth_headers(user)
+
+    r = await client.post(
+        "/api/files/upload",
+        files={"file": ("../../../etc/passwd.pdf", b"%PDF-1.4", "application/pdf")},
+        data={"exp_id": ""},
+        headers=headers,
+    )
+    assert r.status_code == 400
+    assert "chemin" in r.json()["detail"].lower()
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -246,6 +261,46 @@ async def test_get_file_not_found(client: AsyncClient, db: AsyncSession):
 
     r = await client.get(f"/api/files/{uuid.uuid4()}", headers=headers)
     assert r.status_code == 404
+
+
+async def test_get_file_info_unauthenticated(client: AsyncClient):
+    """GET /api/files/{id} requires authentication."""
+    r = await client.get(f"/api/files/{uuid.uuid4()}")
+    assert r.status_code == 403
+
+
+async def test_get_file_info_wrong_team(client: AsyncClient, db: AsyncSession):
+    """A user from a different team cannot access file metadata."""
+    team_a, user_a = await _create_team_and_user(db)
+    exp_a = await _create_experiment(db, team_a.id, user_a.id)
+
+    ef = ExpFile(
+        exp_id=exp_a.id,
+        filename="secret.csv",
+        minio_key=f"experiments/{exp_a.id}/secret.csv",
+        size_bytes=100,
+        content_type="text/csv",
+        uploaded_by=user_a.id,
+    )
+    db.add(ef)
+    await db.commit()
+
+    # Create a second team + user
+    team_b = Team(name="Other Lab", invite_code="OTH01")
+    db.add(team_b)
+    await db.flush()
+    user_b = User(
+        email="intruder@lab.be",
+        name="Intruder",
+        hashed_password="ignored",
+        team_id=team_b.id,
+    )
+    db.add(user_b)
+    await db.commit()
+
+    headers_b = _auth_headers(user_b)
+    r = await client.get(f"/api/files/{ef.id}", headers=headers_b)
+    assert r.status_code == 403
 
 
 async def test_download_file_redirect(client: AsyncClient, db: AsyncSession):
@@ -347,6 +402,70 @@ async def test_delete_file_not_found(client: AsyncClient, db: AsyncSession):
     assert r.status_code == 404
 
 
+async def test_delete_wrong_team(client: AsyncClient, db: AsyncSession):
+    """A user from a different team cannot delete the file."""
+    team_a, user_a = await _create_team_and_user(db)
+    exp_a = await _create_experiment(db, team_a.id, user_a.id)
+
+    ef = ExpFile(
+        exp_id=exp_a.id,
+        filename="victim.pdf",
+        minio_key=f"experiments/{exp_a.id}/victim.pdf",
+        size_bytes=100,
+        content_type="application/pdf",
+        uploaded_by=user_a.id,
+    )
+    db.add(ef)
+    await db.commit()
+
+    # Second team + user
+    team_b = Team(name="Other Lab X", invite_code="OTHX1")
+    db.add(team_b)
+    await db.flush()
+    user_b = User(
+        email="deleter@lab.be",
+        name="Deleter",
+        hashed_password="ignored",
+        team_id=team_b.id,
+    )
+    db.add(user_b)
+    await db.commit()
+
+    headers_b = _auth_headers(user_b)
+    r = await client.delete(f"/api/files/{ef.id}", headers=headers_b)
+    assert r.status_code == 403  # team check comes first
+
+
+async def test_delete_not_uploader(client: AsyncClient, db: AsyncSession):
+    """A team member who is not the uploader cannot delete the file."""
+    team, user_a = await _create_team_and_user(db)
+    exp = await _create_experiment(db, team.id, user_a.id)
+
+    ef = ExpFile(
+        exp_id=exp.id,
+        filename="other.pdf",
+        minio_key=f"experiments/{exp.id}/other.pdf",
+        size_bytes=50,
+        content_type="application/pdf",
+        uploaded_by=user_a.id,
+    )
+    db.add(ef)
+
+    # Second user in the same team
+    user_b = User(
+        email="colleague@lab.be",
+        name="Colleague",
+        hashed_password="ignored",
+        team_id=team.id,
+    )
+    db.add(user_b)
+    await db.commit()
+
+    headers_b = _auth_headers(user_b)
+    r = await client.delete(f"/api/files/{ef.id}", headers=headers_b)
+    assert r.status_code == 403  # not the uploader
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # Photo upload
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -407,7 +526,7 @@ async def test_upload_photo_wrong_team(client: AsyncClient, db: AsyncSession):
         files={"file": ("sneaky.jpg", b"data", "image/jpeg")},
         headers=headers_b,
     )
-    assert r.status_code == 404
+    assert r.status_code == 403
 
 
 async def test_upload_photo_too_large(client: AsyncClient, db: AsyncSession):
@@ -422,7 +541,7 @@ async def test_upload_photo_too_large(client: AsyncClient, db: AsyncSession):
         files={"file": ("big.jpg", big, "image/jpeg")},
         headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 400
     assert "volumineux" in r.json()["detail"].lower()
 
 
@@ -437,7 +556,7 @@ async def test_upload_photo_wrong_type(client: AsyncClient, db: AsyncSession):
         files={"file": ("chart.pdf", b"%PDF-1.4", "application/pdf")},
         headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 400
     assert "non autorisée" in r.json()["detail"].lower()
 
 

@@ -9,9 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.exceptions import (
+    AuthenticationException,
+    AuthorizationException,
+    ConflictException,
+    ResourceNotFoundException,
+    ValidationException,
+)
 from app.core.security import (
     create_access_token,
     create_refresh_token,
+    decode_token,
     hash_password,
     verify_password,
 )
@@ -41,8 +49,17 @@ async def _issue_tokens(user: User, db: AsyncSession) -> tuple[str, str]:
     """Generate a fresh token pair and persist the refresh token (no commit)."""
     access = create_access_token({"sub": str(user.id)})
     refresh = create_refresh_token({"sub": str(user.id)})
+
+    # Extract jti from the refresh JWT payload
+    try:
+        refresh_payload = decode_token(refresh)
+    except ValueError:
+        raise AuthenticationException("Failed to generate token.")
+    jti: str = refresh_payload["jti"]
+
     db.add(RefreshToken(
         user_id=user.id,
+        jti=jti,
         token=refresh,
         expires_at=_refresh_expires_at(),
     ))
@@ -64,10 +81,7 @@ def _assert_token_not_expired(db_token: RefreshToken) -> None:
     if expires.tzinfo is None:
         expires = expires.replace(tzinfo=timezone.utc)
     if expires < datetime.now(timezone.utc):
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "Token de rafraîchissement expiré.",
-        )
+        raise AuthenticationException("Token de rafraîchissement expiré.")
 
 
 # ── POST /api/auth/register ───────────────────────────────────────────────────
@@ -75,14 +89,14 @@ def _assert_token_not_expired(db_token: RefreshToken) -> None:
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=AuthResponse)
 async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     if not body.email or not body.password or not body.name:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Veuillez remplir tous les champs.")
+        raise ValidationException("Veuillez remplir tous les champs.")
 
     if len(body.password) < 6:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mot de passe trop court (6 car. min).")
+        raise ValidationException("Mot de passe trop court (6 car. min).")
 
     existing = await db.execute(select(User).where(User.email == body.email))
     if existing.scalar_one_or_none():
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cet email est déjà utilisé.")
+        raise ConflictException("Cet email est déjà utilisé.")
 
     user = User(
         email=body.email,
@@ -112,10 +126,9 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == body.email))
     user = result.scalar_one_or_none()
 
-    if not user:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Aucun compte trouvé.")
-    if not verify_password(body.password, user.hashed_password):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email ou mot de passe incorrect.")
+    # Prevent user enumeration: same error for "user not found" AND "wrong password"
+    if not user or not verify_password(body.password, user.hashed_password):
+        raise AuthenticationException("Email ou mot de passe incorrect.")
 
     await _purge_expired_tokens(user.id, db)
     access, refresh = await _issue_tokens(user, db)
@@ -138,7 +151,7 @@ async def refresh_token(body: RefreshRequest, db: AsyncSession = Depends(get_db)
     db_token = result.scalar_one_or_none()
 
     if not db_token:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token de rafraîchissement invalide.")
+        raise AuthenticationException("Token de rafraîchissement invalide.")
 
     _assert_token_not_expired(db_token)
 
@@ -149,7 +162,7 @@ async def refresh_token(body: RefreshRequest, db: AsyncSession = Depends(get_db)
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if not user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Utilisateur introuvable.")
+        raise AuthenticationException("Utilisateur introuvable.")
 
     access, refresh = await _issue_tokens(user, db)
     await db.commit()

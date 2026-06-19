@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import uuid
 
+from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import get_db
 from app.models.exp_file import ExpFile
 
 
@@ -53,6 +55,6 @@ class FileRepository:
 # ── FastAPI dependency ────────────────────────────────────────────────────────
 
 
-def get_file_repo(db: AsyncSession) -> FileRepository:
+def get_file_repo(db: AsyncSession = Depends(get_db)) -> FileRepository:
     """Inject a per-request FileRepository (used via ``Depends`` in routes)."""
     return FileRepository(db)
