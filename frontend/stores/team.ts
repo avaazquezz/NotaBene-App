@@ -82,7 +82,7 @@ export const useTeamStore = defineStore('team', () => {
     const auth = useAuthStore()
     loading.value = true
     try {
-      await api(`/api/teams/${team.value.id}/leave`, { method: 'POST' })
+      await api('/api/teams/leave', { method: 'POST' })
       team.value = null
       members.value = []
       await auth.fetchMe()
@@ -95,7 +95,7 @@ export const useTeamStore = defineStore('team', () => {
     if (!team.value) return
     const api = getApi()
     try {
-      await api(`/api/teams/${team.value.id}/members/${memberId}`, {
+      await api(`/api/teams/members/${memberId}`, {
         method: 'DELETE',
       })
       members.value = members.value.filter((m) => m.id !== memberId)
@@ -108,7 +108,7 @@ export const useTeamStore = defineStore('team', () => {
     if (!team.value) return
     const api = getApi()
     try {
-      await api(`/api/teams/${team.value.id}/members/${memberId}/permissions`, {
+      await api(`/api/teams/members/${memberId}/permissions`, {
         method: 'PATCH',
         body: { permissions },
       })
@@ -126,7 +126,7 @@ export const useTeamStore = defineStore('team', () => {
     const api = getApi()
     try {
       const data = await api<{ access_grants: Record<string, string[]> }>(
-        `/api/teams/${team.value.id}/access-grants`,
+        '/api/teams/access-grants',
         {
           method: 'PATCH',
           body: { viewer_id: viewerId, owner_id: ownerId, granted },
@@ -144,7 +144,7 @@ export const useTeamStore = defineStore('team', () => {
     const auth = useAuthStore()
     loading.value = true
     try {
-      await api(`/api/teams/${team.value.id}`, { method: 'DELETE' })
+      await api('/api/teams', { method: 'DELETE' })
       team.value = null
       members.value = []
       await auth.fetchMe()
@@ -158,7 +158,7 @@ export const useTeamStore = defineStore('team', () => {
     const api = getApi()
     try {
       const data = await api<{ access_grants: Record<string, string[]> }>(
-        `/api/teams/${team.value.id}/access-grants`,
+        '/api/teams/access-grants',
       )
       team.value.access_grants = data.access_grants
     } catch {

@@ -27,7 +27,6 @@
         <div class="dropdown-wrapper">
           <button class="btn btn-outline btn-sm" @click="exportOpen = !exportOpen">📥 Export</button>
           <div v-if="exportOpen" class="dropdown-menu">
-            <button @click="doExportWord">📄 Word (.doc)</button>
             <button @click="doExportPdf">🖨️ PDF (imprimer)</button>
           </div>
         </div>
@@ -152,7 +151,6 @@
           :exp-id="exp.id"
           @upload="doUploadFile"
           @delete="doDeleteFile"
-          @category="doUpdateFileCategory"
         />
       </div>
 
@@ -332,16 +330,8 @@ async function doUploadFile(file: File) {
 async function doDeleteFile(fileId: string) {
   await store.deleteFile(expId.value, fileId)
 }
-async function doUpdateFileCategory(fileId: string, category: string) {
-  await store.updateFileCategory(expId.value, fileId, category)
-}
 
 // ── Export ───────────────────────────────────────────────────────────────────
-async function doExportWord() {
-  exportOpen.value = false
-  if (!exp.value) return
-  await store.exportWord(exp.value.id)
-}
 
 function doExportPdf() {
   exportOpen.value = false
