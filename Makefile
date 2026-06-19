@@ -95,13 +95,15 @@ test-cov: ## Run tests with coverage report
 	$(EXEC_BACKEND) pytest --cov=app --cov-report=term-missing -v
 
 # ─── Backup ───────────────────────────────────────────────────────────────────
-backup: ## Dump PostgreSQL database to backups/<timestamp>.sql
+backup: ## Dump PostgreSQL database to backups/<timestamp>.sql (7-day retention)
 	@mkdir -p backups
-	@TIMESTAMP=$$(date +%Y%m%d_%H%M%S); \
+	@TIMESTAMP=$$(date +%Y-%m-%d_%H); \
 	docker exec notabene_postgres sh -c \
 		'pg_dump -U $$POSTGRES_USER $$POSTGRES_DB' \
-		> backups/notabene_$$TIMESTAMP.sql && \
-	echo "✅  Backup saved to backups/notabene_$$TIMESTAMP.sql"
+		> backups/notabene_$$TIMESTAMP.dump && \
+	echo "✅  Backup saved to backups/notabene_$$TIMESTAMP.dump"
+	@# Remove backups older than 7 days
+	@find backups -name 'notabene_*.dump' -mtime +7 -delete 2>/dev/null; true
 
 # ─── Lifecycle ────────────────────────────────────────────────────────────────
 down: ## Stop and remove all containers (volumes are preserved)

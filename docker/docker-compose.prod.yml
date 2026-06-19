@@ -103,6 +103,7 @@ services:
       - "traefik.http.routers.notabene-api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.notabene-api.entrypoints=websecure"
       - "traefik.http.routers.notabene-api.tls.certresolver=le"
+      - "traefik.http.routers.notabene-api.middlewares=notabene-headers@docker"
       - "traefik.http.services.notabene-api.loadbalancer.server.port=8000"
       # WebSocket: /ws/*
       - "traefik.http.routers.notabene-ws.rule=Host(`${DOMAIN}`) && PathPrefix(`/ws`)"
@@ -133,11 +134,16 @@ services:
       - "traefik.http.routers.notabene-app.rule=Host(`${DOMAIN}`)"
       - "traefik.http.routers.notabene-app.entrypoints=websecure"
       - "traefik.http.routers.notabene-app.tls.certresolver=le"
+      - "traefik.http.routers.notabene-app.middlewares=notabene-headers@docker"
       - "traefik.http.services.notabene-app.loadbalancer.server.port=3000"
       # HTTP → HTTPS redirect
       - "traefik.http.routers.notabene-http.rule=Host(`${DOMAIN}`)"
       - "traefik.http.routers.notabene-http.entrypoints=web"
       - "traefik.http.routers.notabene-http.middlewares=redirect-to-https@file"
+      # Security headers (Branch 14)
+      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.X-Frame-Options=DENY"
+      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
+      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.Referrer-Policy=strict-origin-when-cross-origin"
 
 # ── Networks ─────────────────────────────────────────────────────────────────
 networks:

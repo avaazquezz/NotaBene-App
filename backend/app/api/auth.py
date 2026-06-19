@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, limiter
 from app.core.exceptions import (
     AuthenticationException,
     AuthorizationException,
@@ -87,6 +87,7 @@ def _assert_token_not_expired(db_token: RefreshToken) -> None:
 # ── POST /api/auth/register ───────────────────────────────────────────────────
 
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=AuthResponse)
+@limiter.limit("5/minute")
 async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     if not body.email or not body.password or not body.name:
         raise ValidationException("Veuillez remplir tous les champs.")
@@ -122,6 +123,7 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
 # ── POST /api/auth/login ──────────────────────────────────────────────────────
 
 @router.post("/login", response_model=AuthResponse)
+@limiter.limit("5/minute")
 async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == body.email))
     user = result.scalar_one_or_none()

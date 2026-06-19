@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# NotaBene Backend — Python dependencies (Branch 1 — complete)
+# NotaBene Backend — Python dependencies (updated: Branch 14)
 # ─────────────────────────────────────────────────────────────────────────────
 
 # Web framework
@@ -40,3 +40,12 @@ apscheduler==3.10.4
 
 # WebSockets
 websockets==13.0
+
+# Rate limiting (Branch 14)
+slowapi==0.1.9
+
+# Structured logging (Branch 14)
+structlog==24.4.0
+
+# Error tracking (Branch 14)
+sentry-sdk==2.19.0
