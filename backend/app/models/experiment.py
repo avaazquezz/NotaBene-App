@@ -2,13 +2,19 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING, List
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String as SAString
 
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.models.exp_file import ExpFile
+    from app.models.exp_note import ExpNote
+    from app.models.exp_step import ExpStep
 
 
 class Experiment(Base):
@@ -75,4 +81,21 @@ class Experiment(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    # ── Relationships (for selectinload) ──────────────────────────────────
+    steps: Mapped[List["ExpStep"]] = relationship(
+        "ExpStep", back_populates="experiment",
+        cascade="all, delete-orphan", lazy="raise",
+        order_by="ExpStep.step_order"
+    )
+    notes: Mapped[List["ExpNote"]] = relationship(
+        "ExpNote", back_populates="experiment",
+        cascade="all, delete-orphan", lazy="raise",
+        order_by="ExpNote.created_at.desc()"
+    )
+    files: Mapped[List["ExpFile"]] = relationship(
+        "ExpFile", back_populates="experiment",
+        cascade="all, delete-orphan", lazy="raise",
+        order_by="ExpFile.created_at.desc()"
     )
