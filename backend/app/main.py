@@ -8,8 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.api import auth, teams, animals
-from app.api.files import files_router, photo_router
+from app.api import auth, inventory, teams, animals
+from app.api.experiments import experiment_router, project_router
+from app.api.files import files_router
+from app.api.ws import ws_router
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +61,10 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api")
 app.include_router(teams.router)
 app.include_router(files_router)
-app.include_router(photo_router)
+app.include_router(inventory.router)
+app.include_router(project_router)
+app.include_router(experiment_router)
+app.include_router(ws_router)
 app.include_router(animals.router)
 
 
