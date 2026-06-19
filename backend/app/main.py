@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.api import auth, inventory, teams, animals, protocols
 from app.api.alerts import router as alerts_router
+from app.api.dashboard import router as dashboard_router
 from app.api.experiments import experiment_router, project_router
 from app.api.files import files_router
 from app.api.ws import ws_router
@@ -76,6 +77,7 @@ app.include_router(ws_router)
 app.include_router(animals.router)
 app.include_router(protocols.router)
 app.include_router(alerts_router)
+app.include_router(dashboard_router)
 
 
 # ── Health ────────────────────────────────────────────────────────────────────
