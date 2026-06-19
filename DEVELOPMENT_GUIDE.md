@@ -2887,7 +2887,7 @@ def parse_mentions(text: str, team_members: list[User]) -> list[UUID]:
 
 ---
 
-### BRANCH 12: `feature/settings`
+### ✅ BRANCH 12: `feature/settings`
 **Depends on:** Branch 3
 **Goal:** User profile editing + language persistence.
 
@@ -3450,9 +3450,17 @@ Use this to verify nothing is missed before shipping.
 - [x] Greeting with first name + date in fr-BE/en-GB locale
 - [x] i18n keys added (fr + en)
 
-### ✅ Settings
-- [x] Profile edit
-- [x] Language toggle (FR/EN, persisted)
+### ✅ Settings (Branch 12)
+- [x] Profile edit (name, role, lab) → PATCH /api/auth/me → user store updated immediately
+- [x] Email readonly (cannot be changed)
+- [x] Dirty tracking — save button disabled when nothing changed, cancel restores
+- [x] Success toast "Profil mis à jour ✓" disappears after 3s (CSS Transition)
+- [x] Avatar initials display (first letters of name)
+- [x] Account info card (member since, team name, admin/member badge)
+- [x] Language toggle FR/EN persisted in `localStorage` key `notabene_lang`
+- [x] `plugins/i18n-locale.client.ts` — restores locale on every app load (fixes flash)
+- [x] `assets/css/main.css` — added semantic aliases (`--color-*`, `--spacing-*`, `--radius-*`, `--font-*`, `--shadow-*`) mapping to canonical vars; fixes all Branch 9–15 components
+- [x] i18n keys added (fr + en)
 
 ### Admin Panel
 - [ ] Platform KPI dashboard (users, teams, storage, sessions, experiments/week chart)
