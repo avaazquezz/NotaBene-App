@@ -1,13 +1,17 @@
 from contextlib import asynccontextmanager
 import logging
 
+import structlog
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
+from slowapi import _rate_limit_exceeded_handler
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.deps import limiter
 from app.api import auth, inventory, teams, animals, protocols
 from app.api.alerts import router as alerts_router
 from app.api.dashboard import router as dashboard_router
@@ -16,6 +20,49 @@ from app.api.files import files_router
 from app.api.ws import ws_router
 
 logger = logging.getLogger(__name__)
+
+
+# ── Structured logging (structlog) ──────────────────────────────────────────
+
+def _configure_logging() -> None:
+    """Wire structlog into stdlib logging."""
+    structlog.configure(
+        processors=[
+            structlog.stdlib.filter_by_level,
+            structlog.stdlib.add_logger_name,
+            structlog.stdlib.add_log_level,
+            structlog.stdlib.PositionalArgumentsFormatter(),
+            structlog.processors.TimeStamper(fmt="iso"),
+            structlog.dev.ConsoleRenderer()
+            if settings.ENVIRONMENT == "development"
+            else structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.stdlib.BoundLogger,
+        context_class=dict,
+        logger_factory=structlog.stdlib.LoggerFactory(),
+        cache_logger_on_first_use=True,
+    )
+
+    # Suppress noisy libraries in production
+    logging.getLogger("apscheduler").setLevel(logging.WARNING)
+    logging.getLogger("websockets").setLevel(logging.WARNING)
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+
+_configure_logging()
+
+
+# ── Sentry (optional — skipped if SENTRY_DSN not set) ───────────────────────
+
+if settings.SENTRY_DSN:
+    import sentry_sdk
+    sentry_sdk.init(
+        dsn=settings.SENTRY_DSN,
+        environment=settings.ENVIRONMENT,
+        traces_sample_rate=1.0 if settings.ENVIRONMENT == "development" else 0.1,
+    )
+    logger.info("Sentry initialised (env=%s)", settings.ENVIRONMENT)
+else:
+    logger.info("Sentry skipped — SENTRY_DSN not set")
 
 
 # ── Lifespan (Section 11.6) ───────────────────────────────────────────────────
@@ -58,9 +105,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Rate limiting (limiter defined in app.core.deps)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# CORS — restricted to FRONTEND_URL (Branch 14)
+_origins = [settings.FRONTEND_URL]
+if settings.ENVIRONMENT == "development":
+    _origins.append("http://localhost:3000")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Restricted to FRONTEND_URL in Branch 14 (prod-hardening)
+    allow_origins=_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -80,18 +136,39 @@ app.include_router(alerts_router)
 app.include_router(dashboard_router)
 
 
-# ── Health ────────────────────────────────────────────────────────────────────
+# ── Health (Branch 14: checks DB, Redis, MinIO) ────────────────────────────
+
 @app.get("/api/health", tags=["infrastructure"])
 async def health(db: AsyncSession = Depends(get_db)) -> dict:
-    """Liveness + readiness probe — checks API process AND database connection."""
+    """Liveness + readiness probe."""
+    services: dict[str, str] = {}
+
     try:
         await db.execute(text("SELECT 1"))
-        db_status = "ok"
+        services["database"] = "ok"
     except Exception as exc:
-        db_status = f"error: {exc}"
+        services["database"] = f"error: {exc}"
 
+    try:
+        import redis.asyncio as aioredis
+        r = aioredis.from_url(settings.REDIS_URL)
+        await r.ping()
+        await r.close()
+        services["redis"] = "ok"
+    except Exception as exc:
+        services["redis"] = f"error: {exc}"
+
+    try:
+        from app.services.minio_service import MinIOService
+        ms = MinIOService()
+        await ms.client.bucket_exists(settings.MINIO_BUCKET)
+        services["minio"] = "ok"
+    except Exception as exc:
+        services["minio"] = f"error: {exc}"
+
+    all_ok = all(v == "ok" for v in services.values())
     return {
-        "status": "ok" if db_status == "ok" else "degraded",
-        "database": db_status,
+        "status": "ok" if all_ok else "degraded",
+        "services": services,
         "environment": settings.ENVIRONMENT,
     }

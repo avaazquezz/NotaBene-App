@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     # ── Application ───────────────────────────────────────────────────────────
     FIRST_ADMIN_EMAIL: str = ""
+    SENTRY_DSN: str = ""
     BACKEND_URL: str = "http://localhost:8000"
     FRONTEND_URL: str = "http://localhost:3000"
     ENVIRONMENT: str = "development"
