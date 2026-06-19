@@ -20,10 +20,9 @@ from app.core.exceptions import (
 )
 from app.models.user import User
 from app.repositories.file_repo import FileRepository, get_file_repo
-from app.schemas.file import FileOut, FileRecordOut, PhotoOut
+from app.schemas.file import FileOut, FileRecordOut
 from app.services.minio_service import (
     ALLOWED_EXTENSIONS,
-    PHOTO_EXTENSIONS,
     MinIOService,
     validate_file_upload,
 )
@@ -31,7 +30,6 @@ from app.services.minio_service import (
 # ── Routers ───────────────────────────────────────────────────────────────────
 
 files_router = APIRouter(prefix="/api/files", tags=["files"])
-photo_router = APIRouter(prefix="/api/experiments", tags=["experiment-photos"])
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -234,41 +232,3 @@ async def delete_file(
 
     # Remove from database
     await repo.delete(file_id)
-
-
-# ── POST /api/experiments/{exp_id}/photos ─────────────────────────────────────
-
-@photo_router.post("/{exp_id}/photos", status_code=status.HTTP_201_CREATED, response_model=PhotoOut)
-async def upload_photo(
-    exp_id: uuid.UUID,
-    file: UploadFile = File(...),
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> PhotoOut:
-    """Upload a photo for an experiment.
-
-    - Max 5 MB
-    - JPEG / PNG / WebP only
-    - Stored in ``exp-photos/{exp_id}/`` inside the MinIO bucket
-    - Metadata returned for the caller to append to the experiment's JSONB
-      ``photos`` array (Branch 6).
-    """
-    # Verify the experiment exists and belongs to the user's team
-    await _check_experiment_team_ownership(db=db, exp_id=exp_id, user_team_id=current_user.team_id)
-
-    # Validate as photo (≤ 5 MB, image types only)
-    photo_allowed = {k: v for k, v in ALLOWED_EXTENSIONS.items() if k in PHOTO_EXTENSIONS}
-    validate_file_upload(file, max_bytes=5 * 1024 * 1024, allowed=photo_allowed)
-
-    # Store in MinIO
-    minio = _minio()
-    meta = await minio.upload(file, f"exp-photos/{exp_id}")
-    presigned = await minio.get_presigned_url(meta["minio_key"])
-
-    return PhotoOut(
-        minio_key=meta["minio_key"],
-        filename=meta["filename"],
-        size=meta["size"],
-        content_type=meta["content_type"],
-        url=presigned,
-    )

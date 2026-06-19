@@ -24,9 +24,10 @@ export interface Cohort {
 }
 
 export interface AnimalStats {
-  total: number; vivants: number; euthanasiés: number; décédés: number; transférés: number
-  en_experience: number; à_sevrer: number; à_génotyper: number; notes_critiques: number
-  accouplements_actifs: number; by_status: Record<string, number>; by_tracking: Record<string, number>
+  total: number; vivants: number; euthanasies: number; decedes: number; transferes: number
+  en_experience: number; a_sevrer: number; a_genotyper: number; notes_critiques_actives: number
+  active_matings: number; active_cohorts: number
+  by_status: Record<string, number>; by_tracking: Record<string, number>
   by_lineage: Record<string, number>; by_usage: Record<string, number>; by_species: Record<string, number>
 }
 
@@ -215,15 +216,6 @@ export const useAnimalsStore = defineStore('animals', () => {
     await getApi()(`/api/cohorts/${cohortId}/animals/${animalId}`, { method: 'DELETE' })
   }
 
-  async function exportCohortCsv(cohortId: string, name: string) {
-    const config = useRuntimeConfig()
-    const r = await fetch(`${config.public.apiBase}/api/cohorts/${cohortId}/export/csv`, { credentials: 'include' })
-    const blob = await r.blob()
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a'); a.href = url; a.download = `${name}.csv`; a.click()
-    URL.revokeObjectURL(url)
-  }
-
   function isWeaningOverdue(a: Animal): boolean {
     if (!a.birth_date || a.status !== 'Vivant') return false
     if (['Sevré', 'Disponible', 'Suivi terminé'].includes(a.tracking_status)) return false
@@ -242,6 +234,6 @@ export const useAnimalsStore = defineStore('animals', () => {
     fetchMatings, createMating, updateMating, deleteMating,
     fetchLitters, createLitter, updateLitter, deleteLitter, fetchLitter,
     fetchCohorts, createCohort, updateCohort, deleteCohort, fetchCohort,
-    addAnimalsToCohort, removeAnimalFromCohort, exportCohortCsv, isWeaningOverdue
+    addAnimalsToCohort, removeAnimalFromCohort, isWeaningOverdue
   }
 })

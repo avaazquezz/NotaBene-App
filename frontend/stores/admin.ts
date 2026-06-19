@@ -156,7 +156,8 @@ export const useAdminStore = defineStore('admin', () => {
   // ── Announcements ───────────────────────────────────────────────────────
   async function fetchAnnouncements() {
     try {
-      announcements.value = await getApi()<Announcement[]>('/api/admin/announcements')
+      const res = await getApi()<PaginatedResponse<Announcement>>('/api/admin/announcements')
+      announcements.value = res.items
     } catch {
       announcements.value = []
     }
