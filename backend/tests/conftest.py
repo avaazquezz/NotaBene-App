@@ -52,7 +52,8 @@ _test_engine = create_async_engine(_TEST_URL, poolclass=NullPool)
 _TestSession = async_sessionmaker(_test_engine, expire_on_commit=False)
 
 _TRUNCATE_SQL = (
-    "TRUNCATE refresh_tokens, alerts, animals, orders, inventory, "
+    "TRUNCATE refresh_tokens, alerts, cohort_animals, cohorts, litters, matings, "
+    "animals, orders, inventory, "
     "exp_files, exp_notes, exp_steps, experiments, protocols, "
     "projects, team_members, users, teams CASCADE"
 )

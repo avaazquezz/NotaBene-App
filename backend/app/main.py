@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.api import auth, teams
+from app.api import auth, teams, animals
 from app.api.files import files_router, photo_router
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(teams.router)
 app.include_router(files_router)
 app.include_router(photo_router)
+app.include_router(animals.router)
 
 
 # ── Health ────────────────────────────────────────────────────────────────────

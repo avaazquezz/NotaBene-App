@@ -13,6 +13,7 @@ from app.models.protocol import Protocol
 from app.models.inventory import Inventory
 from app.models.order import Order
 from app.models.animal import Animal
+from app.models.animal_facility import Mating, Litter, Cohort, CohortAnimal
 from app.models.alert import Alert
 from app.models.refresh_token import RefreshToken
 
@@ -29,6 +30,7 @@ __all__ = [
     "Inventory",
     "Order",
     "Animal",
+    "Mating", "Litter", "Cohort", "CohortAnimal",
     "Alert",
     "RefreshToken",
 ]
