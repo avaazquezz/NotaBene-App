@@ -6,6 +6,8 @@ Branch 4 — Teams: all DB queries live here; routes are kept thin.
 from __future__ import annotations
 
 import secrets
+import string
+import random
 import uuid
 
 from sqlalchemy import delete, select, update
@@ -37,7 +39,7 @@ _CREATOR_PERMISSIONS = {
 
 def _generate_invite_code() -> str:
     """Return a 6-character uppercase alphanumeric invite code."""
-    return secrets.token_urlsafe(4)[:6].upper()
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
 
 
 class TeamRepository:
