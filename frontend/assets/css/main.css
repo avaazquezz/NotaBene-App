@@ -42,6 +42,56 @@
   /* Layout */
   --sidebar: 240px;
   --topbar: 64px;
+
+  /* ── Semantic aliases (used by Branch 9–15 components) ─────────────────────
+     Map to canonical variables above — do NOT change the canonical names.    */
+
+  /* Colours */
+  --color-primary:        var(--cyan);
+  --color-primary-soft:   var(--cyan-dim);
+  --color-secondary:      var(--purple);
+  --color-secondary-soft: var(--purple-l);
+  --color-danger:         var(--red);
+  --color-danger-soft:    var(--red-l);
+  --color-success:        var(--green);
+  --color-success-soft:   var(--green-l);
+  --color-warning:        var(--orange);
+  --color-warning-soft:   var(--orange-l);
+  --color-info:           var(--blue);
+
+  /* Surfaces & text */
+  --color-bg:             var(--bg);
+  --color-bg-alt:         var(--surface2);
+  --color-surface:        var(--surface);
+  --color-border:         var(--border);
+  --color-border-soft:    var(--border);
+  --color-text:           var(--text);
+  --color-text-secondary: var(--text2);
+  --color-text-muted:     var(--muted);
+
+  /* Spacing scale */
+  --spacing-xs:  4px;
+  --spacing-sm:  8px;
+  --spacing-md:  16px;
+  --spacing-lg:  24px;
+  --spacing-xl:  40px;
+
+  /* Border radius */
+  --radius-sm:   4px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
+  --radius-xl:   16px;
+
+  /* Typography */
+  --font-xs:     11px;
+  --font-sm:     13px;
+  --font-base:   14px;
+  --font-lg:     16px;
+  --font-xl:     22px;
+
+  /* Shadows */
+  --shadow-sm:   0 2px 8px rgba(0,0,0,.35);
+  --shadow-md:   0 4px 16px rgba(0,0,0,.45);
 }
 
 /* ── Reset ── */

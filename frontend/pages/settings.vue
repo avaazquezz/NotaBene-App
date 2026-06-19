@@ -1,33 +1,213 @@
+<template>
+  <div class="settings-page">
+    <!-- Header -->
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">{{ t('settings_title') }}</h1>
+        <p class="page-subtitle">{{ t('settings_subtitle') }}</p>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <!-- ── Left: Profile ──────────────────────────────────────────────── -->
+      <div class="settings-panel">
+        <!-- Avatar + name display -->
+        <div class="profile-avatar-row">
+          <div class="avatar">{{ initials }}</div>
+          <div class="avatar-info">
+            <span class="avatar-name">{{ auth.user?.name || '—' }}</span>
+            <span class="avatar-email">{{ auth.user?.email }}</span>
+          </div>
+        </div>
+
+        <h3 class="panel-title">👤 {{ t('settings_profile') }}</h3>
+
+        <div class="form-group">
+          <label class="form-label">{{ t('auth_name') }}</label>
+          <input
+            v-model="form.name"
+            type="text"
+            class="form-input"
+            :placeholder="t('auth_name_placeholder')"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ t('auth_email') }}</label>
+          <input
+            :value="auth.user?.email"
+            type="email"
+            class="form-input form-input--disabled"
+            disabled
+            tabindex="-1"
+          />
+          <span class="form-hint">{{ t('settings_email_readonly') }}</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ t('auth_role') }}</label>
+          <select v-model="form.role" class="form-input form-select">
+            <option v-for="opt in roleOptions" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ t('auth_lab') }}</label>
+          <input
+            v-model="form.lab"
+            type="text"
+            class="form-input"
+            :placeholder="t('auth_lab_placeholder')"
+          />
+        </div>
+
+        <!-- Dirty indicator -->
+        <p v-if="isDirty" class="dirty-hint">{{ t('settings_unsaved') }}</p>
+
+        <div class="form-actions">
+          <button
+            class="btn btn--primary"
+            :disabled="saving || !isDirty"
+            @click="handleSave"
+          >
+            <svg v-if="saving" class="spinner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+            {{ saving ? t('saving') : t('settings_save') }}
+          </button>
+          <button
+            v-if="isDirty"
+            class="btn btn--ghost"
+            :disabled="saving"
+            @click="resetForm"
+          >
+            {{ t('cancel') }}
+          </button>
+        </div>
+
+        <!-- Feedback -->
+        <Transition name="fade">
+          <div v-if="saved" class="feedback feedback--success">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16">
+              <path d="M20 6L9 17l-5-5"/>
+            </svg>
+            {{ t('settings_saved') }}
+          </div>
+        </Transition>
+        <Transition name="fade">
+          <div v-if="saveError" class="feedback feedback--error">{{ saveError }}</div>
+        </Transition>
+      </div>
+
+      <!-- ── Right: Language + Account info ────────────────────────────── -->
+      <div class="settings-right">
+        <!-- Language -->
+        <div class="settings-panel">
+          <h3 class="panel-title">🌐 {{ t('language') }}</h3>
+
+          <div class="lang-options">
+            <button
+              class="lang-btn"
+              :class="{ 'lang-btn--active': currentLang === 'fr' }"
+              @click="setLang('fr')"
+            >
+              <span class="lang-flag">🇫🇷</span>
+              <div class="lang-info">
+                <span class="lang-name">Français</span>
+                <span class="lang-sub">Interface en français</span>
+              </div>
+              <div v-if="currentLang === 'fr'" class="lang-check">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="14" height="14">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+              </div>
+            </button>
+
+            <button
+              class="lang-btn"
+              :class="{ 'lang-btn--active': currentLang === 'en' }"
+              @click="setLang('en')"
+            >
+              <span class="lang-flag">🇬🇧</span>
+              <div class="lang-info">
+                <span class="lang-name">English</span>
+                <span class="lang-sub">Interface in English</span>
+              </div>
+              <div v-if="currentLang === 'en'" class="lang-check">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="14" height="14">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Account info card -->
+        <div class="settings-panel settings-panel--info">
+          <h3 class="panel-title">ℹ️ {{ t('settings_account') }}</h3>
+          <dl class="info-list">
+            <div class="info-row">
+              <dt>{{ t('settings_member_since') }}</dt>
+              <dd>{{ memberSince }}</dd>
+            </div>
+            <div class="info-row">
+              <dt>{{ t('settings_team') }}</dt>
+              <dd>{{ teamName }}</dd>
+            </div>
+            <div class="info-row">
+              <dt>{{ t('settings_role_account') }}</dt>
+              <dd>
+                <span v-if="auth.user?.is_admin" class="badge badge--admin">Admin</span>
+                <span v-else class="badge badge--member">Membre</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
 <script setup lang="ts">
-// ─────────────────────────────────────────────────────────────────────────────
-// NotaBene — Settings Page
-// Left panel "Mon profil": Name (editable), Email (readonly),
-//   Role (dropdown), Lab (editable)
-// Save button → PATCH /api/auth/me → success toast "Profil mis à jour ✓" (3s)
-// Right panel "Langue": FR/EN toggle, persisted in localStorage notabene_lang
-// ─────────────────────────────────────────────────────────────────────────────
 import { useAuthStore } from '~/stores/auth'
 
-const { t, locale } = useI18n()
+definePageMeta({ middleware: 'auth' })
+
+const { t, locale, setLocale } = useI18n()
 const auth = useAuthStore()
 
-// ── Profile form ──
-const name = ref(auth.user?.name || '')
-const email = ref(auth.user?.email || '')
-const role = ref(auth.user?.role || 'PhD')
-const lab = ref(auth.user?.lab || '')
+// ── Profile form ──────────────────────────────────────────────────────────────
+
+const form = reactive({
+  name: auth.user?.name ?? '',
+  role: auth.user?.role ?? 'Chercheur',
+  lab:  auth.user?.lab  ?? '',
+})
 
 const roleOptions = [
-  { value: 'Chercheur', label: t('role_chercheur') },
-  { value: 'Technicien', label: t('role_technicien') },
-  { value: 'PhD', label: t('role_phd') },
-  { value: 'Postdoc', label: t('role_postdoc') },
-  { value: 'PI', label: t('role_pi') },
-  { value: 'Étudiant', label: t('role_etudiant') },
+  { value: 'Chercheur',   label: t('role_chercheur') },
+  { value: 'Technicien',  label: t('role_technicien') },
+  { value: 'PhD',         label: t('role_phd') },
+  { value: 'Postdoc',     label: t('role_postdoc') },
+  { value: 'PI',          label: t('role_pi') },
+  { value: 'Étudiant',    label: t('role_etudiant') },
 ]
 
-const saving = ref(false)
-const saved = ref(false)
+const isDirty = computed(() =>
+  form.name !== (auth.user?.name ?? '') ||
+  form.role !== (auth.user?.role ?? 'Chercheur') ||
+  form.lab  !== (auth.user?.lab  ?? '')
+)
+
+const initials = computed(() => {
+  const n = auth.user?.name ?? ''
+  return n.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
+})
+
+const saving    = ref(false)
+const saved     = ref(false)
 const saveError = ref('')
 
 async function handleSave() {
@@ -36,211 +216,143 @@ async function handleSave() {
   saving.value = true
   try {
     await auth.updateProfile({
-      name: name.value,
-      role: role.value,
-      lab: lab.value,
+      name: form.name.trim(),
+      role: form.role,
+      lab:  form.lab.trim(),
     })
     saved.value = true
-    setTimeout(() => {
-      saved.value = false
-    }, 3000)
+    setTimeout(() => { saved.value = false }, 3000)
   } catch (err: any) {
-    saveError.value = err?.data?.detail || t('general_error')
+    saveError.value = err?.data?.detail ?? t('error_generic')
   } finally {
     saving.value = false
   }
 }
 
-// ── Language toggle ──
-const currentLang = ref<'fr' | 'en'>(
-  (process.client && localStorage.getItem('notabene_lang') === 'en') ? 'en' : 'fr',
-)
+function resetForm() {
+  form.name = auth.user?.name ?? ''
+  form.role = auth.user?.role ?? 'Chercheur'
+  form.lab  = auth.user?.lab  ?? ''
+}
 
-// Sync with i18n locale on mount
+// ── Language ──────────────────────────────────────────────────────────────────
+
+const currentLang = ref<'fr' | 'en'>('fr')
+
 onMounted(() => {
-  if (process.client) {
-    const stored = localStorage.getItem('notabene_lang') as 'fr' | 'en' | null
-    if (stored && (stored === 'fr' || stored === 'en')) {
-      currentLang.value = stored
-      locale.value = stored
-    }
-  }
+  const stored = localStorage.getItem('notabene_lang') as 'fr' | 'en' | null
+  if (stored === 'fr' || stored === 'en') currentLang.value = stored
+  else currentLang.value = locale.value as 'fr' | 'en'
 })
 
-function toggleLang() {
-  const next = currentLang.value === 'fr' ? 'en' : 'fr'
-  currentLang.value = next
-  locale.value = next
-  if (process.client) {
-    localStorage.setItem('notabene_lang', next)
-  }
+async function setLang(lang: 'fr' | 'en') {
+  currentLang.value = lang
+  await setLocale(lang)
+  localStorage.setItem('notabene_lang', lang)
 }
+
+// ── Account info ──────────────────────────────────────────────────────────────
+
+import { useTeamStore } from '~/stores/team'
+const teamStore = useTeamStore()
+
+const teamName = computed(() => teamStore.currentTeam?.name ?? '—')
+
+const memberSince = computed(() => {
+  const u = auth.user as any
+  if (!u?.created_at) return '—'
+  return new Intl.DateTimeFormat(locale.value === 'fr' ? 'fr-BE' : 'en-GB', {
+    month: 'long', year: 'numeric',
+  }).format(new Date(u.created_at))
+})
 </script>
 
-<template>
-  <div class="page">
-    <div class="page-header">
-      <div>
-        <div class="page-title">{{ t('settings_title') }}</div>
-        <div class="page-subtitle">{{ auth.user?.name }}</div>
-      </div>
-    </div>
-
-    <div class="settings-grid">
-      <!-- Left panel: Profile -->
-      <div class="settings-panel">
-        <h3 class="panel-title">👤 {{ t('settings_profile') }}</h3>
-
-        <div class="form-group">
-          <label>{{ t('auth_name') }}</label>
-          <input
-            v-model="name"
-            type="text"
-            :placeholder="t('auth_name_placeholder')"
-          />
-        </div>
-
-        <div class="form-group">
-          <label>{{ t('auth_email') }}</label>
-          <input
-            v-model="email"
-            type="email"
-            disabled
-            class="input-disabled"
-          />
-        </div>
-
-        <div class="form-group">
-          <label>{{ t('auth_role') }}</label>
-          <select v-model="role">
-            <option
-              v-for="opt in roleOptions"
-              :key="opt.value"
-              :value="opt.value"
-            >
-              {{ opt.label }}
-            </option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>{{ t('auth_lab') }}</label>
-          <input
-            v-model="lab"
-            type="text"
-            :placeholder="t('auth_lab_placeholder')"
-          />
-        </div>
-
-        <div class="form-actions">
-          <button
-            class="btn btn-blue"
-            :disabled="saving"
-            @click="handleSave"
-          >
-            {{ saving ? t('general_loading') : t('settings_save') }}
-          </button>
-        </div>
-
-        <!-- Success message -->
-        <div v-if="saved" class="save-success">
-          ✓ {{ t('settings_saved') }}
-        </div>
-
-        <!-- Error message -->
-        <div v-if="saveError" class="save-error">
-          {{ saveError }}
-        </div>
-      </div>
-
-      <!-- Right panel: Language -->
-      <div class="settings-panel">
-        <h3 class="panel-title">🌐 {{ t('language') }}</h3>
-
-        <div class="lang-toggle">
-          <button
-            class="lang-btn"
-            :class="{ active: currentLang === 'fr' }"
-            @click="currentLang !== 'fr' && toggleLang()"
-          >
-            <span class="lang-flag">🇫🇷</span>
-            <span>Français</span>
-          </button>
-          <button
-            class="lang-btn"
-            :class="{ active: currentLang === 'en' }"
-            @click="currentLang !== 'en' && toggleLang()"
-          >
-            <span class="lang-flag">🇬🇧</span>
-            <span>English</span>
-          </button>
-        </div>
-
-        <p class="lang-hint">{{ currentLang === 'fr' ? 'Interface en français' : 'Interface in English' }}</p>
-      </div>
-    </div>
-  </div>
-</template>
-
 <style scoped>
-.settings-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--spacing-md, 20px);
-  align-items: start;
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  padding: var(--spacing-lg);
 }
 
+.page-header { margin-bottom: var(--spacing-sm); }
+.page-title  { font-size: var(--font-xl); font-weight: 700; color: var(--text); margin: 0; }
+.page-subtitle { font-size: var(--font-sm); color: var(--muted); margin: 4px 0 0; }
+
+/* Grid */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: var(--spacing-lg);
+  align-items: start;
+}
+@media (max-width: 900px) { .settings-grid { grid-template-columns: 1fr; } }
+
+.settings-right { display: flex; flex-direction: column; gap: var(--spacing-md); }
+
+/* Panel */
 .settings-panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 12px);
-  padding: var(--spacing-lg, 24px);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
 }
+.settings-panel--info { gap: var(--spacing-sm); }
+.panel-title { font-size: var(--font-lg); font-weight: 700; color: var(--text); margin: 0; }
 
-.panel-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--white);
-  margin-bottom: var(--spacing-lg, 20px);
+/* Avatar */
+.profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding-bottom: var(--spacing-md);
+  border-bottom: 1px solid var(--border);
 }
-
-.form-group {
-  margin-bottom: var(--spacing-md, 16px);
+.avatar {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: var(--cyan-dim);
+  border: 2px solid var(--cyan);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 700; color: var(--cyan);
+  flex-shrink: 0;
+  letter-spacing: 0.05em;
 }
+.avatar-info { display: flex; flex-direction: column; gap: 2px; }
+.avatar-name  { font-size: var(--font-base); font-weight: 600; color: var(--text); }
+.avatar-email { font-size: var(--font-sm); color: var(--muted); }
 
-.form-group label {
-  display: block;
-  font-size: 12px;
+/* Form */
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label {
+  font-size: var(--font-xs);
   font-weight: 600;
   color: var(--text2);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 6px;
+  letter-spacing: 0.06em;
 }
-
-.form-group input,
-.form-group select {
+.form-input {
   width: 100%;
-  padding: 10px 14px;
-  border-radius: var(--radius-md, 8px);
+  padding: 9px 13px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border2);
   background: var(--surface2);
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-sm);
+  font-family: inherit;
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-
-.form-group input:focus,
-.form-group select:focus {
+.form-input:focus {
   border-color: var(--cyan);
+  box-shadow: 0 0 0 3px var(--cyan-dim);
 }
-
-.form-group input::placeholder {
-  color: var(--muted);
-}
-
-.form-group select {
+.form-input::placeholder { color: var(--muted); }
+.form-input--disabled { opacity: 0.45; cursor: not-allowed; }
+.form-select {
   cursor: pointer;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235c7fa0' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
@@ -248,82 +360,83 @@ function toggleLang() {
   background-position: right 12px center;
   padding-right: 36px;
 }
+.form-hint { font-size: var(--font-xs); color: var(--muted); }
+.dirty-hint { font-size: var(--font-xs); color: var(--orange); font-style: italic; }
 
-.input-disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.form-actions {
-  margin-top: var(--spacing-md, 20px);
-}
-
-.save-success {
-  margin-top: var(--spacing-sm, 12px);
-  padding: 8px 14px;
-  background: var(--green-l);
-  border-radius: var(--radius-md, 8px);
-  font-size: 13px;
+/* Actions */
+.form-actions { display: flex; gap: var(--spacing-sm); align-items: center; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 20px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-sm);
   font-weight: 600;
-  color: var(--green);
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s, background 0.15s;
 }
+.btn--primary { background: var(--cyan); color: #000; }
+.btn--primary:hover:not(:disabled) { opacity: 0.88; }
+.btn--primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn--ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+.btn--ghost:hover { border-color: var(--border2); color: var(--text); }
 
-.save-error {
-  margin-top: var(--spacing-sm, 12px);
-  padding: 8px 14px;
-  background: var(--red-l);
-  border-radius: var(--radius-md, 8px);
-  font-size: 13px;
+/* Spinner */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner-icon { animation: spin 0.9s linear infinite; }
+
+/* Feedback */
+.feedback {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 14px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-sm);
   font-weight: 600;
-  color: var(--red);
 }
+.feedback--success { background: var(--green-l); color: var(--green); }
+.feedback--error   { background: var(--red-l);   color: var(--red); }
 
-/* Language toggle */
-.lang-toggle {
-  display: flex;
-  gap: var(--spacing-sm, 8px);
-}
+/* Transition */
+.fade-enter-active, .fade-leave-active { transition: opacity 0.25s, transform 0.25s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(-4px); }
 
+/* Language */
+.lang-options { display: flex; flex-direction: column; gap: var(--spacing-sm); }
 .lang-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-radius: var(--radius-md, 8px);
+  display: flex; align-items: center; gap: var(--spacing-md);
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface2);
-  color: var(--text2);
-  font-size: 14px;
   cursor: pointer;
-  transition: 0.15s;
+  transition: border-color 0.15s, background 0.15s;
+  text-align: left;
+  width: 100%;
+}
+.lang-btn:hover { border-color: var(--border2); }
+.lang-btn--active { border-color: var(--cyan); background: var(--cyan-dim); }
+.lang-flag { font-size: 24px; line-height: 1; flex-shrink: 0; }
+.lang-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.lang-name { font-size: var(--font-sm); font-weight: 600; color: var(--text); }
+.lang-sub  { font-size: var(--font-xs); color: var(--muted); }
+.lang-check {
+  width: 20px; height: 20px;
+  background: var(--cyan);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  color: #000;
 }
 
-.lang-btn:hover {
-  border-color: var(--border2);
-  color: var(--text);
+/* Account info */
+.info-list { display: flex; flex-direction: column; gap: var(--spacing-sm); }
+.info-row { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); }
+.info-row dt { font-size: var(--font-sm); color: var(--muted); }
+.info-row dd { font-size: var(--font-sm); font-weight: 500; color: var(--text); }
+.badge {
+  font-size: var(--font-xs); font-weight: 700;
+  padding: 2px 8px; border-radius: 9999px;
 }
-
-.lang-btn.active {
-  border-color: var(--cyan);
-  background: var(--cyan-dim);
-  color: var(--cyan);
-}
-
-.lang-flag {
-  font-size: 20px;
-}
-
-.lang-hint {
-  margin-top: var(--spacing-md, 16px);
-  font-size: 13px;
-  color: var(--muted);
-  text-align: center;
-}
-
-@media (max-width: 768px) {
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
-}
+.badge--admin  { background: var(--orange-l); color: var(--orange); }
+.badge--member { background: var(--cyan-dim);  color: var(--cyan); }
 </style>
