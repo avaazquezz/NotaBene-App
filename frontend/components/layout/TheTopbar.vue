@@ -2,12 +2,55 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // NotaBene — TheTopbar.vue
 // Logo, breadcrumb, language toggle FR/EN, WS status dot, user avatar + name, logout
+// Announcement banner polling (every 5 min)
 // ─────────────────────────────────────────────────────────────────────────────
 import { useAuthStore } from '~/stores/auth'
 import { wsGlobalStatus } from '~/composables/useWebSocket'
+import type { Announcement } from '~/types'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
+
+// ── Announcement banner ───────────────────────────────────────────────────
+const announcementBanner = ref<Announcement | null>(null)
+let announceInterval: ReturnType<typeof setInterval> | null = null
+
+function getApi() {
+  const { $api } = useNuxtApp()
+  return $api as ReturnType<typeof $fetch.create>
+}
+
+async function fetchActiveAnnouncement() {
+  try {
+    const api = getApi()
+    const res = await api<Announcement[]>('/api/announcements/active')
+    announcementBanner.value = Array.isArray(res) && res.length > 0 ? res[0] : null
+  } catch {
+    announcementBanner.value = null
+  }
+}
+
+// Push layout down when banner is visible (banner height = 36px)
+watchEffect(() => {
+  if (import.meta.client) {
+    document.documentElement.style.setProperty(
+      '--banner-offset',
+      announcementBanner.value ? '36px' : '0px'
+    )
+  }
+})
+
+onMounted(() => {
+  fetchActiveAnnouncement()
+  announceInterval = setInterval(fetchActiveAnnouncement, 5 * 60 * 1000)
+})
+
+onUnmounted(() => {
+  if (announceInterval) {
+    clearInterval(announceInterval)
+    announceInterval = null
+  }
+})
 
 const emit = defineEmits<{
   toggleSidebar: []
@@ -49,7 +92,17 @@ const wsDotTitle = computed(() => {
 </script>
 
 <template>
-  <header class="topbar">
+  <!-- Announcement Banner -->
+  <div
+    v-if="announcementBanner"
+    class="announcement-banner"
+    :class="announcementBanner.level"
+  >
+    <span>{{ announcementBanner.level === 'info' ? 'ℹ️' : announcementBanner.level === 'warning' ? '⚠️' : '🚨' }}</span>
+    <span class="announcement-banner-text">{{ announcementBanner.message }}</span>
+  </div>
+
+  <header class="topbar" :style="announcementBanner ? { top: '36px' } : undefined">
     <!-- Hamburger (mobile) -->
     <button class="hamburger" @click="emit('toggleSidebar')" aria-label="Menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">

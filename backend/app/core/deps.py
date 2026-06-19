@@ -52,10 +52,10 @@ async def get_current_user(
     return user
 
 
-async def get_team_member(current_user=Depends(get_current_user)):
-    """Like get_current_user but also requires the user to belong to a team."""
-    if not current_user.team_id:
+async def require_admin(current_user=Depends(get_current_user)):
+    """Admin-only guard — returns user if is_admin, raises 403 otherwise."""
+    if not current_user.is_admin:
         raise AuthorizationException(
-            detail="Vous n'appartenez à aucune équipe.",
+            detail="Accès administrateur requis.",
         )
     return current_user

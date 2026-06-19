@@ -16,6 +16,8 @@ from app.models.animal import Animal
 from app.models.animal_facility import Mating, Litter, Cohort, CohortAnimal
 from app.models.alert import Alert
 from app.models.refresh_token import RefreshToken
+from app.models.admin_audit_log import AdminAuditLog
+from app.models.system_announcement import SystemAnnouncement
 
 __all__ = [
     "User",
@@ -33,4 +35,6 @@ __all__ = [
     "Mating", "Litter", "Cohort", "CohortAnimal",
     "Alert",
     "RefreshToken",
+    "AdminAuditLog",
+    "SystemAnnouncement",
 ]

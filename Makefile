@@ -105,6 +105,30 @@ backup: ## Dump PostgreSQL database to backups/<timestamp>.sql (7-day retention)
 	@# Remove backups older than 7 days
 	@find backups -name 'notabene_*.dump' -mtime +7 -delete 2>/dev/null; true
 
+# ─── Admin (Branch 15) ────────────────────────────────────────────────────────
+create-admin: ## Bootstrap the first platform admin (usage: make create-admin EMAIL=founder@lab.com)
+	@test -n "$(EMAIL)" || (echo "❌  Usage: make create-admin EMAIL=founder@lab.com" && exit 1)
+	$(EXEC_BACKEND) python -c "
+import asyncio
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal
+from sqlalchemy import select
+from app.models.user import User
+
+async def run():
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(User).where(User.email == '$(EMAIL)'))
+        user = result.scalar_one_or_none()
+        if not user:
+            print(f'❌  No user found with email $(EMAIL)')
+            return
+        user.is_admin = True
+        await db.commit()
+        print(f'✅  $(EMAIL) is now a platform admin')
+
+asyncio.run(run())
+"
+
 # ─── Lifecycle ────────────────────────────────────────────────────────────────
 down: ## Stop and remove all containers (volumes are preserved)
 	$(COMPOSE) down
