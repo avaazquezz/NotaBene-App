@@ -107,14 +107,17 @@ class InventoryRepository(BaseRepository[Inventory]):
 
     async def get_alerts(self, team_id: uuid.UUID) -> list[Inventory]:
         """Return items where quantity <= threshold OR date_expiry within 30 days."""
+        from datetime import timedelta
+
         today = date.today()
+        expiry_soon_cutoff = today + timedelta(days=30)
         result = await self.db.execute(
             select(Inventory).where(
                 and_(
                     Inventory.team_id == team_id,
                     or_(
                         Inventory.quantity <= Inventory.threshold,
-                        Inventory.date_expiry <= today,
+                        Inventory.date_expiry <= expiry_soon_cutoff,
                     ),
                 )
             )

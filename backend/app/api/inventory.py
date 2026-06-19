@@ -10,7 +10,7 @@ import math
 import uuid
 from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -188,13 +188,14 @@ async def update_inventory(
     return InventoryOut.model_validate(updated)
 
 
-@router.delete("/inventory/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/inventory/{item_id}")
 async def delete_inventory(
     repo: InventoryRepository = Depends(_inv_repo),
     item: Inventory = Depends(_get_inventory_item),
-) -> None:
+):
     """Delete an inventory item."""
     await repo.delete(item.id)
+    return Response(status_code=204)
 
 
 # ── Inventory — Bulk Import ───────────────────────────────────────────────────
@@ -370,13 +371,14 @@ async def update_order(
     return OrderOut.model_validate(updated)
 
 
-@router.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/orders/{order_id}")
 async def delete_order(
     repo: OrderRepository = Depends(_order_repo),
     order: Order = Depends(_get_order),
-) -> None:
+):
     """Delete an order."""
     await repo.delete(order.id)
+    return Response(status_code=204)
 
 
 # ── Orders — Receive ──────────────────────────────────────────────────────────

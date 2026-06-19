@@ -111,7 +111,7 @@ async def test_inventory_get_by_id(client: AsyncClient):
     created = await _create_item(client, token)
 
     r = await client.get(
-        f"{STOCK}/{created["id"]}",
+        f"{STOCK}/{created['id']}",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code == 200
@@ -125,7 +125,7 @@ async def test_inventory_update(client: AsyncClient):
     created = await _create_item(client, token)
 
     r = await client.patch(
-        f"{STOCK}/{created["id"]}",
+        f"{STOCK}/{created['id']}",
         json={"quantity": 25, "location": "Freezer B"},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -142,13 +142,13 @@ async def test_inventory_delete(client: AsyncClient):
     created = await _create_item(client, token)
 
     r = await client.delete(
-        f"{STOCK}/{created["id"]}",
+        f"{STOCK}/{created['id']}",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code == 204
 
     r2 = await client.get(
-        f"{STOCK}/{created["id"]}",
+        f"{STOCK}/{created['id']}",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r2.status_code == 404
@@ -218,7 +218,7 @@ async def test_inventory_add_lot(client: AsyncClient):
     created = await _create_item(client, token)
 
     r = await client.patch(
-        f"{STOCK}/{created["id"]}/add-lot",
+        f"{STOCK}/{created['id']}/add-lot",
         json={
             "lot": "LOT-2025-06",
             "quantity_to_add": 5,
@@ -252,9 +252,9 @@ async def test_inventory_search(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_inventory_auth_required(client: AsyncClient):
-    """403 when no token provided."""
+    """401 when no token provided."""
     r = await client.get(STOCK)
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 @pytest.mark.asyncio
@@ -401,7 +401,7 @@ async def test_order_receive_updates_inventory(client: AsyncClient):
     assert r.json()["received_at"] is not None
 
     r_get = await client.get(
-        f"{STOCK}/{item["id"]}",
+        f"{STOCK}/{item['id']}",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r_get.status_code == 200
