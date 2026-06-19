@@ -6,8 +6,11 @@ MinIO client directly — they call upload / download / delete / presigned_url.
 """
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
+import os
+import uuid
 from datetime import timedelta
 from uuid import uuid4
 
@@ -16,6 +19,7 @@ from minio import Minio
 from minio.error import S3Error
 
 from app.core.config import settings
+from app.core.exceptions import FileTooLargeException, InvalidFileTypeException
 
 logger = logging.getLogger(__name__)
 
@@ -62,12 +66,12 @@ class MinIOService:
     async def ensure_bucket(self) -> None:
         """Create the application bucket if it doesn't already exist."""
         try:
-            found = self.client.bucket_exists(self.bucket)
+            found = await asyncio.to_thread(self.client.bucket_exists, self.bucket)
         except S3Error as exc:
             logger.error("MinIO bucket check failed: %s", exc)
             raise
         if not found:
-            self.client.make_bucket(self.bucket)
+            await asyncio.to_thread(self.client.make_bucket, self.bucket)
             logger.info("MinIO bucket %s created", self.bucket)
         else:
             logger.info("MinIO bucket %s already exists", self.bucket)
@@ -80,11 +84,14 @@ class MinIOService:
         Returns a dict with ``minio_key``, ``filename``, ``size``,
         ``content_type`` that callers can persist in the database.
         """
-        key = f"{prefix}/{uuid4()}_{file.filename}"
+        # Sanitize filename to prevent path traversal
+        safe_filename = os.path.basename(file.filename)
+        key = f"{prefix}/{uuid.uuid4().hex}_{safe_filename}"
         data = await file.read()
         length = len(data)
 
-        self.client.put_object(
+        await asyncio.to_thread(
+            self.client.put_object,
             self.bucket,
             key,
             io.BytesIO(data),
@@ -95,24 +102,26 @@ class MinIOService:
 
         return {
             "minio_key": key,
-            "filename": file.filename,
+            "filename": safe_filename,
             "size": length,
             "content_type": file.content_type,
         }
 
     # ── Presigned URL ─────────────────────────────────────────────────────
 
-    def get_presigned_url(
+    async def get_presigned_url(
         self, key: str, expires: timedelta = timedelta(minutes=15)
     ) -> str:
         """Return a time-limited GET URL usable directly by browsers."""
-        return self.client.presigned_get_object(self.bucket, key, expires=expires)
+        return await asyncio.to_thread(
+            self.client.presigned_get_object, self.bucket, key, expires=expires
+        )
 
     # ── Download ──────────────────────────────────────────────────────────
 
-    def get_object(self, key: str) -> tuple[io.BytesIO, str, int, str]:
+    async def get_object(self, key: str) -> tuple[io.BytesIO, str, int, str]:
         """Low-level download: returns (data_stream, filename, size, content_type)."""
-        response = self.client.get_object(self.bucket, key)
+        response = await asyncio.to_thread(self.client.get_object, self.bucket, key)
         try:
             data = io.BytesIO(response.read())
             filename = response.getheader("Content-Disposition") or key.rsplit("/", 1)[-1]
@@ -125,10 +134,10 @@ class MinIOService:
 
     # ── Delete ────────────────────────────────────────────────────────────
 
-    def delete(self, key: str) -> None:
+    async def delete(self, key: str) -> None:
         """Remove an object from the bucket.  No-op if the key doesn't exist."""
         try:
-            self.client.remove_object(self.bucket, key)
+            await asyncio.to_thread(self.client.remove_object, self.bucket, key)
             logger.info("MinIO delete: %s", key)
         except S3Error as exc:
             if exc.code == "NoSuchKey":
@@ -152,31 +161,36 @@ def validate_file_upload(
       3. Size does not exceed *max_bytes*.
 
     Returns the lowercased extension on success.
-    Raises ``ValueError`` with a French message on any failure.
+    Raises ``InvalidFileTypeException`` or ``FileTooLargeException`` on failure.
     """
     allowed = allowed or ALLOWED_EXTENSIONS
 
     # Extension
     if not file.filename:
-        raise ValueError("Nom de fichier manquant.")
+        raise InvalidFileTypeException("Nom de fichier manquant.")
     parts = file.filename.rsplit(".", 1)
     if len(parts) != 2:
-        raise ValueError(
+        raise InvalidFileTypeException(
             f"Extension de fichier non reconnue : {file.filename}. "
             f"Extensions acceptées : {', '.join(sorted(allowed))}"
         )
     ext = parts[1].lower()
     canonical_mime = allowed.get(ext)
     if canonical_mime is None:
-        raise ValueError(
+        raise InvalidFileTypeException(
             f"Extension .{ext} non autorisée. "
             f"Extensions acceptées : {', '.join(sorted(allowed))}"
         )
 
+    # Sanitize filename (path traversal protection)
+    safe = os.path.basename(file.filename)
+    if safe != file.filename:
+        raise InvalidFileTypeException("Nom de fichier non valide (chemin détecté).")
+
     # Content-Type
     if file.content_type != canonical_mime:
-        raise ValueError(
-            f"Type MIME invalide : {file.content_type}. "
+        raise InvalidFileTypeException(
+            f"Type MIME ne correspond pas à l'extension : {file.content_type}. "
             f"Attendu pour .{ext} : {canonical_mime}"
         )
 
@@ -185,10 +199,10 @@ def validate_file_upload(
     file.file.seek(0)
     if len(raw) > max_bytes:
         mb = max_bytes // (1024 * 1024)
-        raise ValueError(
+        raise FileTooLargeException(
             f"Fichier trop volumineux (max {mb} Mo)."
         )
     if len(raw) == 0:
-        raise ValueError("Fichier vide.")
+        raise InvalidFileTypeException("Fichier vide.")
 
     return ext

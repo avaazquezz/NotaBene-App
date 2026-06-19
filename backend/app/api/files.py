@@ -52,6 +52,29 @@ def _minio() -> MinIOService:
     return svc  # type: ignore[return-value]
 
 
+async def _check_experiment_team_ownership(
+    db: AsyncSession, exp_id: uuid.UUID, user_team_id: uuid.UUID,
+) -> None:
+    """Verify that an experiment belongs to the current user's team.
+
+    Raises ``AuthorizationException`` if the experiment doesn't exist or
+    belongs to a different team.
+    """
+    from sqlalchemy import select as _select
+    from app.models.experiment import Experiment as _Experiment
+
+    result = await db.execute(
+        _select(_Experiment).where(
+            _Experiment.id == exp_id,
+            _Experiment.team_id == user_team_id,
+        )
+    )
+    exp = result.scalar_one_or_none()
+    if exp is None:
+        raise AuthorizationException("Cette expérience n'appartient pas à votre équipe.")
+    return exp
+
+
 # ── POST /api/files/upload ────────────────────────────────────────────────────
 
 @files_router.post("/upload", status_code=status.HTTP_201_CREATED, response_model=FileOut)
@@ -65,22 +88,29 @@ async def upload_file(
 
     If *exp_id* is supplied the file is placed under
     ``experiments/{exp_id}/`` and a row is inserted into ``exp_files``.
+    The experiment must belong to the current user's team.
 
     Validates extension, MIME type and size (≤ 50 MB).
     """
-    # Validate
+    # Validate the file itself
     validate_file_upload(file)
 
     # Determine prefix and optional DB record
     if exp_id:
+        # Verify the experiment belongs to the user's team
+        await _check_experiment_team_ownership(db, uuid.UUID(exp_id), current_user.team_id)
         prefix = f"experiments/{exp_id}"
     else:
+        if not current_user.team_id:
+            raise AuthorizationException(
+                "Vous devez appartenir à une équipe pour uploader des fichiers."
+            )
         prefix = f"general/{current_user.team_id}"
 
     # Store in MinIO
     minio = _minio()
     meta = await minio.upload(file, prefix)
-    presigned = minio.get_presigned_url(meta["minio_key"])
+    presigned = await minio.get_presigned_url(meta["minio_key"])
 
     # Persist DB record when linked to an experiment
     db_id: uuid.UUID | None = None
@@ -126,18 +156,9 @@ async def download_file(
         raise ResourceNotFoundException("Fichier introuvable.")
 
     # Ownership check — only team members of the experiment's team may download
-    # (imported inline to avoid top-level circular dependency)
-    from sqlalchemy import select as _select
-    from app.models.experiment import Experiment as _Experiment
+    await _check_experiment_team_ownership(db=repo.db, exp_id=record.exp_id, user_team_id=current_user.team_id)
 
-    result = await repo.db.execute(
-        _select(_Experiment).where(_Experiment.id == record.exp_id)
-    )
-    exp = result.scalar_one_or_none()
-    if exp is None or str(exp.team_id) != str(current_user.team_id):
-        raise AuthorizationException("Accès refusé.")
-
-    url = _minio().get_presigned_url(record.minio_key)
+    url = await _minio().get_presigned_url(record.minio_key)
     return RedirectResponse(url=url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
 
@@ -147,13 +168,21 @@ async def download_file(
 async def get_file_info(
     file_id: uuid.UUID,
     repo: FileRepository = Depends(get_file_repo),
+    current_user: User = Depends(get_current_user),
 ) -> FileRecordOut:
-    """Return file metadata (including a presigned download URL)."""
+    """Return file metadata (including a presigned download URL).
+
+    Requires authentication; only team members of the file's experiment may
+    access the metadata.
+    """
     record = await repo.get_by_id(file_id)
     if record is None:
         raise ResourceNotFoundException("Fichier introuvable.")
 
-    url = _minio().get_presigned_url(record.minio_key)
+    # Team isolation check
+    await _check_experiment_team_ownership(db=repo.db, exp_id=record.exp_id, user_team_id=current_user.team_id)
+
+    url = await _minio().get_presigned_url(record.minio_key)
     return FileRecordOut(
         id=record.id,
         exp_id=record.exp_id,
@@ -178,30 +207,30 @@ async def delete_file(
 ):
     """Delete a file from both MinIO and the database.
 
-    Only the uploader or a team member of the experiment's team may delete.
+    Team ownership is checked FIRST (the experiment must belong to the
+    current user's team).  Then the caller must be either the original
+    uploader or the team's experiment owner.
     """
     record = await repo.get_by_id(file_id)
     if record is None:
         raise ResourceNotFoundException("Fichier introuvable.")
 
-    # Ownership check
-    from sqlalchemy import select as _select
-    from app.models.experiment import Experiment as _Experiment
+    # 1. Team ownership check — must come first
+    await _check_experiment_team_ownership(db=repo.db, exp_id=record.exp_id, user_team_id=current_user.team_id)
 
-    result = await repo.db.execute(
-        _select(_Experiment).where(_Experiment.id == record.exp_id)
-    )
-    exp = result.scalar_one_or_none()
-    is_allowed = (
+    # 2. Uploader check — only the uploader (or future admin override) may delete
+    is_uploader = (
         str(record.uploaded_by) == str(current_user.id)
         if record.uploaded_by
         else False
     )
-    if not is_allowed and (exp is None or str(exp.team_id) != str(current_user.team_id)):
-        raise AuthorizationException("Accès refusé.")
+    if not is_uploader:
+        raise AuthorizationException(
+            "Accès refusé — seul l'uploader peut supprimer ce fichier."
+        )
 
     # Remove from MinIO first
-    _minio().delete(record.minio_key)
+    await _minio().delete(record.minio_key)
 
     # Remove from database
     await repo.delete(file_id)
@@ -225,17 +254,7 @@ async def upload_photo(
       ``photos`` array (Branch 6).
     """
     # Verify the experiment exists and belongs to the user's team
-    from sqlalchemy import select as _select
-    from app.models.experiment import Experiment as _Experiment
-
-    result = await db.execute(
-        _select(_Experiment).where(
-            _Experiment.id == exp_id,
-            _Experiment.team_id == current_user.team_id,
-        )
-    )
-    if result.scalar_one_or_none() is None:
-        raise ResourceNotFoundException("Expérience introuvable.")
+    await _check_experiment_team_ownership(db=db, exp_id=exp_id, user_team_id=current_user.team_id)
 
     # Validate as photo (≤ 5 MB, image types only)
     photo_allowed = {k: v for k, v in ALLOWED_EXTENSIONS.items() if k in PHOTO_EXTENSIONS}
@@ -244,7 +263,7 @@ async def upload_photo(
     # Store in MinIO
     minio = _minio()
     meta = await minio.upload(file, f"exp-photos/{exp_id}")
-    presigned = minio.get_presigned_url(meta["minio_key"])
+    presigned = await minio.get_presigned_url(meta["minio_key"])
 
     return PhotoOut(
         minio_key=meta["minio_key"],
