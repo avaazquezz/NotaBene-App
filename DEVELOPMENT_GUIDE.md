@@ -2739,7 +2739,7 @@ This is a large branch. The animal facility module has 6 sub-views accessed via 
 
 ---
 
-### BRANCH 9: `feature/protocols`
+### ✅ BRANCH 9: `feature/protocols`
 **Depends on:** Branches 4, 6
 **Goal:** Protocol library with archive, duplicate, and link-to-experiment.
 
@@ -2765,7 +2765,7 @@ This is a large branch. The animal facility module has 6 sub-views accessed via 
 
 ---
 
-### BRANCH 10: `feature/alerts`
+### ✅ BRANCH 10: `feature/alerts`
 **Depends on:** Branches 7, 8
 **Goal:** Auto-alert engine + manual alerts with @mentions + 5-tab alert center.
 
@@ -3315,26 +3315,24 @@ async def test_audit_log_is_readonly(admin_client)
 - Branches 9, 10 can be developed in parallel after branch 6 and their direct deps.
 - Branch 15 can be developed in parallel with branch 14 (both depend on all core modules being done).
 
-### Recommended Order (as of 2026-06-19 — backend branches 0–8 complete, animals frontend pending)
+### Recommended Order (updated 2026-06-19 — branches 0–10 ✅ complete, Branch 11 next)
 
-| Step | Work | Why |
-|------|------|-----|
-| 1 | **Animals Frontend** (close Branch 8) | Backend is done and waiting. Unblocks Branches 10 and 11. Needs: `pages/animals.vue`, `stores/animals.ts`, 7 components |
-| 2 | **Branch 9** — Protocols | Zero pending deps (4 ✅, 6 ✅). Independent feature, medium complexity. Backend + frontend. |
-| 3 | **Branch 12** — Settings polish | Tiny (profile save + language persistence). Only depends on Branch 3. Slot it between larger branches. |
-| 4 | **Branch 10** — Alerts | Alert engine + alerts API + frontend. Unblocks Branch 11 and 13. |
-| 5 | **Branch 11** — Dashboard | All data sources now available. Aggregates real KPIs from all modules. Unblocks Branch 15. |
-| 6 | **Branch 13** — Realtime Polish | `useWebSocket` composable, WS status indicator, race-condition handling. |
-| 7 | **Branch 15** — Admin Panel | Superadmin panel. Large but isolated. Needs Branch 11 for stats. |
-| 8 | **Branch 14** — Prod Hardening | Last step before deploy: security headers, structlog, backup, README. |
+| Step | Branch | Status | Notes |
+|------|--------|--------|-------|
+| ✅ 1 | Animals Frontend (Branch 8 close) | **DONE** — PR #27 merged | 7 components, 6-tab page, full CRUD |
+| ✅ 2 | Branch 9 — Protocols | **DONE** — PR #28 merged | 11 endpoints, grid/list page, 22 tests |
+| ✅ 3 | Branch 10 — Alerts | **DONE** — PR #29 open (conflict resolved) | Engine + 6 endpoints + WS + 16 tests |
+| → 4 | Branch 11 — Dashboard | **NEXT** | KPIs + charts, needs cache_service.py |
+| 5 | Branch 12 — Settings polish | Pending | Tiny — profile save + language persistence |
+| 6 | Branch 13 — Realtime Polish | Pending | `useWebSocket` composable + WS indicator topbar |
+| 7 | Branch 15 — Admin Panel | Pending | Large — 6 pages, separate layout, audit log |
+| 8 | Branch 14 — Prod Hardening | Pending | Last before deploy: security headers, structlog, backup |
 
-**Missing infrastructure to add alongside branches 10–11:**
-- `backend/core/middleware.py` — RequestID + Timing (spec §11.5)
-- `backend/services/alert_engine.py` — APScheduler (needed by Branch 10)
-- `backend/services/ws_manager.py` — WebSocket manager (needed by Branch 10)
+**Remaining infrastructure to implement:**
 - `backend/services/cache_service.py` — Redis helper (needed by Branch 11)
+- `backend/core/middleware.py` — RequestID + Timing (Branch 14)
 - `frontend/composables/useWebSocket.ts` — auto-reconnect (Branch 13)
-- `frontend/assets/css/animations.css` — keyframes spin/pulse/circuit-bg
+- `frontend/assets/css/animations.css` — keyframes (Branch 13)
 
 ---
 
