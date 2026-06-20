@@ -154,7 +154,7 @@ async def test_refresh_token_expired(client: AsyncClient, db: AsyncSession):
 
 async def test_protected_route_no_token(client: AsyncClient):
     r = await client.get(f"{BASE}/me")
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 async def test_protected_route_valid_token(client: AsyncClient):

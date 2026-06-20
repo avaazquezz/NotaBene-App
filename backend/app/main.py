@@ -163,10 +163,11 @@ async def health(db: AsyncSession = Depends(get_db)) -> dict:
         services["redis"] = f"error: {exc}"
 
     try:
+        import asyncio as _aio
         from app.services.minio_service import MinIOService
         ms = MinIOService()
-        await ms.client.bucket_exists(settings.MINIO_BUCKET)
-        services["minio"] = "ok"
+        exists = await _aio.to_thread(ms.client.bucket_exists, settings.MINIO_BUCKET)
+        services["minio"] = "ok" if exists else f"error: bucket '{settings.MINIO_BUCKET}' not found"
     except Exception as exc:
         services["minio"] = f"error: {exc}"
 

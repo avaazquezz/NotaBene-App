@@ -13,6 +13,7 @@ import uuid
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.orm import selectinload
 
 from app.models.team import Team
@@ -257,6 +258,7 @@ class TeamRepository:
                     grants.pop(viewer_key, None)
 
         team.access_grants = grants
+        flag_modified(team, "access_grants")
         self.db.add(team)
         await self.db.flush()
         return grants

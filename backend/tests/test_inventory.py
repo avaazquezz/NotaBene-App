@@ -19,7 +19,7 @@ ORDERS = f"{BASE}/orders"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 async def _register(client: AsyncClient, email: str = "alice@lab.be") -> tuple[dict, str]:
-    """Register user + join team. Returns (user_data, access_token)."""
+    """Register user and create a team. Returns (user_data, access_token)."""
     r = await client.post(f"{BASE}/auth/register", json={
         "email": email,
         "password": "secret123",
@@ -27,7 +27,12 @@ async def _register(client: AsyncClient, email: str = "alice@lab.be") -> tuple[d
         "role": "Chercheur",
     })
     data = r.json()
-    return data, data["access_token"]
+    token = data["access_token"]
+    tr = await client.post(f"{BASE}/teams", json={"name": "Test Lab"},
+                           headers={"Authorization": f"Bearer {token}"})
+    if tr.status_code == 201:
+        data["invite_code"] = tr.json().get("invite_code")
+    return data, token
 
 
 async def _create_item(client: AsyncClient, token: str, **overrides) -> dict:

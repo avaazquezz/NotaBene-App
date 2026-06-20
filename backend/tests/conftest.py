@@ -28,6 +28,7 @@ import os
 
 # ── Must run before *any* app import so pydantic-settings picks up the value ──
 os.environ["ENVIRONMENT"] = "testing"
+os.environ["RATELIMIT_ENABLED"] = "false"  # disable slowapi rate limits in tests
 
 import asyncpg
 import pytest
@@ -38,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 import app.models  # noqa: F401 — ensures all ORM models are registered on Base.metadata
+import app.core.database as _db_module
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
@@ -55,7 +57,8 @@ _TRUNCATE_SQL = (
     "TRUNCATE refresh_tokens, alerts, cohort_animals, cohorts, litters, matings, "
     "animals, orders, inventory, "
     "exp_files, exp_notes, exp_steps, experiments, protocols, "
-    "projects, team_members, users, teams CASCADE"
+    "projects, team_members, admin_audit_log, system_announcements, "
+    "users, teams CASCADE"
 )
 
 
@@ -66,6 +69,9 @@ def _setup_test_db() -> None:
     """Create the test DB and all ORM tables once per pytest session."""
 
     async def _bootstrap() -> None:
+        # Drop and recreate the test DB so schema is always in sync with models.
+        # Dropping the whole DB avoids the circular FK (users ↔ teams) that
+        # prevents SQLAlchemy's drop_all from resolving the correct table order.
         sys_conn = await asyncpg.connect(
             user=settings.POSTGRES_USER,
             password=settings.POSTGRES_PASSWORD,
@@ -74,9 +80,10 @@ def _setup_test_db() -> None:
             database="postgres",
         )
         try:
+            await sys_conn.execute(
+                f'DROP DATABASE IF EXISTS "{_TEST_DB}" WITH (FORCE)'
+            )
             await sys_conn.execute(f'CREATE DATABASE "{_TEST_DB}"')
-        except asyncpg.exceptions.DuplicateDatabaseError:
-            pass
         finally:
             await sys_conn.close()
 
@@ -84,9 +91,11 @@ def _setup_test_db() -> None:
             await conn.run_sync(Base.metadata.create_all)
 
     asyncio.run(_bootstrap())
+    # Patch async_session_factory so helpers that import it directly also use the test DB
+    _original = _db_module.async_session_factory
+    _db_module.async_session_factory = _TestSession
     yield
-    # No drop_all: circular FK users ↔ teams prevents SQLAlchemy from resolving
-    # the DROP order.  The test DB is reused across runs; create_all is idempotent.
+    _db_module.async_session_factory = _original
 
 
 # ── Per-test: clean session + TRUNCATE on teardown ────────────────────────────
@@ -111,7 +120,12 @@ async def client(db: AsyncSession) -> AsyncClient:  # noqa: ARG001 — db drives
     """
     async def _get_db():
         async with _TestSession() as session:
-            yield session
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
 
     app.dependency_overrides[get_db] = _get_db
 

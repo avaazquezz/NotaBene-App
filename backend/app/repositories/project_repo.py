@@ -39,6 +39,7 @@ class ProjectRepository:
             if value is not None:
                 setattr(project, key, value)
         await self.db.flush()
+        await self.db.refresh(project)
         return project
 
     async def delete(self, project: Project) -> bool:

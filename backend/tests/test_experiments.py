@@ -34,11 +34,11 @@ async def _pr(db, t, u):
     db.add(p); await db.flush(); await db.commit()
     return p
 
-async def _ex(db, t, u, pid=None, title="E", status="En cours"):
+async def _ex(db, t, u, pid=None, title="E", status="En cours", exp_type="Western Blot"):
     e = Experiment(
         team_id=t, project_id=pid,
         project_name="P" if pid else None,
-        title=title, type="WB", status=status,
+        title=title, type=exp_type, status=status,
         created_by=u, tags=["t"],
     )
     db.add(e); await db.flush(); await db.commit()
@@ -86,8 +86,10 @@ async def test_delete_project_detaches(client, db):
     t, u = await _tu(db)
     p = await _pr(db, t.id, u.id)
     e = await _ex(db, t.id, u.id, pid=p.id)
+    eid = e.id  # cache before expire_all() to avoid lazy-load outside greenlet
     await client.delete(f"/api/projects/{p.id}", headers=_h(u))
-    ex = (await db.execute(select(Experiment).where(Experiment.id == e.id))).scalar_one()
+    db.expire_all()
+    ex = (await db.execute(select(Experiment).where(Experiment.id == eid))).scalar_one()
     assert ex.project_id is None
 
 
@@ -95,9 +97,11 @@ async def test_update_project_propagates_name(client, db):
     t, u = await _tu(db)
     p = await _pr(db, t.id, u.id)
     e = await _ex(db, t.id, u.id, pid=p.id)
+    eid = e.id  # cache before expire_all() to avoid lazy-load outside greenlet
     r = await client.patch(f"/api/projects/{p.id}", json={"name": "Renamed"}, headers=_h(u))
     assert r.json()["name"] == "Renamed"
-    ex = (await db.execute(select(Experiment).where(Experiment.id == e.id))).scalar_one()
+    db.expire_all()
+    ex = (await db.execute(select(Experiment).where(Experiment.id == eid))).scalar_one()
     assert ex.project_name == "Renamed"
 
 

@@ -1,8 +1,6 @@
-from __future__ import annotations
-
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +12,7 @@ from app.core.exceptions import (
     AuthorizationException,
     ConflictException,
     ResourceNotFoundException,
+    SuspendedAccountException,
     ValidationException,
 )
 from app.core.security import (
@@ -88,7 +87,7 @@ def _assert_token_not_expired(db_token: RefreshToken) -> None:
 
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=AuthResponse)
 @limiter.limit("5/minute")
-async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
+async def register(request: Request, body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     if not body.email or not body.password or not body.name:
         raise ValidationException("Veuillez remplir tous les champs.")
 
@@ -124,13 +123,16 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
 
 @router.post("/login", response_model=AuthResponse)
 @limiter.limit("5/minute")
-async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
+async def login(request: Request, body: LoginRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == body.email))
     user = result.scalar_one_or_none()
 
     # Prevent user enumeration: same error for "user not found" AND "wrong password"
     if not user or not verify_password(body.password, user.hashed_password):
         raise AuthenticationException("Email ou mot de passe incorrect.")
+
+    if not user.is_active:
+        raise SuspendedAccountException("Votre compte a été suspendu. Contactez un administrateur.")
 
     await _purge_expired_tokens(user.id, db)
     access, refresh = await _issue_tokens(user, db)

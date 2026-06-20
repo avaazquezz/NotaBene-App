@@ -4,7 +4,6 @@ Experiment & Project endpoints — thin routes.
 Branch 6: Full CRUD experiments with steps, notes, comments, photos,
 products (BOM), animals, figures, and WebSocket broadcasts.
 """
-from __future__ import annotations
 
 import json
 import re
@@ -196,6 +195,7 @@ async def delete_project(
         exp.project_id = None
         exp.project_name = ""
     await repo.delete(proj)
+    await db.commit()
     return Response(status_code=204)
 
 
@@ -488,6 +488,7 @@ async def upload_experiment_photo(
         "uid": str(user.id),
         "filename": meta["filename"],
         "size": meta["size"],
+        "content_type": meta.get("content_type", "image/jpeg"),
         "url": presigned,
     }
     photos.append(photo_entry)

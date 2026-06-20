@@ -14,7 +14,6 @@ Branch 10 endpoints:
 
 Follows DEVELOPMENT_GUIDE.md Section 11.1.
 """
-from __future__ import annotations
 
 import json
 import math

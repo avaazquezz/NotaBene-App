@@ -4,7 +4,6 @@ Inventory & Orders API — thin routes.
 Stock management, orders, CSV/Excel import, low stock alerts.
 Follows DEVELOPMENT_GUIDE.md Section 11.1 (thin routes).
 """
-from __future__ import annotations
 
 import math
 import uuid
@@ -155,6 +154,20 @@ async def create_inventory(
     return InventoryOut.model_validate(item)
 
 
+@router.get("/inventory/alerts", response_model=list[InventoryOut])
+async def inventory_alerts(
+    repo: InventoryRepository = Depends(_inv_repo),
+    user: User = Depends(get_current_user),
+) -> list[InventoryOut]:
+    """Return items needing attention (low stock, near/expired)."""
+    items = await repo.get_alerts(user.team_id)
+
+    for item in items:
+        item.status = compute_status(item.date_expiry, item.date_ouverture)
+
+    return [InventoryOut.model_validate(i) for i in items]
+
+
 @router.get("/inventory/{item_id}", response_model=InventoryOut)
 async def get_inventory(
     item: Inventory = Depends(_get_inventory_item),
@@ -256,22 +269,6 @@ async def import_inventory(
         skipped_duplicates=skipped,
         errors=errors,
     )
-
-
-# ── Inventory — Alerts ────────────────────────────────────────────────────────
-
-@router.get("/inventory/alerts", response_model=list[InventoryOut])
-async def inventory_alerts(
-    repo: InventoryRepository = Depends(_inv_repo),
-    user: User = Depends(get_current_user),
-) -> list[InventoryOut]:
-    """Return items needing attention (low stock, near/expired)."""
-    items = await repo.get_alerts(user.team_id)
-
-    for item in items:
-        item.status = compute_status(item.date_expiry, item.date_ouverture)
-
-    return [InventoryOut.model_validate(i) for i in items]
 
 
 # ── Inventory — Add Lot ───────────────────────────────────────────────────────

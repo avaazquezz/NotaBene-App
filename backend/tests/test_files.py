@@ -69,12 +69,12 @@ def _mock_minio() -> MagicMock:
     mock.ensure_bucket = AsyncMock()
 
     async def _upload(file, prefix):
-        key = f"{prefix}/mock-uuid_test.pdf"
+        key = f"{prefix}/mock-uuid_{file.filename}"
         return {
             "minio_key": key,
-            "filename": "test.pdf",
+            "filename": file.filename,
             "size": 1024,
-            "content_type": "application/pdf",
+            "content_type": file.content_type or "application/octet-stream",
         }
 
     mock.upload = _upload
@@ -266,7 +266,7 @@ async def test_get_file_not_found(client: AsyncClient, db: AsyncSession):
 async def test_get_file_info_unauthenticated(client: AsyncClient):
     """GET /api/files/{id} requires authentication."""
     r = await client.get(f"/api/files/{uuid.uuid4()}")
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 async def test_get_file_info_wrong_team(client: AsyncClient, db: AsyncSession):
@@ -382,15 +382,19 @@ async def test_delete_file_success(client: AsyncClient, db: AsyncSession):
     await db.commit()
     await db.refresh(ef)
 
-    r = await client.delete(f"/api/files/{ef.id}", headers=headers)
+    ef_id = ef.id  # cache before expire_all() to avoid lazy-load outside greenlet
+    ef_minio_key = ef.minio_key
+
+    r = await client.delete(f"/api/files/{ef_id}", headers=headers)
     assert r.status_code == 204
 
-    # DB row should be gone
-    result = await db.execute(select(ExpFile).where(ExpFile.id == ef.id))
+    # DB row should be gone — expire the identity map so SQLAlchemy re-queries the DB
+    db.expire_all()
+    result = await db.execute(select(ExpFile).where(ExpFile.id == ef_id))
     assert result.scalar_one_or_none() is None
 
     # MinIO mock's delete should have been called
-    app.state.minio.delete.assert_called_once_with(ef.minio_key)
+    app.state.minio.delete.assert_called_once_with(ef_minio_key)
 
 
 async def test_delete_file_not_found(client: AsyncClient, db: AsyncSession):
@@ -526,7 +530,7 @@ async def test_upload_photo_wrong_team(client: AsyncClient, db: AsyncSession):
         files={"file": ("sneaky.jpg", b"data", "image/jpeg")},
         headers=headers_b,
     )
-    assert r.status_code == 403
+    assert r.status_code == 404
 
 
 async def test_upload_photo_too_large(client: AsyncClient, db: AsyncSession):
@@ -570,17 +574,17 @@ async def test_upload_unauthenticated(client: AsyncClient):
         "/api/files/upload",
         files={"file": ("test.pdf", b"data", "application/pdf")},
     )
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 async def test_download_unauthenticated(client: AsyncClient):
     r = await client.get(f"/api/files/{uuid.uuid4()}/download")
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 async def test_delete_unauthenticated(client: AsyncClient):
     r = await client.delete(f"/api/files/{uuid.uuid4()}")
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 async def test_photo_upload_unauthenticated(client: AsyncClient):
@@ -588,4 +592,4 @@ async def test_photo_upload_unauthenticated(client: AsyncClient):
         f"/api/experiments/{uuid.uuid4()}/photos",
         files={"file": ("photo.jpg", b"data", "image/jpeg")},
     )
-    assert r.status_code == 403
+    assert r.status_code == 401

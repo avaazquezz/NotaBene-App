@@ -4,7 +4,6 @@ WebSocket endpoint for real-time experiment collaboration.
 Branch 6: WS /ws/experiments/{id} — broadcasts step toggles, notes,
 comments, status changes via Redis pub/sub.
 """
-from __future__ import annotations
 
 import asyncio
 import json

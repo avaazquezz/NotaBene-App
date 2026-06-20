@@ -39,7 +39,7 @@ async def _create_user(db: AsyncSession, **kwargs) -> User:
     defaults.update(kwargs)
     user = User(**defaults)
     db.add(user)
-    await db.flush()
+    await db.commit()
     return user
 
 
@@ -90,7 +90,7 @@ async def _create_team(db: AsyncSession, name: str = "Test Team", plan: str = "f
     code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
     team = Team(name=name, invite_code=code, plan=plan, is_active=True)
     db.add(team)
-    await db.flush()
+    await db.commit()
     return team
 
 
@@ -312,7 +312,7 @@ async def test_force_logout(client: AsyncClient, db: AsyncSession):
         expires_at=datetime(2027, 1, 1),
     )
     db.add(token)
-    await db.flush()
+    await db.commit()
 
     r = await client.post(f"{ADMIN_BASE}/users/{user_id}/force-logout", headers=headers)
     assert r.status_code == 200
@@ -340,7 +340,7 @@ async def test_list_teams(client: AsyncClient, db: AsyncSession):
     headers = await _admin_headers(client)
     await _create_team(db, "Team One")
     await _create_team(db, "Team Two")
-    await db.flush()
+    await db.commit()
 
     r = await client.get(f"{ADMIN_BASE}/teams", headers=headers)
     assert r.status_code == 200
@@ -351,7 +351,7 @@ async def test_list_teams(client: AsyncClient, db: AsyncSession):
 async def test_list_teams_search(client: AsyncClient, db: AsyncSession):
     headers = await _admin_headers(client)
     await _create_team(db, "UniqueSearchName")
-    await db.flush()
+    await db.commit()
 
     r = await client.get(f"{ADMIN_BASE}/teams?search=UniqueSearchName", headers=headers)
     assert r.status_code == 200
@@ -363,7 +363,7 @@ async def test_list_teams_search(client: AsyncClient, db: AsyncSession):
 async def test_get_team_detail(client: AsyncClient, db: AsyncSession):
     headers = await _admin_headers(client)
     team = await _create_team(db, "DetailTeam")
-    await db.flush()
+    await db.commit()
 
     r = await client.get(f"{ADMIN_BASE}/teams/{team.id}", headers=headers)
     assert r.status_code == 200
@@ -376,7 +376,7 @@ async def test_get_team_detail(client: AsyncClient, db: AsyncSession):
 async def test_update_team(client: AsyncClient, db: AsyncSession):
     headers = await _admin_headers(client)
     team = await _create_team(db, "UpdateTeam")
-    await db.flush()
+    await db.commit()
 
     r = await client.patch(
         f"{ADMIN_BASE}/teams/{team.id}",
@@ -393,7 +393,7 @@ async def test_suspend_team(client: AsyncClient, db: AsyncSession):
     """Deactivating a team sets is_active=false."""
     headers = await _admin_headers(client)
     team = await _create_team(db, "SuspendTeam")
-    await db.flush()
+    await db.commit()
 
     r = await client.patch(
         f"{ADMIN_BASE}/teams/{team.id}",
@@ -407,7 +407,7 @@ async def test_suspend_team(client: AsyncClient, db: AsyncSession):
 async def test_delete_team_preview(client: AsyncClient, db: AsyncSession):
     headers = await _admin_headers(client)
     team = await _create_team(db, "PreviewDelete")
-    await db.flush()
+    await db.commit()
 
     r = await client.delete(f"{ADMIN_BASE}/teams/{team.id}", headers=headers)
     assert r.status_code == 200
@@ -418,7 +418,7 @@ async def test_delete_team_preview(client: AsyncClient, db: AsyncSession):
 async def test_delete_team_confirm(client: AsyncClient, db: AsyncSession):
     headers = await _admin_headers(client)
     team = await _create_team(db, "ConfirmDelete")
-    await db.flush()
+    await db.commit()
 
     r = await client.delete(f"{ADMIN_BASE}/teams/{team.id}?confirm=true", headers=headers)
     assert r.status_code == 200
@@ -432,7 +432,7 @@ async def test_regenerate_invite_code(client: AsyncClient, db: AsyncSession):
     headers = await _admin_headers(client)
     team = await _create_team(db, "RegenCode")
     old_code = team.invite_code
-    await db.flush()
+    await db.commit()
 
     r = await client.post(f"{ADMIN_BASE}/teams/{team.id}/regenerate-code", headers=headers)
     assert r.status_code == 200
@@ -445,7 +445,7 @@ async def test_add_user_to_team(client: AsyncClient, db: AsyncSession):
     headers = await _admin_headers(client)
     team = await _create_team(db, "AddUserTeam")
     user = await _create_user(db, email="addme@lab.be", name="AddMe")
-    await db.flush()
+    await db.commit()
 
     r = await client.post(
         f"{ADMIN_BASE}/teams/{team.id}/add-user",
