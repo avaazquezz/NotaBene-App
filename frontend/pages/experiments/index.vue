@@ -274,12 +274,6 @@ async function doRenameProject() {
   projectMenuTarget.value = null
 }
 
-async function doArchiveProject() {
-  if (!projectMenuTarget.value) return
-  await store.archiveProject(projectMenuTarget.value.id)
-  projectMenuTarget.value = null
-}
-
 async function doDeleteProject() {
   if (!projectMenuTarget.value) return
   if (!confirm(`Supprimer le projet "${projectMenuTarget.value.name}" ?`)) return

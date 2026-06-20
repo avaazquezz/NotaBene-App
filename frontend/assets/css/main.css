@@ -436,7 +436,7 @@ body::before {
 /* ── Sidebar ── */
 .sidebar {
   position: fixed;
-  top: var(--topbar);
+  top: calc(var(--topbar) + var(--banner-offset, 0px));
   left: 0;
   bottom: 0;
   width: var(--sidebar);
@@ -517,10 +517,10 @@ body::before {
 /* ── Main Content ── */
 .main {
   margin-left: var(--sidebar);
-  margin-top: var(--topbar);
+  margin-top: calc(var(--topbar) + var(--banner-offset, 0px));
   padding: 28px;
   overflow-y: auto;
-  height: calc(100vh - var(--topbar));
+  height: calc(100vh - var(--topbar) - var(--banner-offset, 0px));
   position: relative;
   z-index: 0;
 }

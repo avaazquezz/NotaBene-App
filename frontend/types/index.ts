@@ -350,6 +350,136 @@ export interface AlertStats {
   mentions: number
 }
 
+// ── Admin Panel Types ──────────────────────────────────────────────────────
+
+export interface AdminStats {
+  total_users: number
+  total_teams: number
+  total_storage: number
+  storage_unit: string
+  active_sessions: number
+  total_experiments: number
+  active_alerts: number
+  registrations_per_week: { week: string; count: number }[]
+  experiments_per_week: { week: string; count: number }[]
+  team_health: AdminTeamHealth[]
+}
+
+export interface AdminTeamHealth {
+  id: string
+  name: string
+  plan: string
+  members: number
+  experiments: number
+  last_activity_at: string | null
+  status: string
+}
+
+export interface AdminUser {
+  id: string
+  email: string
+  name: string
+  role: string
+  lab: string | null
+  team_id: string | null
+  team_name: string | null
+  plan: string
+  is_admin: boolean
+  is_active: boolean
+  created_at: string
+  last_seen_at: string | null
+}
+
+export interface AdminTeam {
+  id: string
+  name: string
+  invite_code: string
+  plan: string
+  is_active: boolean
+  members_count: number
+  experiments_count: number
+  storage_used: number
+  storage_unit: string
+  created_by_name: string | null
+  last_activity_at: string | null
+  created_at: string
+}
+
+export interface ServiceStatus {
+  status: 'healthy' | 'degraded' | 'down'
+  latency_ms: number
+  message?: string
+}
+
+export interface StorageBreakdown {
+  team_id: string
+  team_name: string
+  experiments: number
+  files: number
+  size_mb: number
+}
+
+export interface SentryError {
+  id: string
+  message: string
+  level: string
+  timestamp: string
+  count: number
+}
+
+export interface SystemHealth {
+  services: {
+    postgres: ServiceStatus
+    redis: ServiceStatus
+    minio: ServiceStatus
+  }
+  alert_engine: {
+    last_run: string | null
+    next_run: string | null
+    status: string
+  }
+  websocket: {
+    active_connections: number
+  }
+  storage_breakdown: StorageBreakdown[]
+  sentry_errors?: SentryError[]
+}
+
+export interface Announcement {
+  id: string
+  title: string
+  message: string
+  level: 'info' | 'warning' | 'critical'
+  target: 'all' | 'teams'
+  team_ids: string[] | null
+  is_active: boolean
+  expires_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface AuditLogEntry {
+  id: string
+  admin_id: string
+  admin_name: string
+  action: string
+  target_type: string
+  target_id: string | null
+  detail: string | null
+  ip_address: string | null
+  timestamp: string
+}
+
+export interface AnnouncementCreatePayload {
+  title: string
+  message: string
+  level: string
+  target: string
+  team_ids?: string[]
+  expires_at?: string | null
+}
+
 export interface PaginatedResponse<T> {
   items: T[]
   total: number

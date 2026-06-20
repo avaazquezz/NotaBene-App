@@ -13,6 +13,8 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import limiter
 from app.api import auth, inventory, teams, animals, protocols
+from app.api.admin import router as admin_router
+from app.api.admin import public_announcements_router
 from app.api.alerts import router as alerts_router
 from app.api.dashboard import router as dashboard_router
 from app.api.experiments import experiment_router, project_router
@@ -132,6 +134,8 @@ app.include_router(experiment_router)
 app.include_router(ws_router)
 app.include_router(animals.router)
 app.include_router(protocols.router)
+app.include_router(admin_router)
+app.include_router(public_announcements_router)
 app.include_router(alerts_router)
 app.include_router(dashboard_router)
 

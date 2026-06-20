@@ -37,19 +37,19 @@ function barColor(label: string) {
         <div class="kpi-label">En expérience</div>
       </div>
       <div class="kpi-card kpi-yellow">
-        <div class="kpi-value">{{ stats.à_sevrer }}</div>
+        <div class="kpi-value">{{ stats.a_sevrer }}</div>
         <div class="kpi-label">À sevrer</div>
       </div>
       <div class="kpi-card kpi-orange">
-        <div class="kpi-value">{{ stats.à_génotyper }}</div>
+        <div class="kpi-value">{{ stats.a_genotyper }}</div>
         <div class="kpi-label">À génotyper</div>
       </div>
       <div class="kpi-card kpi-red">
-        <div class="kpi-value">{{ stats.notes_critiques }}</div>
+        <div class="kpi-value">{{ stats.notes_critiques_actives }}</div>
         <div class="kpi-label">Notes critiques</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-value">{{ stats.accouplements_actifs }}</div>
+        <div class="kpi-value">{{ stats.active_matings }}</div>
         <div class="kpi-label">Accouplements actifs</div>
       </div>
     </div>
