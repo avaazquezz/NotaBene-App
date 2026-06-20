@@ -12,9 +12,7 @@ export const useExperimentsStore = defineStore('experiments', () => {
   async function createProject(d: Partial<Project>) { const p = await getApi()<Project>('/api/projects',{method:'POST',body:d}); projects.value.unshift(p); return p }
   async function updateProject(id: string, d: Partial<Project>) { const u = await getApi()<Project>(`/api/projects/${id}`,{method:'PATCH',body:d}); const i = projects.value.findIndex(p=>p.id===id); if(i!==-1) projects.value[i]=u; return u }
   async function deleteProject(id: string) { await getApi()(`/api/projects/${id}`,{method:'DELETE'}); projects.value=projects.value.filter(p=>p.id!==id) }
-  // archiveProject: removed — no backend endpoint (POST /api/projects/{id}/archive does not exist)
-
-  // exportWord: removed — no backend endpoint (GET /api/experiments/{id}/export/word does not exist)
+  async function fetchExperiments(params: {project_id?: string, status?: string, search?: string, page?: number, limit?: number} = {}) {
     loading.value=true
     try {
       const q = new URLSearchParams()
@@ -43,8 +41,8 @@ export const useExperimentsStore = defineStore('experiments', () => {
 
   async function addComment(eid: string, text: string) { const c = await getApi()<Comment>(`/api/experiments/${eid}/comments`,{method:'POST',body:{text}}); if(activeExperiment.value?.id===eid) { if(!activeExperiment.value.comments) activeExperiment.value.comments=[]; activeExperiment.value.comments.push(c) } return c }
 
-  async function updateProducts(eid: string, products: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/products`,{method:'PUT',body:{products}}); if(activeExperiment.value?.id===eid) activeExperiment.value.products_used=r.products }
-  async function updateAnimalsUsed(eid: string, animals: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/animals`,{method:'PUT',body:{animals}}); if(activeExperiment.value?.id===eid) activeExperiment.value.animals_used=r.animals }
+  async function updateProducts(eid: string, products: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/products`,{method:'PUT',body:{products}}); if(activeExperiment.value?.id===eid) activeExperiment.value.products_used=r.products_used }
+  async function updateAnimalsUsed(eid: string, animals: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/animals`,{method:'PUT',body:{animals}}); if(activeExperiment.value?.id===eid) activeExperiment.value.animals_used=r.animals_used }
   async function updateFigures(eid: string, figures: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/figures`,{method:'PUT',body:{figures}}); if(activeExperiment.value?.id===eid) activeExperiment.value.figures=r.figures }
 
   async function uploadFile(eid: string, file: File): Promise<ExpFile> { const f = new FormData(); f.append('file',file); f.append('exp_id',eid); const r = await getApi()<ExpFile>('/api/files/upload',{method:'POST',body:f}); if(activeExperiment.value?.id===eid) { if(!activeExperiment.value.files) activeExperiment.value.files=[]; activeExperiment.value.files.unshift(r) } return r }

@@ -256,7 +256,7 @@ async function setLang(lang: 'fr' | 'en') {
 import { useTeamStore } from '~/stores/team'
 const teamStore = useTeamStore()
 
-const teamName = computed(() => teamStore.currentTeam?.name ?? '—')
+const teamName = computed(() => teamStore.team?.name ?? '—')
 
 const memberSince = computed(() => {
   const u = auth.user as any

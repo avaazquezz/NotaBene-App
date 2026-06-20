@@ -134,7 +134,7 @@ async function handleSignup() {
       </div>
 
       <!-- Login Panel -->
-      <div v-show="tab === 'login'" class="auth-panel" :class="{ active: tab === 'login' }">
+      <div v-if="tab === 'login'" class="auth-panel">
         <form @submit.prevent="handleLogin">
           <div class="form-group">
             <label>{{ t('auth_email') }}</label>
@@ -162,7 +162,7 @@ async function handleSignup() {
       </div>
 
       <!-- Signup Panel -->
-      <div v-show="tab === 'signup'" class="auth-panel" :class="{ active: tab === 'signup' }">
+      <div v-else class="auth-panel">
         <form @submit.prevent="handleSignup">
           <div class="form-group">
             <label>{{ t('auth_name') }}</label>
@@ -221,14 +221,3 @@ async function handleSignup() {
   </div>
 </template>
 
-<style scoped>
-/* All styles from main.css — auth-page, auth-card, auth-logo, etc. are global */
-/* scoped styles kept minimal — auth panel transitions */
-.auth-panel {
-  display: none;
-}
-.auth-panel.active,
-.auth-panel[v-show] {
-  display: block !important;
-}
-</style>

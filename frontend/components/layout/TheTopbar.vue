@@ -8,7 +8,7 @@ import { useAuthStore } from '~/stores/auth'
 import { wsGlobalStatus } from '~/composables/useWebSocket'
 import type { Announcement } from '~/types'
 
-const { t, locale } = useI18n()
+const { t, locale, setLocale } = useI18n()
 const auth = useAuthStore()
 
 // ── Announcement banner ───────────────────────────────────────────────────
@@ -56,8 +56,10 @@ const emit = defineEmits<{
   toggleSidebar: []
 }>()
 
-function toggleLang() {
-  locale.value = locale.value === 'fr' ? 'en' : 'fr'
+async function toggleLang() {
+  const newLang = locale.value === 'fr' ? 'en' : 'fr'
+  await setLocale(newLang)
+  if (import.meta.client) localStorage.setItem('notabene_lang', newLang)
 }
 
 async function handleLogout() {

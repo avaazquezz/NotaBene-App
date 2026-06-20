@@ -132,10 +132,14 @@ export function useWebSocket(opts: UseWebSocketOptions) {
       return
     }
 
-    // Build URL — inject current token
+    // Build URL — add or replace token query param
     let wsUrl = opts.url()
-    // If URL already contains token=..., replace it
-    wsUrl = wsUrl.replace(/token=[^&]*/, `token=${encodeURIComponent(token)}`)
+    const encodedToken = `token=${encodeURIComponent(token)}`
+    if (wsUrl.includes('token=')) {
+      wsUrl = wsUrl.replace(/token=[^&]*/, encodedToken)
+    } else {
+      wsUrl += (wsUrl.includes('?') ? '&' : '?') + encodedToken
+    }
 
     try {
       socket = new WebSocket(wsUrl)
