@@ -6,8 +6,8 @@
   <div class="page">
     <!-- Project Grid -->
     <div class="section-header">
-      <h2 class="section-title">Projets</h2>
-      <button class="btn btn-outline btn-sm" @click="showProjectModal = true">+ Nouveau projet</button>
+      <h2 class="section-title">{{ t('exp_projects_title') }}</h2>
+      <button class="btn btn-outline btn-sm" @click="showProjectModal = true">{{ t('exp_new_project_btn') }}</button>
     </div>
     <div class="project-scroll">
       <div
@@ -19,11 +19,11 @@
       >
         <div class="project-card-top">
           <span class="project-name">{{ proj.name }}</span>
-          <span class="badge" :class="projectStatusBadge(proj.status)">{{ proj.status }}</span>
+          <span class="badge" :class="projectStatusBadge(proj.status)">{{ projectStatusLabel(proj.status) }}</span>
         </div>
         <div class="project-card-meta">
-          <span>{{ proj.experiment_count }} expérience(s)</span>
-          <button class="icon-btn" @click.stop="openProjectMenu(proj)" title="Menu">
+          <span>{{ t('exp_exp_count', { count: proj.experiment_count }) }}</span>
+          <button class="icon-btn" @click.stop="openProjectMenu(proj)" :title="t('general_edit')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>
             </svg>
@@ -34,24 +34,24 @@
 
     <!-- Search & Filters -->
     <div class="table-top" style="margin-top:24px">
-      <h3>Expériences</h3>
+      <h3>{{ t('exp_experiments_section') }}</h3>
       <div style="display:flex; gap:8px;">
         <div class="search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
-          <input v-model="search" placeholder="Rechercher…" @input="debouncedSearch" />
+          <input v-model="search" :placeholder="t('exp_search_ph')" @input="debouncedSearch" />
         </div>
         <select v-model="statusFilter" class="filter-select" @change="doFilter">
-          <option value="">Tous statuts</option>
-          <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
+          <option value="">{{ t('exp_all_statuses') }}</option>
+          <option v-for="s in STATUS_OPTIONS" :key="s.value" :value="s.value">{{ s.label }}</option>
         </select>
         <button v-if="activeProjectId" class="btn btn-outline btn-sm" @click="clearProjectFilter">
-          ✕ Projet
+          {{ t('exp_clear_project_filter') }}
         </button>
       </div>
       <button class="btn btn-blue" @click="showCreateModal = true">
-        + Nouvelle expérience
+        {{ t('exp_new_exp_btn') }}
       </button>
     </div>
 
@@ -60,12 +60,12 @@
       <table>
         <thead>
           <tr>
-            <th>Titre</th>
-            <th>Type</th>
-            <th>Projet</th>
-            <th>Statut</th>
-            <th>Progression</th>
-            <th>Créé</th>
+            <th>{{ t('exp_col_title') }}</th>
+            <th>{{ t('exp_col_type') }}</th>
+            <th>{{ t('exp_projects_title') }}</th>
+            <th>{{ t('exp_col_status') }}</th>
+            <th>{{ t('exp_col_progress') }}</th>
+            <th>{{ t('exp_col_created') }}</th>
             <th></th>
           </tr>
         </thead>
@@ -73,14 +73,14 @@
           <tr v-if="store.experiments.length === 0 && !store.loading">
             <td colspan="7">
               <div class="empty">
-                <h3>Aucune expérience</h3>
-                <p>Créez votre première expérience avec le bouton ci-dessus.</p>
+                <h3>{{ t('exp_empty_title') }}</h3>
+                <p>{{ t('exp_empty_desc') }}</p>
               </div>
             </td>
           </tr>
           <tr v-if="store.loading">
             <td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">
-              Chargement…
+              {{ t('general_loading') }}
             </td>
           </tr>
           <tr
@@ -103,7 +103,7 @@
                 :class="statusBadgeClass(exp.status)"
                 @click.stop="cycleStatus(exp)"
               >
-                {{ exp.status }}
+                {{ statusLabel(exp.status) }}
               </button>
             </td>
             <td>
@@ -116,7 +116,7 @@
             </td>
             <td>{{ formatDate(exp.created_at) }}</td>
             <td>
-              <button class="icon-btn" @click.stop="confirmDelete(exp)" title="Supprimer">
+              <button class="icon-btn" @click.stop="confirmDelete(exp)" :title="t('general_delete')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2">
                   <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
                 </svg>
@@ -128,10 +128,10 @@
     </div>
 
     <!-- Pagination -->
-    <div class="pagination" v-if="store.pages > 1">
-      <button class="btn btn-outline btn-sm" :disabled="store.page <= 1" @click="goPage(store.page - 1)">← Précédent</button>
-      <span style="color:var(--muted);font-size:12px">Page {{ store.page }} / {{ store.pages }}</span>
-      <button class="btn btn-outline btn-sm" :disabled="store.page >= store.pages" @click="goPage(store.page + 1)">Suivant →</button>
+    <div v-if="store.pages > 1" class="pagination">
+      <button class="btn btn-outline btn-sm" :disabled="store.page <= 1" @click="goPage(store.page - 1)">{{ t('exp_prev_btn') }}</button>
+      <span style="color:var(--muted);font-size:12px">{{ t('exp_page_info', { page: store.page, pages: store.pages }) }}</span>
+      <button class="btn btn-outline btn-sm" :disabled="store.page >= store.pages" @click="goPage(store.page + 1)">{{ t('exp_next_btn') }}</button>
     </div>
 
     <!-- Create Experiment Modal -->
@@ -144,27 +144,30 @@
     <!-- Project Modal -->
     <div v-if="showProjectModal" class="modal-backdrop" @click.self="showProjectModal = false">
       <div class="modal">
-        <h2>Nouveau projet</h2>
+        <h2>{{ t('proj_modal_title') }}</h2>
         <div class="form-group">
-          <label>Nom</label>
-          <input v-model="newProject.name" placeholder="Nom du projet" />
+          <label>{{ t('proj_name_label') }}</label>
+          <input v-model="newProject.name" :placeholder="t('proj_name_ph')" />
         </div>
         <div class="form-group">
-          <label>Description</label>
-          <textarea v-model="newProject.description" rows="3" placeholder="Description…"></textarea>
+          <label>{{ t('exp_form_desc_label') }}</label>
+          <textarea v-model="newProject.description" rows="3" :placeholder="t('proj_desc_ph')"></textarea>
         </div>
         <div class="form-group">
-          <label>Statut</label>
+          <label>{{ t('exp_form_status_label') }}</label>
           <select v-model="newProject.status">
-            <option value="Actif">Actif</option>
-            <option value="En pause">En pause</option>
-            <option value="Terminé">Terminé</option>
-            <option value="Archivé">Archivé</option>
+            <option value="Actif">{{ t('proj_status_active') }}</option>
+            <option value="En pause">{{ t('proj_status_paused') }}</option>
+            <option value="Terminé">{{ t('proj_status_done') }}</option>
+            <option value="Archivé">{{ t('proj_status_archived') }}</option>
           </select>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-outline" @click="showProjectModal = false">Annuler</button>
-          <button class="btn btn-blue" @click="doCreateProject">Créer</button>
+          <button class="btn btn-outline" :disabled="creatingProject" @click="showProjectModal = false">{{ t('general_cancel') }}</button>
+          <button class="btn btn-blue" :disabled="creatingProject" @click="doCreateProject">
+            <span v-if="creatingProject" class="btn-spinner" style="display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:btn-spin .6s linear infinite;margin-right:5px;vertical-align:middle" />
+            {{ creatingProject ? t('proj_creating') : t('general_create') }}
+          </button>
         </div>
       </div>
     </div>
@@ -174,16 +177,16 @@
       <div class="modal" style="width:400px">
         <h2>{{ projectMenuTarget.name }}</h2>
         <div class="form-group">
-          <label>Renommer</label>
+          <label>{{ t('proj_rename_label') }}</label>
           <input v-model="projectRename" :placeholder="projectMenuTarget.name" />
         </div>
         <div class="modal-footer">
-          <button class="btn btn-outline btn-sm" @click="doRenameProject">Renommer</button>
+          <button class="btn btn-outline btn-sm" @click="doRenameProject">{{ t('proj_rename_btn') }}</button>
           <button class="btn btn-outline btn-sm" @click="doArchiveProject">
-            {{ projectMenuTarget.status === 'Archivé' ? 'Désarchiver' : 'Archiver' }}
+            {{ projectMenuTarget.status === 'Archivé' ? t('proj_unarchive_btn') : t('proj_archive_btn') }}
           </button>
-          <button class="btn btn-red btn-sm" @click="doDeleteProject">Supprimer</button>
-          <button class="btn btn-outline btn-sm" @click="projectMenuTarget = null">Fermer</button>
+          <button class="btn btn-red btn-sm" @click="doDeleteProject">{{ t('general_delete') }}</button>
+          <button class="btn btn-outline btn-sm" @click="projectMenuTarget = null">{{ t('general_close') }}</button>
         </div>
       </div>
     </div>
@@ -195,7 +198,10 @@ import type { Experiment, Project } from '~/types'
 
 definePageMeta({})
 
+const { t, locale } = useI18n()
 const store = useExperimentsStore()
+const toast = useToast()
+const { confirm: confirmDialog } = useConfirm()
 
 const search = ref('')
 const statusFilter = ref('')
@@ -203,15 +209,20 @@ const activeProjectId = ref<string | null>(null)
 const showCreateModal = ref(false)
 const showProjectModal = ref(false)
 
-// Project modal state
 const newProject = ref({ name: '', description: '', status: 'Actif' })
+const creatingProject = ref(false)
 
-// Context menu
 const projectMenuTarget = ref<Project | null>(null)
 const projectRename = ref('')
 
-// Status constants
-const STATUSES = ['Planifiée', 'En cours', 'Terminée', 'Suspendue']
+// API values stay in French; labels are translated
+const STATUS_OPTIONS = computed(() => [
+  { value: 'Planifiée', label: t('status_planned') },
+  { value: 'En cours',  label: t('status_in_progress') },
+  { value: 'Terminée',  label: t('status_completed') },
+  { value: 'Suspendue', label: t('status_suspended') },
+])
+
 const STATUS_CYCLE: Record<string, string> = {
   'Planifiée': 'En cours',
   'En cours': 'Terminée',
@@ -219,13 +230,11 @@ const STATUS_CYCLE: Record<string, string> = {
   'Suspendue': 'Planifiée',
 }
 
-// ── Lifecycle ────────────────────────────────────────────────────────────────
 onMounted(async () => {
   await store.fetchProjects()
   await store.fetchExperiments()
 })
 
-// ── Search ───────────────────────────────────────────────────────────────────
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
 function debouncedSearch() {
   if (searchTimeout) clearTimeout(searchTimeout)
@@ -240,7 +249,6 @@ async function doFilter() {
   })
 }
 
-// ── Project filter ───────────────────────────────────────────────────────────
 function filterByProject(projectId: string) {
   activeProjectId.value = projectId === activeProjectId.value ? null : projectId
   doFilter()
@@ -251,16 +259,24 @@ function clearProjectFilter() {
   doFilter()
 }
 
-// ── Project actions ──────────────────────────────────────────────────────────
 async function doCreateProject() {
-  await store.createProject({
-    name: newProject.value.name,
-    description: newProject.value.description,
-    status: newProject.value.status,
-    tags: [],
-  })
-  showProjectModal.value = false
-  newProject.value = { name: '', description: '', status: 'Actif' }
+  if (!newProject.value.name.trim()) return
+  creatingProject.value = true
+  try {
+    await store.createProject({
+      name: newProject.value.name,
+      description: newProject.value.description,
+      status: newProject.value.status,
+      tags: [],
+    })
+    showProjectModal.value = false
+    newProject.value = { name: '', description: '', status: 'Actif' }
+    toast.success(t('proj_created'))
+  } catch (err: any) {
+    toast.error(err?.data?.detail || t('proj_create_error'))
+  } finally {
+    creatingProject.value = false
+  }
 }
 
 function openProjectMenu(proj: Project) {
@@ -270,32 +286,54 @@ function openProjectMenu(proj: Project) {
 
 async function doRenameProject() {
   if (!projectMenuTarget.value || !projectRename.value) return
-  await store.updateProject(projectMenuTarget.value.id, { name: projectRename.value })
-  projectMenuTarget.value = null
+  try {
+    await store.updateProject(projectMenuTarget.value.id, { name: projectRename.value })
+    toast.success(t('proj_renamed'))
+    projectMenuTarget.value = null
+  } catch (err: any) {
+    toast.error(err?.data?.detail || t('proj_rename_error'))
+  }
 }
 
 async function doArchiveProject() {
   if (!projectMenuTarget.value) return
   const newStatus = projectMenuTarget.value.status === 'Archivé' ? 'Actif' : 'Archivé'
-  await store.updateProject(projectMenuTarget.value.id, { status: newStatus })
-  projectMenuTarget.value = null
+  try {
+    await store.updateProject(projectMenuTarget.value.id, { status: newStatus })
+    toast.success(newStatus === 'Archivé' ? t('proj_archived') : t('proj_unarchived'))
+    projectMenuTarget.value = null
+  } catch (err: any) {
+    toast.error(err?.data?.detail || t('proj_archive_error'))
+  }
 }
 
 async function doDeleteProject() {
   if (!projectMenuTarget.value) return
-  if (!confirm(`Supprimer le projet "${projectMenuTarget.value.name}" ?`)) return
-  await store.deleteProject(projectMenuTarget.value.id)
-  projectMenuTarget.value = null
-  await doFilter()
+  const ok = await confirmDialog({
+    title: t('proj_delete_title'),
+    message: t('proj_delete_msg', { name: projectMenuTarget.value.name }),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
+  try {
+    await store.deleteProject(projectMenuTarget.value.id)
+    toast.success(t('proj_deleted'))
+    projectMenuTarget.value = null
+    await doFilter()
+  } catch (err: any) {
+    toast.error(err?.data?.detail || t('proj_delete_error'))
+  }
 }
 
-// ── Experiment list actions ──────────────────────────────────────────────────
 function goToDetail(id: string) {
   navigateTo(`/experiments/${id}`)
 }
 
 async function onExperimentCreated() {
   showCreateModal.value = false
+  toast.success(t('exp_created'))
   await store.fetchExperiments({
     search: search.value || undefined,
     status: statusFilter.value || undefined,
@@ -305,12 +343,28 @@ async function onExperimentCreated() {
 
 async function cycleStatus(exp: Experiment) {
   const next = STATUS_CYCLE[exp.status] || 'Planifiée'
-  await store.changeStatus(exp.id, next)
+  try {
+    await store.changeStatus(exp.id, next)
+  } catch {
+    toast.error(t('exp_status_change_error'))
+  }
 }
 
 async function confirmDelete(exp: Experiment) {
-  if (!confirm(`Supprimer "${exp.title}" ?`)) return
-  await store.deleteExperiment(exp.id)
+  const ok = await confirmDialog({
+    title: t('exp_delete_title'),
+    message: t('exp_delete_msg', { title: exp.title }),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
+  try {
+    await store.deleteExperiment(exp.id)
+    toast.success(t('exp_deleted'))
+  } catch (err: any) {
+    toast.error(err?.data?.detail || t('exp_delete_error'))
+  }
 }
 
 function goPage(p: number) {
@@ -322,7 +376,6 @@ function goPage(p: number) {
   })
 }
 
-// ── Display helpers ──────────────────────────────────────────────────────────
 function projectStatusBadge(status: string) {
   const m: Record<string, string> = {
     'Actif': 'badge-green', 'En pause': 'badge-orange',
@@ -331,12 +384,32 @@ function projectStatusBadge(status: string) {
   return m[status] || 'badge-grey'
 }
 
+function projectStatusLabel(status: string): string {
+  const m: Record<string, string> = {
+    'Actif': t('proj_status_active'),
+    'En pause': t('proj_status_paused'),
+    'Terminé': t('proj_status_done'),
+    'Archivé': t('proj_status_archived'),
+  }
+  return m[status] || status
+}
+
 function statusBadgeClass(status: string) {
   const m: Record<string, string> = {
     'Planifiée': 'badge-grey', 'En cours': 'badge-blue',
     'Terminée': 'badge-green', 'Suspendue': 'badge-orange',
   }
   return m[status] || 'badge-grey'
+}
+
+function statusLabel(status: string): string {
+  const m: Record<string, string> = {
+    'Planifiée': t('status_planned'),
+    'En cours': t('status_in_progress'),
+    'Terminée': t('status_completed'),
+    'Suspendue': t('status_suspended'),
+  }
+  return m[status] || status
 }
 
 function completedSteps(exp: Experiment) {
@@ -354,7 +427,7 @@ function stepPercent(exp: Experiment) {
 
 function formatDate(dateStr: string | undefined) {
   if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString('fr-FR')
+  return new Date(dateStr).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-GB')
 }
 </script>
 
@@ -368,6 +441,7 @@ function formatDate(dateStr: string | undefined) {
 }
 .project-scroll {
   display: flex; gap: 12px; overflow-x: auto; padding: 4px 0;
+  -webkit-overflow-scrolling: touch;
 }
 .project-card {
   min-width: 180px; padding: 14px;

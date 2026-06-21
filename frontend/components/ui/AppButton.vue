@@ -1,18 +1,15 @@
 <script setup lang="ts">
-// ─────────────────────────────────────────────────────────────────────────────
-// NotaBene — AppButton.vue
-// Reusable button with variants: blue, outline, red, green, sm
-// ─────────────────────────────────────────────────────────────────────────────
-
 const props = withDefaults(defineProps<{
   variant?: 'blue' | 'outline' | 'red' | 'green' | 'default'
   size?: 'sm' | 'default'
   disabled?: boolean
+  loading?: boolean
   type?: 'button' | 'submit' | 'reset'
 }>(), {
   variant: 'default',
   size: 'default',
   disabled: false,
+  loading: false,
   type: 'button',
 })
 
@@ -26,19 +23,42 @@ const emit = defineEmits<{
     :type="type"
     :class="[
       'btn',
-      variant === 'blue' ? 'btn-blue' : '',
-      variant === 'outline' ? 'btn-outline' : '',
-      variant === 'red' ? 'btn-red' : '',
-      variant === 'green' ? 'btn-green' : '',
-      size === 'sm' ? 'btn-sm' : '',
+      variant === 'blue'    ? 'btn-blue'    : '',
+      variant === 'outline' ? 'btn-outline'  : '',
+      variant === 'red'     ? 'btn-red'      : '',
+      variant === 'green'   ? 'btn-green'    : '',
+      size === 'sm'         ? 'btn-sm'       : '',
+      loading               ? 'btn-loading'  : '',
     ]"
-    :disabled="disabled"
+    :disabled="disabled || loading"
     @click="emit('click', $event)"
   >
+    <span v-if="loading" class="btn-spinner" />
     <slot />
   </button>
 </template>
 
 <style scoped>
-/* Button styles in main.css */
+.btn-loading {
+  opacity: .75;
+  cursor: not-allowed;
+  position: relative;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin .6s linear infinite;
+  margin-right: 6px;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+@keyframes btn-spin {
+  to { transform: rotate(360deg); }
+}
 </style>

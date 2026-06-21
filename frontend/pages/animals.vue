@@ -4,6 +4,8 @@ import type { Mating, Litter, Cohort } from '~/stores/animals'
 
 const { t, locale } = useI18n()
 const store = useAnimalsStore()
+const toast = useToast()
+const { confirm: confirmDialog } = useConfirm()
 
 type SubView = 'registre' | 'accouplements' | 'portees' | 'cohortes' | 'stats' | 'archives'
 const activeView = ref<SubView>('registre')
@@ -54,25 +56,58 @@ function onAddAnimal() { editAnimal.value = null; showAnimalModal.value = true }
 function onEditAnimal(a: Animal) { editAnimal.value = a; showAnimalModal.value = true }
 
 async function onDeleteAnimal(a: Animal) {
-  if (!confirm(`Supprimer l'animal ${a.animal_id || a.tmp_id || a.id.slice(0, 8)} ?`)) return
-  await store.deleteAnimal(a.id)
+  const label = a.animal_id || a.tmp_id || a.id.slice(0, 8)
+  const ok = await confirmDialog({
+    title: t('anim_delete_title'),
+    message: t('anim_delete_msg', { label }),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
+  try {
+    await store.deleteAnimal(a.id)
+    toast.success(t('general_deleted'))
+  } catch (err: any) {
+    toast.error(err?.data?.detail || t('general_delete_error'))
+  }
 }
 
 async function onWean(a: Animal) {
-  if (!confirm(`Marquer comme sevré ?`)) return
+  const ok = await confirmDialog({
+    title: t('anim_wean_title'),
+    message: t('anim_wean_msg'),
+    confirmLabel: t('anim_wean_btn'),
+    cancelLabel: t('general_cancel'),
+  })
+  if (!ok) return
   await store.weanAnimal(a.id)
 }
 
 function onAddMating() { editMating.value = null; showMatingModal.value = true }
 function onEditMating(m: Mating) { editMating.value = m; showMatingModal.value = true }
 async function onDeleteMating(m: Mating) {
-  if (!confirm('Supprimer cet accouplement ?')) return
+  const ok = await confirmDialog({
+    title: t('anim_mating_delete_title'),
+    message: t('anim_mating_delete_msg'),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
   await store.deleteMating(m.id)
 }
 
 function onAddLitter() { editLitter.value = null; showLitterModal.value = true }
 async function onDeleteLitter(l: Litter) {
-  if (!confirm('Supprimer cette portée ?')) return
+  const ok = await confirmDialog({
+    title: t('anim_litter_delete_title'),
+    message: t('anim_litter_delete_msg'),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
   await store.deleteLitter(l.id)
 }
 async function onOpenLitter(l: Litter) {
@@ -81,7 +116,14 @@ async function onOpenLitter(l: Litter) {
 
 function onAddCohort() { editCohort.value = null; showCohortModal.value = true }
 async function onDeleteCohort(c: Cohort) {
-  if (!confirm(`Supprimer la cohorte "${c.name}" ?`)) return
+  const ok = await confirmDialog({
+    title: t('anim_cohort_delete_title'),
+    message: t('anim_cohort_delete_msg', { name: c.name }),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
   await store.deleteCohort(c.id)
 }
 async function onOpenCohort(c: Cohort) {
@@ -98,14 +140,14 @@ async function loadView(v: SubView) {
   else if (v === 'stats') await store.fetchStats()
 }
 
-const subViews: { key: SubView; label: string }[] = [
-  { key: 'registre', label: '🐭 Registre' },
-  { key: 'accouplements', label: '💕 Accouplements' },
-  { key: 'portees', label: '🍼 Portées' },
-  { key: 'cohortes', label: '🧪 Cohortes' },
-  { key: 'stats', label: '📊 Statistiques' },
-  { key: 'archives', label: '🗄 Archivés' },
-]
+const subViews = computed(() => [
+  { key: 'registre' as SubView,       label: t('anim_view_registre') },
+  { key: 'accouplements' as SubView,  label: t('anim_view_matings') },
+  { key: 'portees' as SubView,        label: t('anim_view_litters') },
+  { key: 'cohortes' as SubView,       label: t('anim_view_cohorts') },
+  { key: 'stats' as SubView,          label: t('anim_view_stats') },
+  { key: 'archives' as SubView,       label: t('anim_view_archives') },
+])
 
 onMounted(() => loadView('registre'))
 </script>
@@ -115,13 +157,13 @@ onMounted(() => loadView('registre'))
   <div class="page-header">
     <div>
       <div class="page-title">{{ t('nav_animals') }}</div>
-      <div class="page-subtitle">Registre, accouplements, portées et cohortes</div>
+      <div class="page-subtitle">{{ t('anim_subtitle') }}</div>
     </div>
     <div class="header-actions">
-      <button v-if="activeView==='registre'||activeView==='archives'" class="btn btn-blue" @click="onAddAnimal">+ Ajouter</button>
-      <button v-if="activeView==='accouplements'" class="btn btn-blue" @click="onAddMating">+ Accouplement</button>
-      <button v-if="activeView==='portees'" class="btn btn-blue" @click="onAddLitter">+ Portée</button>
-      <button v-if="activeView==='cohortes'" class="btn btn-blue" @click="onAddCohort">+ Cohorte</button>
+      <button v-if="activeView==='registre'||activeView==='archives'" class="btn btn-blue" @click="onAddAnimal">{{ t('anim_add_animal') }}</button>
+      <button v-if="activeView==='accouplements'" class="btn btn-blue" @click="onAddMating">{{ t('anim_add_mating') }}</button>
+      <button v-if="activeView==='portees'" class="btn btn-blue" @click="onAddLitter">{{ t('anim_add_litter') }}</button>
+      <button v-if="activeView==='cohortes'" class="btn btn-blue" @click="onAddCohort">{{ t('anim_add_cohort') }}</button>
     </div>
   </div>
 
@@ -131,30 +173,39 @@ onMounted(() => loadView('registre'))
       @click="loadView(sv.key)">{{ sv.label }}</button>
   </div>
 
-  <!-- Registre / Archives -->
+  <!-- Register / Archives -->
   <div v-if="activeView==='registre'||activeView==='archives'">
     <div class="filters-row">
       <div class="search-box">
-        <input v-model="store.filters.search" class="search-input" placeholder="Rechercher ID, génotype, cage…" />
+        <input v-model="store.filters.search" class="search-input" :placeholder="t('anim_search_ph')" />
       </div>
       <select v-model="store.filters.species" class="filter-select">
-        <option value="">Toutes espèces</option>
+        <option value="">{{ t('anim_all_species') }}</option>
         <option>Souris</option><option>Rat</option><option>Zebrafish</option><option>Lapin</option>
       </select>
       <select v-model="store.filters.tracking_status" class="filter-select">
-        <option value="">Tous les suivis</option>
+        <option value="">{{ t('anim_all_tracking') }}</option>
         <option v-for="s in ['Nouveau-né','À sevrer','ID à attribuer','Sevré','À génotyper',
           'Génotypage en cours','Génotype confirmé','Disponible','Réservé','En expérience','Suivi terminé']" :key="s">{{ s }}</option>
       </select>
     </div>
-    <div v-if="store.loading" class="loading-state">Chargement…</div>
+    <div v-if="store.loading" class="loading-state">{{ t('general_loading') }}</div>
     <AppEmptyState v-else-if="store.animals.length===0" icon="animals"
-      message="Aucun animal enregistré." description="Ajoutez le premier animal de votre registre." />
+      :message="t('anim_empty_title')" :description="t('anim_empty_desc')" />
     <div v-else class="table-card">
       <table class="table">
         <thead><tr>
-          <th>ID</th><th>Espèce</th><th>Sexe</th><th>Génotype</th><th>Lignée</th>
-          <th>Colonie</th><th>Naissance</th><th>Statut</th><th>Suivi</th><th>Cage</th><th></th>
+          <th>ID</th>
+          <th>{{ t('anim_col_species') }}</th>
+          <th>{{ t('anim_col_sex') }}</th>
+          <th>{{ t('anim_col_genotype') }}</th>
+          <th>{{ t('anim_col_line') }}</th>
+          <th>{{ t('anim_col_colony') }}</th>
+          <th>{{ t('anim_col_birth') }}</th>
+          <th>{{ t('anim_col_status') }}</th>
+          <th>{{ t('anim_col_tracking') }}</th>
+          <th>{{ t('anim_col_cage') }}</th>
+          <th></th>
         </tr></thead>
         <tbody>
           <tr v-for="a in store.animals" :key="a.id" class="clickable-row" @click="onRowClick(a)">
@@ -175,15 +226,15 @@ onMounted(() => loadView('registre'))
             <td>
               <AppBadge :variant="trackingVariant(a.tracking_status)">{{ a.tracking_status }}</AppBadge>
               <div v-if="store.isWeaningOverdue(a)" class="wean-alert">
-                ⚠️ À sevrer
-                <button class="btn-micro" @click.stop="onWean(a)">Sevrer</button>
+                ⚠️ {{ t('anim_to_wean') }}
+                <button class="btn-micro" @click.stop="onWean(a)">{{ t('anim_wean_btn') }}</button>
               </div>
             </td>
             <td><code class="cage-code">{{ a.cage || '—' }}</code></td>
             <td>
               <div class="cell-actions" @click.stop>
-                <button class="action-btn" @click="onEditAnimal(a)" title="Modifier">✏️</button>
-                <button class="action-btn action-danger" @click="onDeleteAnimal(a)" title="Supprimer">🗑</button>
+                <button class="action-btn" @click="onEditAnimal(a)" :title="t('general_edit')">✏️</button>
+                <button class="action-btn action-danger" @click="onDeleteAnimal(a)" :title="t('general_delete')">🗑</button>
               </div>
             </td>
           </tr>
@@ -197,11 +248,11 @@ onMounted(() => loadView('registre'))
     </div>
   </div>
 
-  <!-- Accouplements -->
+  <!-- Matings -->
   <div v-if="activeView==='accouplements'">
-    <div v-if="store.loadingMatings" class="loading-state">Chargement…</div>
+    <div v-if="store.loadingMatings" class="loading-state">{{ t('general_loading') }}</div>
     <AppEmptyState v-else-if="store.matings.length===0" icon="animals"
-      message="Aucun accouplement." description="Créez le premier accouplement." />
+      :message="t('anim_empty_matings')" :description="t('anim_empty_matings_desc')" />
     <div v-else class="cards-grid">
       <div v-for="m in store.matings" :key="m.id" class="animal-card">
         <div class="card-head">
@@ -221,16 +272,16 @@ onMounted(() => loadView('registre'))
     </div>
   </div>
 
-  <!-- Portées -->
+  <!-- Litters -->
   <div v-if="activeView==='portees'">
-    <div v-if="store.loadingLitters" class="loading-state">Chargement…</div>
+    <div v-if="store.loadingLitters" class="loading-state">{{ t('general_loading') }}</div>
     <AppEmptyState v-else-if="store.litters.length===0" icon="animals"
-      message="Aucune portée." description="Enregistrez la première portée." />
+      :message="t('anim_empty_litters')" :description="t('anim_empty_litters_desc')" />
     <div v-else class="cards-grid">
       <div v-for="l in store.litters" :key="l.id" class="animal-card clickable" @click="onOpenLitter(l)">
         <div class="card-head">
           <span>🍼 <strong>{{ formatDate(l.dob) }}</strong><span v-if="l.dob_approx" class="approx"> ~</span></span>
-          <AppBadge variant="blue">{{ l.count }} animaux</AppBadge>
+          <AppBadge variant="blue">{{ l.count }} {{ t('nav_animals').toLowerCase() }}</AppBadge>
         </div>
         <div class="card-meta">
           <span v-if="l.species">{{ l.species }}</span>
@@ -244,11 +295,11 @@ onMounted(() => loadView('registre'))
     </div>
   </div>
 
-  <!-- Cohortes -->
+  <!-- Cohorts -->
   <div v-if="activeView==='cohortes'">
-    <div v-if="store.loadingCohorts" class="loading-state">Chargement…</div>
+    <div v-if="store.loadingCohorts" class="loading-state">{{ t('general_loading') }}</div>
     <AppEmptyState v-else-if="store.cohorts.length===0" icon="animals"
-      message="Aucune cohorte." description="Créez la première cohorte expérimentale." />
+      :message="t('anim_empty_cohorts')" :description="t('anim_empty_cohorts_desc')" />
     <div v-else class="cards-grid">
       <div v-for="c in store.cohorts" :key="c.id" class="animal-card clickable" @click="onOpenCohort(c)">
         <div class="card-head">
@@ -258,7 +309,7 @@ onMounted(() => loadView('registre'))
         <div class="card-meta">
           <span v-if="c.project">📁 {{ c.project }}</span>
           <span v-if="c.type"> · {{ c.type }}</span>
-          <span v-if="c.animal_count"> · {{ c.animal_count }} animaux</span>
+          <span v-if="c.animal_count"> · {{ c.animal_count }} {{ t('nav_animals').toLowerCase() }}</span>
         </div>
         <p v-if="c.goal" class="card-notes">{{ c.goal }}</p>
         <div class="card-actions" @click.stop>
@@ -269,7 +320,7 @@ onMounted(() => loadView('registre'))
     </div>
   </div>
 
-  <!-- Statistiques -->
+  <!-- Statistics -->
   <AnimalStatsView v-if="activeView==='stats'" :stats="store.stats" :loading="store.loadingStats" />
 
   <!-- Modals -->
@@ -295,18 +346,24 @@ onMounted(() => loadView('registre'))
     @saved="showCohortModal=false; store.fetchCohorts(1)" />
 
   <!-- Litter detail -->
-  <AppModal :open="showLitterDetail" :title="`Portée — ${formatDate(activeLitter?.dob)}`" width="700px" @close="showLitterDetail=false">
+  <AppModal :open="showLitterDetail" :title="`${t('anim_view_litters').replace(/^.*\s/,'')} — ${formatDate(activeLitter?.dob)}`" width="700px" @close="showLitterDetail=false">
     <div v-if="activeLitter">
       <div class="meta-grid">
-        <div><label>Espèce</label><span>{{ activeLitter.species || '—' }}</span></div>
-        <div><label>Cage</label><code>{{ activeLitter.cage || '—' }}</code></div>
-        <div><label>Effectif</label><span>{{ activeLitter.count }}</span></div>
-        <div><label>Colonie</label><span>{{ activeLitter.colony || '—' }}</span></div>
+        <div><label>{{ t('anim_col_species') }}</label><span>{{ activeLitter.species || '—' }}</span></div>
+        <div><label>{{ t('anim_col_cage') }}</label><code>{{ activeLitter.cage || '—' }}</code></div>
+        <div><label>{{ t('anim_col_count') }}</label><span>{{ activeLitter.count }}</span></div>
+        <div><label>{{ t('anim_col_colony') }}</label><span>{{ activeLitter.colony || '—' }}</span></div>
       </div>
-      <div class="section-label">Animaux de la portée</div>
-      <div v-if="!activeLitter.animals?.length" class="empty-inline">Aucun animal associé.</div>
+      <div class="section-label">{{ t('anim_litter_animals_label') }}</div>
+      <div v-if="!activeLitter.animals?.length" class="empty-inline">{{ t('anim_no_animals') }}</div>
       <table v-else class="table table-sm">
-        <thead><tr><th>ID tmp</th><th>ID déf.</th><th>Sexe</th><th>Génotype</th><th>Suivi</th></tr></thead>
+        <thead><tr>
+          <th>{{ t('anim_col_tmp_id') }}</th>
+          <th>{{ t('anim_col_def_id') }}</th>
+          <th>{{ t('anim_col_sex') }}</th>
+          <th>{{ t('anim_col_genotype') }}</th>
+          <th>{{ t('anim_col_tracking') }}</th>
+        </tr></thead>
         <tbody>
           <tr v-for="a in activeLitter.animals" :key="a.id">
             <td><code>{{ a.tmp_id || '—' }}</code></td>
@@ -321,26 +378,33 @@ onMounted(() => loadView('registre'))
   </AppModal>
 
   <!-- Cohort detail -->
-  <AppModal :open="showCohortDetail" :title="activeCohort?.name ?? 'Cohorte'" width="780px" @close="showCohortDetail=false">
+  <AppModal :open="showCohortDetail" :title="activeCohort?.name ?? t('anim_view_cohorts')" width="780px" @close="showCohortDetail=false">
     <div v-if="activeCohort">
       <div class="meta-grid">
-        <div><label>Projet</label><span>{{ activeCohort.project || '—' }}</span></div>
-        <div><label>Type</label><span>{{ activeCohort.type || '—' }}</span></div>
-        <div><label>Statut</label><AppBadge :variant="activeCohort.status==='En cours'?'green':'grey'">{{ activeCohort.status }}</AppBadge></div>
-        <div v-if="activeCohort.sex_criteria"><label>Sexe critère</label><span>{{ activeCohort.sex_criteria }}</span></div>
-        <div v-if="activeCohort.geno_criteria"><label>Génotype critère</label><code>{{ activeCohort.geno_criteria }}</code></div>
+        <div><label>{{ t('exp_projects_title') }}</label><span>{{ activeCohort.project || '—' }}</span></div>
+        <div><label>{{ t('exp_form_type_label') }}</label><span>{{ activeCohort.type || '—' }}</span></div>
+        <div><label>{{ t('exp_col_status') }}</label><AppBadge :variant="activeCohort.status==='En cours'?'green':'grey'">{{ activeCohort.status }}</AppBadge></div>
+        <div v-if="activeCohort.sex_criteria"><label>{{ t('anim_sex_criteria') }}</label><span>{{ activeCohort.sex_criteria }}</span></div>
+        <div v-if="activeCohort.geno_criteria"><label>{{ t('anim_geno_criteria') }}</label><code>{{ activeCohort.geno_criteria }}</code></div>
       </div>
       <div v-if="activeCohort.goal" class="goal-block">{{ activeCohort.goal }}</div>
       <div class="row-between">
-        <div class="section-label">Animaux ({{ activeCohort.animals?.length ?? 0 }})</div>
+        <div class="section-label">{{ t('nav_animals') }} ({{ activeCohort.animals?.length ?? 0 }})</div>
         <div style="display:flex;gap:8px">
-          <button class="btn btn-sm btn-outline" @click="showPickerForCohort=activeCohort!.id">+ Ajouter</button>
+          <button class="btn btn-sm btn-outline" @click="showPickerForCohort=activeCohort!.id">{{ t('anim_add_animal') }}</button>
           <button class="btn btn-sm btn-ghost" @click="store.exportCohortCsv(activeCohort!.id, activeCohort!.name)">📥 CSV</button>
         </div>
       </div>
-      <div v-if="!activeCohort.animals?.length" class="empty-inline">Aucun animal dans cette cohorte.</div>
+      <div v-if="!activeCohort.animals?.length" class="empty-inline">{{ t('anim_no_animals') }}</div>
       <table v-else class="table table-sm">
-        <thead><tr><th>ID</th><th>Espèce</th><th>Sexe</th><th>Génotype</th><th>Statut</th><th></th></tr></thead>
+        <thead><tr>
+          <th>ID</th>
+          <th>{{ t('anim_col_species') }}</th>
+          <th>{{ t('anim_col_sex') }}</th>
+          <th>{{ t('anim_col_genotype') }}</th>
+          <th>{{ t('exp_col_status') }}</th>
+          <th></th>
+        </tr></thead>
         <tbody>
           <tr v-for="a in activeCohort.animals" :key="a.id">
             <td>{{ a.animal_id || a.tmp_id || '—' }}</td>

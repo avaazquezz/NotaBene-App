@@ -19,6 +19,8 @@ function toggleSidebar() {
     <main class="main">
       <NuxtPage />
     </main>
+    <AppToast />
+    <AppConfirm />
   </div>
 </template>
 

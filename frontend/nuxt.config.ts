@@ -9,6 +9,10 @@ export default defineNuxtConfig({
 
   modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
 
+  components: {
+    dirs: [{ path: '~/components', pathPrefix: false }],
+  },
+
   css: ['~/assets/css/main.css', '~/assets/css/admin.css'],
 
   i18n: {

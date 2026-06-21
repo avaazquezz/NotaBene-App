@@ -113,6 +113,8 @@ const store = useAlertsStore()
 
 const showCreateModal = ref(false)
 const levelFilter = ref('')
+const toast = useToast()
+const { confirm: confirmDialog } = useConfirm()
 
 const tabs = computed(() => [
   { key: 'all' as AlertTab,      label: t('alert_tab_all'),      count: store.stats.unresolved || null },
@@ -123,20 +125,40 @@ const tabs = computed(() => [
 ])
 
 async function confirmResolve(id: string) {
-  if (!confirm(t('alert_confirm_resolve'))) return
+  const ok = await confirmDialog({
+    title: 'Résoudre l\'alerte',
+    message: t('alert_confirm_resolve'),
+    confirmLabel: 'Résoudre',
+    cancelLabel: 'Annuler',
+  })
+  if (!ok) return
   try {
     await store.resolveAlert(id)
-  } catch {}
+    toast.success('Alerte résolue')
+  } catch {
+    toast.error('Erreur lors de la résolution')
+  }
 }
 
 async function confirmDelete(id: string) {
-  if (!confirm(t('alert_confirm_delete'))) return
+  const ok = await confirmDialog({
+    title: 'Supprimer l\'alerte',
+    message: t('alert_confirm_delete'),
+    confirmLabel: 'Supprimer',
+    cancelLabel: 'Annuler',
+    variant: 'danger',
+  })
+  if (!ok) return
   try {
     await store.deleteAlert(id)
-  } catch {}
+    toast.success('Alerte supprimée')
+  } catch {
+    toast.error('Erreur lors de la suppression')
+  }
 }
 
 function onAlertCreated() {
+  toast.success('Alerte créée')
   store.fetchStats()
 }
 

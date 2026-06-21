@@ -1,33 +1,33 @@
 <!-- ─────────────────────────────────────────────────────────────────────────────
   NotaBene — Experiment Detail Page
-  Branch 6 — Tabs: Protocole, Résultats, Réactifs, Animaux, Fichiers, Discussion
+  Branch 6 — Tabs: Protocol, Results, Reagents, Animals, Files, Discussion
 ────────────────────────────────────────────────────────────────────────────── -->
 <template>
   <div class="page" v-if="exp">
     <!-- Header -->
     <div class="exp-header">
       <div class="exp-header-left">
-        <button class="btn btn-outline btn-sm" @click="goBack">← Retour</button>
+        <button class="btn btn-outline btn-sm" @click="goBack">{{ t('exp_detail_back') }}</button>
         <h1 class="exp-title">{{ exp.title }}</h1>
         <div class="exp-meta">
           <span class="badge badge-grey">{{ exp.type || '—' }}</span>
           <span v-if="exp.project_name" class="meta-chip">{{ exp.project_name }}</span>
           <span class="meta-chip">{{ formatDate(exp.created_at) }}</span>
           <span v-if="exp.tags?.length" style="display:flex;gap:3px;flex-wrap:wrap">
-            <span v-for="t in exp.tags" :key="t" class="tag">{{ t }}</span>
+            <span v-for="tag in exp.tags" :key="tag" class="tag">{{ tag }}</span>
           </span>
         </div>
       </div>
       <div class="exp-header-right">
         <div class="ws-indicator" :class="wsClass" :title="wsTitle"></div>
         <select v-model="expStatus" class="status-select" @change="doStatusChange">
-          <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
+          <option v-for="s in STATUS_OPTIONS" :key="s.value" :value="s.value">{{ s.label }}</option>
         </select>
-        <button class="btn btn-outline btn-sm" @click="showEditModal = true">✏️ Modifier</button>
+        <button class="btn btn-outline btn-sm" @click="showEditModal = true">{{ t('exp_detail_edit') }}</button>
         <div class="dropdown-wrapper">
-          <button class="btn btn-outline btn-sm" @click="exportOpen = !exportOpen">📥 Export</button>
+          <button class="btn btn-outline btn-sm" @click="exportOpen = !exportOpen">{{ t('exp_detail_export') }}</button>
           <div v-if="exportOpen" class="dropdown-menu">
-            <button @click="doExportPdf">🖨️ PDF (imprimer)</button>
+            <button @click="doExportPdf">{{ t('exp_detail_export_pdf') }}</button>
           </div>
         </div>
         <button class="btn btn-red btn-sm" @click="confirmDelete">🗑️</button>
@@ -36,18 +36,23 @@
 
     <!-- Goal / Readout box -->
     <div v-if="exp.goal || exp.readout" class="goal-box">
-      <div v-if="exp.goal"><strong>Objectif&nbsp;:</strong> {{ exp.goal }}</div>
-      <div v-if="exp.readout"><strong>Read-out&nbsp;:</strong> {{ exp.readout }}</div>
+      <div v-if="exp.goal"><strong>{{ t('exp_detail_objective') }}&nbsp;:</strong> {{ exp.goal }}</div>
+      <div v-if="exp.readout"><strong>{{ t('exp_detail_readout') }}&nbsp;:</strong> {{ exp.readout }}</div>
     </div>
 
     <!-- Antibody table (read-only) -->
     <div v-if="exp.antibodies?.length" class="detail-section">
-      <h3>Anticorps</h3>
+      <h3>{{ t('exp_detail_antibodies') }}</h3>
       <table>
         <thead>
           <tr>
-            <th>Type</th><th>Anticorps</th><th>Fournisseur</th>
-            <th>Espèce</th><th>Dilution</th><th>Canal</th><th>Conditions</th>
+            <th>{{ t('exp_form_ab_type') }}</th>
+            <th>{{ t('exp_ab_col_name') }}</th>
+            <th>{{ t('exp_ab_col_supplier') }}</th>
+            <th>{{ t('exp_ab_col_species') }}</th>
+            <th>{{ t('exp_ab_col_dilution') }}</th>
+            <th>{{ t('exp_ab_col_channel') }}</th>
+            <th>{{ t('exp_ab_col_conditions') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -77,7 +82,7 @@
 
     <!-- Tab Content -->
     <div class="tab-content">
-      <!-- Protocole -->
+      <!-- Protocol -->
       <div v-if="activeTab === 'protocol'">
         <ExpStepList
           v-if="exp.steps?.length"
@@ -91,8 +96,8 @@
           <pre>{{ exp.protocol_text }}</pre>
         </div>
         <div v-else class="empty">
-          <h3>Aucune étape définie</h3>
-          <p>Ajoutez des étapes via le bouton « Modifier ».</p>
+          <h3>{{ t('exp_no_steps') }}</h3>
+          <p>{{ t('exp_add_via_edit') }}</p>
         </div>
 
         <!-- Figures section -->
@@ -103,30 +108,32 @@
         />
       </div>
 
-      <!-- Résultats -->
+      <!-- Results -->
       <div v-if="activeTab === 'results'">
         <div class="result-composer">
           <select v-model="newNoteType" class="filter-select">
-            <option value="observation">Observation</option>
-            <option value="resultat">Résultat</option>
-            <option value="incident">Incident</option>
-            <option value="ecart">Écart</option>
-            <option value="essai_rate">Essai raté</option>
+            <option value="observation">{{ t('exp_note_type_obs') }}</option>
+            <option value="resultat">{{ t('exp_note_type_result') }}</option>
+            <option value="incident">{{ t('exp_note_type_incident') }}</option>
+            <option value="ecart">{{ t('exp_note_type_deviation') }}</option>
+            <option value="essai_rate">{{ t('exp_note_type_failed') }}</option>
           </select>
-          <textarea v-model="newNoteText" rows="3" placeholder="Note…"></textarea>
+          <textarea v-model="newNoteText" rows="3" :placeholder="t('general_note_ph')"></textarea>
           <div class="composer-actions">
-            <button class="btn btn-outline btn-sm" @click="startVoice">🎙 Dicter</button>
-            <button class="btn btn-blue btn-sm" :disabled="!newNoteText.trim()" @click="doAddNote">Enregistrer</button>
+            <button class="btn btn-outline btn-sm" @click="startVoice">
+              {{ isRecording ? t('exp_voice_recording') : t('exp_voice_btn') }}
+            </button>
+            <button class="btn btn-blue btn-sm" :disabled="!newNoteText.trim()" @click="doAddNote">{{ t('exp_note_save_btn') }}</button>
           </div>
           <div v-if="isRecording" class="recording-indicator">
-            <span class="recording-dot"></span> Dictée en cours…
+            <span class="recording-dot"></span> {{ t('exp_voice_recording') }}
           </div>
         </div>
 
         <ExpNoteList :notes="exp.notes || []" />
       </div>
 
-      <!-- Réactifs (BOM) -->
+      <!-- Reagents (BOM) -->
       <div v-if="activeTab === 'reagents'">
         <ExpReagentTable
           :products="exp.products_used || []"
@@ -135,7 +142,7 @@
         />
       </div>
 
-      <!-- Animaux -->
+      <!-- Animals -->
       <div v-if="activeTab === 'animals'">
         <ExpAnimalTable
           :animals="exp.animals_used || []"
@@ -144,7 +151,7 @@
         />
       </div>
 
-      <!-- Fichiers -->
+      <!-- Files -->
       <div v-if="activeTab === 'files'">
         <ExpFileTable
           :files="exp.files || []"
@@ -163,10 +170,10 @@
         />
       </div>
 
-      <!-- Historique -->
+      <!-- History -->
       <div v-if="activeTab === 'history'">
         <div v-if="!exp.history?.length" class="empty">
-          <h3>Aucun historique</h3>
+          <h3>{{ t('exp_no_history') }}</h3>
         </div>
         <div v-else class="history-list">
           <div v-for="(h, i) in exp.history.slice().reverse()" :key="i" class="history-entry">
@@ -189,7 +196,7 @@
   </div>
 
   <div v-else-if="store.activeExperimentLoading" class="page" style="text-align:center;padding:80px;color:var(--muted)">
-    Chargement…
+    {{ t('general_loading') }}
   </div>
 </template>
 
@@ -201,6 +208,9 @@ definePageMeta({})
 const route = useRoute()
 const store = useExperimentsStore()
 const config = useRuntimeConfig()
+const toast = useToast()
+const { confirm: confirmDialog } = useConfirm()
+const { t, locale } = useI18n()
 
 const expId = computed(() => route.params.id as string)
 const exp = computed(() => store.activeExperiment)
@@ -208,24 +218,29 @@ const activeTab = ref('protocol')
 const showEditModal = ref(false)
 const exportOpen = ref(false)
 
-// Composer state
 const newNoteText = ref('')
 const newNoteType = ref('observation')
 const isRecording = ref(false)
+const addingNote = ref(false)
 
-const STATUSES = ['Planifiée', 'En cours', 'Terminée', 'Suspendue']
+// API values stay in French; labels are translated
+const STATUS_OPTIONS = computed(() => [
+  { value: 'Planifiée', label: t('status_planned') },
+  { value: 'En cours',  label: t('status_in_progress') },
+  { value: 'Terminée',  label: t('status_completed') },
+  { value: 'Suspendue', label: t('status_suspended') },
+])
 
-const TABS = [
-  { key: 'protocol', label: 'Protocole' },
-  { key: 'results', label: 'Résultats' },
-  { key: 'reagents', label: 'Réactifs' },
-  { key: 'animals', label: 'Animaux' },
-  { key: 'files', label: 'Fichiers' },
-  { key: 'discussion', label: 'Discussion' },
-  { key: 'history', label: 'Historique' },
-]
+const TABS = computed(() => [
+  { key: 'protocol',   label: t('exp_tab_protocol') },
+  { key: 'results',    label: t('exp_tab_results') },
+  { key: 'reagents',   label: t('exp_tab_reagents') },
+  { key: 'animals',    label: t('exp_tab_animals') },
+  { key: 'files',      label: t('exp_tab_files') },
+  { key: 'discussion', label: t('exp_tab_discussion') },
+  { key: 'history',    label: t('exp_tab_history') },
+])
 
-// Computed
 const expStatus = computed({
   get: () => exp.value?.status || 'Planifiée',
   set: (_v) => {},
@@ -234,9 +249,9 @@ const wsClass = computed(() =>
   wsStatus.value === 'connected' ? 'ws-on' : wsStatus.value === 'reconnecting' ? 'ws-reconnecting' : 'ws-off'
 )
 const wsTitle = computed(() => {
-  if (wsStatus.value === 'connected') return 'WebSocket connecté'
-  if (wsStatus.value === 'reconnecting') return 'Reconnexion…'
-  return 'WebSocket déconnecté'
+  if (wsStatus.value === 'connected') return t('ws_connected')
+  if (wsStatus.value === 'reconnecting') return t('ws_reconnecting')
+  return t('ws_disconnected')
 })
 const unreadComments = ref(0)
 
@@ -267,18 +282,45 @@ function goBack() {
   navigateTo('/experiments')
 }
 
+function statusLabel(status: string): string {
+  const m: Record<string, string> = {
+    'Planifiée': t('status_planned'),
+    'En cours': t('status_in_progress'),
+    'Terminée': t('status_completed'),
+    'Suspendue': t('status_suspended'),
+  }
+  return m[status] || status
+}
+
 async function doStatusChange() {
   if (!exp.value) return
   const sel = (document.querySelector('.status-select') as HTMLSelectElement)?.value
   if (!sel) return
-  await store.changeStatus(exp.value.id, sel)
+  try {
+    await store.changeStatus(exp.value.id, sel)
+    toast.info(t('exp_status_changed', { status: statusLabel(sel) }))
+  } catch {
+    toast.error(t('exp_status_change_error'))
+  }
 }
 
 async function confirmDelete() {
   if (!exp.value) return
-  if (!confirm(`Supprimer "${exp.value.title}" ?`)) return
-  await store.deleteExperiment(exp.value.id)
-  navigateTo('/experiments')
+  const ok = await confirmDialog({
+    title: t('exp_delete_title'),
+    message: t('exp_delete_msg', { title: exp.value.title }),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
+  try {
+    await store.deleteExperiment(exp.value.id)
+    toast.success(t('exp_deleted'))
+    navigateTo('/experiments')
+  } catch (err: any) {
+    toast.error(err?.data?.detail || t('exp_delete_error'))
+  }
 }
 
 function onEditSaved() {
@@ -299,8 +341,16 @@ async function doAddStep(description: string) {
 // ── Notes ────────────────────────────────────────────────────────────────────
 async function doAddNote() {
   if (!newNoteText.value.trim()) return
-  await store.addNote(expId.value, newNoteText.value, newNoteType.value)
-  newNoteText.value = ''
+  addingNote.value = true
+  try {
+    await store.addNote(expId.value, newNoteText.value, newNoteType.value)
+    newNoteText.value = ''
+    toast.success(t('exp_note_added'))
+  } catch {
+    toast.error(t('exp_note_error'))
+  } finally {
+    addingNote.value = false
+  }
 }
 
 // ── Comments ─────────────────────────────────────────────────────────────────
@@ -332,7 +382,6 @@ async function doDeleteFile(fileId: string) {
 }
 
 // ── Export ───────────────────────────────────────────────────────────────────
-
 function doExportPdf() {
   exportOpen.value = false
   window.print()
@@ -349,12 +398,12 @@ function startVoice() {
 
   const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
   if (!SpeechRecognition) {
-    alert('La reconnaissance vocale n\'est pas supportée par ce navigateur.')
+    toast.warning(t('exp_voice_unsupported'))
     return
   }
 
   recognition = new SpeechRecognition()
-  recognition.lang = 'fr-FR'
+  recognition.lang = locale.value === 'fr' ? 'fr-FR' : 'en-US'
   recognition.interimResults = true
   recognition.continuous = true
 
@@ -384,7 +433,7 @@ function stopVoice() {
 // ── Display helpers ──────────────────────────────────────────────────────────
 function formatDate(dateStr: string | undefined) {
   if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString('fr-FR')
+  return new Date(dateStr).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-GB')
 }
 
 function channelColor(channel: string) {
@@ -411,7 +460,7 @@ function historyBadge(event: string) {
 .exp-header-left { display: flex; flex-direction: column; gap: 8px; }
 .exp-title { font-size: 22px; font-weight: 800; color: #fff; }
 .exp-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.exp-header-right { display: flex; gap: 8px; align-items: center; }
+.exp-header-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 .ws-indicator {
   width: 10px; height: 10px; border-radius: 50%; margin-right: 6px;
@@ -447,11 +496,12 @@ function historyBadge(event: string) {
 /* Tabs */
 .exp-tabs {
   display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
 }
 .exp-tab {
   padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
   background: none; border: none; border-bottom: 2px solid transparent;
-  color: var(--muted); transition: .15s; position: relative;
+  color: var(--muted); transition: .15s; position: relative; white-space: nowrap;
 }
 .exp-tab:hover { color: var(--cyan); }
 .exp-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }

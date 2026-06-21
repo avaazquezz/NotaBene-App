@@ -87,18 +87,6 @@
           </button>
         </div>
 
-        <!-- Feedback -->
-        <Transition name="fade">
-          <div v-if="saved" class="feedback feedback--success">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16">
-              <path d="M20 6L9 17l-5-5"/>
-            </svg>
-            {{ t('settings_saved') }}
-          </div>
-        </Transition>
-        <Transition name="fade">
-          <div v-if="saveError" class="feedback feedback--error">{{ saveError }}</div>
-        </Transition>
       </div>
 
       <!-- ── Right: Language + Account info ────────────────────────────── -->
@@ -206,13 +194,10 @@ const initials = computed(() => {
   return n.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
 })
 
-const saving    = ref(false)
-const saved     = ref(false)
-const saveError = ref('')
+const saving = ref(false)
+const toast  = useToast()
 
 async function handleSave() {
-  saveError.value = ''
-  saved.value = false
   saving.value = true
   try {
     await auth.updateProfile({
@@ -220,10 +205,9 @@ async function handleSave() {
       role: form.role,
       lab:  form.lab.trim(),
     })
-    saved.value = true
-    setTimeout(() => { saved.value = false }, 3000)
+    toast.success(t('settings_saved'))
   } catch (err: any) {
-    saveError.value = err?.data?.detail ?? t('error_generic')
+    toast.error(err?.data?.detail ?? t('error_generic'))
   } finally {
     saving.value = false
   }

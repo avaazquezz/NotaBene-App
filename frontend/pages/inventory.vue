@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { InventoryItem, Order } from '~/types'
 const { t, locale } = useI18n(); const store = useInventoryStore()
+const toast = useToast(); const { confirm: confirmDialog } = useConfirm()
 const activeTab = ref<'stock'|'orders'|'alerts'>('stock')
 const showInvModal = ref(false); const showImportWizard = ref(false); const showOrderModal = ref(false)
 const showReceiveModal = ref(false); const showAddLotModal = ref(false)
@@ -27,14 +28,14 @@ function formatDate(d:string|null){if(!d)return'\u2014';return new Date(d).toLoc
 function expiryColor(e:string|null){if(!e)return'';const d=new Date(e),n=new Date();const diff=(d.getTime()-n.getTime())/(86400000);if(diff<0)return'expiry-expired';if(diff<=30)return'expiry-soon';return'expiry-ok'}
 function onAddItem(){editItem.value=null;showInvModal.value=true}
 function onEditItem(i:InventoryItem){editItem.value=i;showInvModal.value=true}
-async function onDeleteItem(i:InventoryItem){if(!confirm(`Supprimer "${i.name}" ?`))return;await store.deleteItem(i.id)}
+async function onDeleteItem(i:InventoryItem){const ok=await confirmDialog({title:'Supprimer l\'article',message:`Supprimer "${i.name}" ? Cette action est irréversible.`,confirmLabel:'Supprimer',cancelLabel:'Annuler',variant:'danger'});if(!ok)return;try{await store.deleteItem(i.id);toast.success(`"${i.name}" supprimé`)}catch(e:any){toast.error(e?.data?.detail||t('inv_error_generic'))}}
 function onAddLot(i:InventoryItem){lotTarget.value=i;lotForm.quantity_to_add=0;lotForm.lot=i.lot||'';lotForm.batch=i.batch||'';lotForm.date_reception='';lotForm.date_ouverture='';lotForm.date_expiry='';lotError.value='';showAddLotModal.value=true}
-async function onSubmitLot(){if(!lotTarget.value)return;lotSubmitting.value=true;lotError.value='';try{await store.addLot(lotTarget.value.id,{quantity_to_add:lotForm.quantity_to_add,lot:lotForm.lot||null,batch:lotForm.batch||null,date_reception:lotForm.date_reception||null,date_ouverture:lotForm.date_ouverture||null,date_expiry:lotForm.date_expiry||null});showAddLotModal.value=false}catch(e:any){lotError.value=e?.data?.detail||t('inv_error_generic')}finally{lotSubmitting.value=false}}
+async function onSubmitLot(){if(!lotTarget.value)return;lotSubmitting.value=true;lotError.value='';try{await store.addLot(lotTarget.value.id,{quantity_to_add:lotForm.quantity_to_add,lot:lotForm.lot||null,batch:lotForm.batch||null,date_reception:lotForm.date_reception||null,date_ouverture:lotForm.date_ouverture||null,date_expiry:lotForm.date_expiry||null});showAddLotModal.value=false;toast.success('Lot ajouté avec succès')}catch(e:any){lotError.value=e?.data?.detail||t('inv_error_generic')}finally{lotSubmitting.value=false}}
 function onCreateOrder(){editOrder.value=null;showOrderModal.value=true}
 function onEditOrder(o:Order){editOrder.value=o;showOrderModal.value=true}
-async function onDeleteOrder(o:Order){if(!confirm(`Supprimer "${o.product_name}" ?`))return;await store.deleteOrder(o.id)}
+async function onDeleteOrder(o:Order){const ok=await confirmDialog({title:'Supprimer la commande',message:`Supprimer la commande "${o.product_name}" ?`,confirmLabel:'Supprimer',cancelLabel:'Annuler',variant:'danger'});if(!ok)return;try{await store.deleteOrder(o.id);toast.success('Commande supprimée')}catch(e:any){toast.error(e?.data?.detail||t('inv_error_generic'))}}
 function onReceiveOrder(o:Order){selectedOrder.value=o;showReceiveModal.value=true}
-function onImportDone(r:{imported:number;skipped:number;errors:string[]}){alert(`Import: ${r.imported} import\u00e9s${r.skipped>0?`, ${r.skipped} ignor\u00e9s`:''}`);loadData()}
+function onImportDone(r:{imported:number;skipped:number;errors:string[]}){toast.success(`Import: ${r.imported} import\u00e9(s)${r.skipped>0?`, ${r.skipped} ignor\u00e9(s)`:''}`);loadData()}
 function alertPriority(i:InventoryItem):{emoji:string;label:string}{if(i.quantity===0)return{emoji:'\ud83d\udce6',label:t('inv_alert_out_of_stock')};if(i.status==='Expir\u00e9')return{emoji:'\ud83d\udeab',label:t('inv_alert_expired')};if(i.status==='Proche p\u00e9remption')return{emoji:'\u23f0',label:t('inv_alert_soon_expiry')};return{emoji:'\u26a0\ufe0f',label:t('inv_alert_low')}}
 onMounted(()=>loadData())
 </script>

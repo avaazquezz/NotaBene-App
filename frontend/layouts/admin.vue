@@ -155,6 +155,9 @@ async function handleLogout() {
     <main class="admin-main">
       <NuxtPage />
     </main>
+
+    <AppToast />
+    <AppConfirm />
   </div>
 </template>
 

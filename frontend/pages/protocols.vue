@@ -2,6 +2,8 @@
 import type { Protocol } from '~/types'
 const { t, locale } = useI18n()
 const store = useProtocolsStore()
+const toast = useToast()
+const { confirm: confirmDialog } = useConfirm()
 
 // ── Modal state ──────────────────────────────────────────────────────────────
 const showModal = ref(false); const editProtocol = ref<Protocol | null>(null)
@@ -32,17 +34,45 @@ function onOpen(p: Protocol) { previewProtocol.value = p; showPreview.value = tr
 
 async function onArchive(p: Protocol) {
   const action = p.archived ? 'désarchiver' : 'archiver'
-  if (!confirm(`${action.charAt(0).toUpperCase() + action.slice(1)} « ${p.name} » ?`)) return
-  await store.toggleArchive(p.id)
+  const ok = await confirmDialog({
+    title: action.charAt(0).toUpperCase() + action.slice(1),
+    message: `${action.charAt(0).toUpperCase() + action.slice(1)} « ${p.name} » ?`,
+    confirmLabel: action.charAt(0).toUpperCase() + action.slice(1),
+    cancelLabel: 'Annuler',
+  })
+  if (!ok) return
+  try {
+    await store.toggleArchive(p.id)
+    toast.success(p.archived ? 'Protocole désarchivé' : 'Protocole archivé')
+  } catch (err: any) {
+    toast.error(err?.data?.detail || 'Erreur lors de l\'archivage')
+  }
 }
 
 async function onDuplicate(p: Protocol) {
-  await store.duplicateProtocol(p.id)
+  try {
+    await store.duplicateProtocol(p.id)
+    toast.success(`« ${p.name} » dupliqué`)
+  } catch (err: any) {
+    toast.error(err?.data?.detail || 'Erreur lors de la duplication')
+  }
 }
 
 async function onDelete(p: Protocol) {
-  if (!confirm(`Supprimer définitivement « ${p.name} » ?`)) return
-  await store.deleteProtocol(p.id)
+  const ok = await confirmDialog({
+    title: 'Supprimer le protocole',
+    message: `Supprimer définitivement « ${p.name} » ? Cette action est irréversible.`,
+    confirmLabel: 'Supprimer',
+    cancelLabel: 'Annuler',
+    variant: 'danger',
+  })
+  if (!ok) return
+  try {
+    await store.deleteProtocol(p.id)
+    toast.success('Protocole supprimé')
+  } catch (err: any) {
+    toast.error(err?.data?.detail || 'Erreur lors de la suppression')
+  }
 }
 
 async function openLink(p: Protocol) {
@@ -60,6 +90,7 @@ async function confirmLink() {
   try {
     await store.linkToExperiment(linkProtocol.value.id, selectedExpId.value)
     showLinkModal.value = false; showPreview.value = false
+    toast.success('Protocole lié à l\'expérience')
   } catch (e: any) {
     linkError.value = e?.data?.detail || 'Erreur lors de la liaison.'
   } finally { linkLoading.value = false }
@@ -68,7 +99,7 @@ async function confirmLink() {
 // ── Saved callback ────────────────────────────────────────────────────────────
 function onSaved() {
   showModal.value = false
-  // Refresh meta (categories/tags may have changed)
+  toast.success(editProtocol.value ? 'Protocole mis à jour' : 'Protocole créé')
   store.fetchMeta()
 }
 

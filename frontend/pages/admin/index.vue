@@ -8,7 +8,7 @@
 <script setup lang="ts">
 import { useAdminStore } from '~/stores/admin'
 
-definePageMeta({ middleware: ['auth', 'admin'], layout: 'admin' })
+definePageMeta({ middleware: ['admin'], layout: 'admin' })
 
 const store = useAdminStore()
 
