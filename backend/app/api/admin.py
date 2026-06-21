@@ -25,8 +25,8 @@ Routes (all require admin):
   GET    /api/announcements/active  (public, auth required, non-admin)
   GET    /api/admin/audit-log
 """
-from __future__ import annotations
 
+import asyncio
 import math
 import logging
 import random
@@ -254,17 +254,23 @@ async def _compute_storage(db: AsyncSession) -> AdminStatsStorage:
     try:
         from app.services.minio_service import MinIOService
         ms = MinIOService()
-        objects = ms.client.list_objects(settings.MINIO_BUCKET, recursive=True)
+
+        def _list() -> list[tuple[str, int]]:
+            return [
+                (obj.object_name or "", obj.size or 0)
+                for obj in ms.client.list_objects(settings.MINIO_BUCKET, recursive=True)
+            ]
+
+        raw_objects = await asyncio.to_thread(_list)
         team_bytes: dict[str, int] = {}
-        for obj in objects:
-            key = obj.object_name or ""
+        for key, size in raw_objects:
             # MinIO keys are: {team_id}/...
             team_id_str = key.split("/", 1)[0]
             try:
                 uuid.UUID(team_id_str)
             except ValueError:
                 continue  # skip non-team-prefixed objects
-            team_bytes[team_id_str] = team_bytes.get(team_id_str, 0) + (obj.size or 0)
+            team_bytes[team_id_str] = team_bytes.get(team_id_str, 0) + size
 
         # Resolve team names
         for tid_str, b in team_bytes.items():
@@ -925,7 +931,9 @@ async def get_system_health(
     try:
         from app.services.minio_service import MinIOService
         ms = MinIOService()
-        await ms.client.bucket_exists(settings.MINIO_BUCKET)
+        exists = await asyncio.to_thread(ms.client.bucket_exists, settings.MINIO_BUCKET)
+        if not exists:
+            minio_status = f"error: bucket '{settings.MINIO_BUCKET}' not found"
     except Exception as exc:
         minio_status = f"error: {exc}"
 
@@ -992,11 +1000,17 @@ async def get_storage_breakdown(
     try:
         from app.services.minio_service import MinIOService
         ms = MinIOService()
-        objects = ms.client.list_objects(settings.MINIO_BUCKET, recursive=True)
+
+        def _list() -> list[tuple[str, int]]:
+            return [
+                (obj.object_name or "", obj.size or 0)
+                for obj in ms.client.list_objects(settings.MINIO_BUCKET, recursive=True)
+            ]
+
+        raw_objects = await asyncio.to_thread(_list)
 
         team_data: dict[str, dict] = {}
-        for obj in objects:
-            key = obj.object_name or ""
+        for key, size in raw_objects:
             team_id_str = key.split("/", 1)[0]
             try:
                 uuid.UUID(team_id_str)
@@ -1005,7 +1019,7 @@ async def get_storage_breakdown(
 
             if team_id_str not in team_data:
                 team_data[team_id_str] = {"bytes": 0, "file_count": 0}
-            team_data[team_id_str]["bytes"] += (obj.size or 0)
+            team_data[team_id_str]["bytes"] += size
             team_data[team_id_str]["file_count"] += 1
 
         for tid_str, data in team_data.items():

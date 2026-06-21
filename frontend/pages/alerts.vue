@@ -106,7 +106,7 @@ import type { AlertTab } from '~/stores/alerts'
 import AlertCard from '~/components/modules/alerts/AlertCard.vue'
 import ManualAlertModal from '~/components/modules/alerts/ManualAlertModal.vue'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({})
 
 const { t } = useI18n()
 const store = useAlertsStore()

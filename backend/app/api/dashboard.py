@@ -7,7 +7,6 @@ All queries are scoped to the authenticated user's team_id.
 Cache key: ``dashboard:{team_id}``
 Cache invalidated automatically by TTL (60s); good enough for a dashboard.
 """
-from __future__ import annotations
 
 import uuid
 from datetime import date, timedelta

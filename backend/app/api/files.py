@@ -4,7 +4,6 @@ File endpoints — upload, download, delete.
 Pattern: thin routes (Section 11.1) that validate HTTP concerns, then delegate
 to MinIOService (storage) and FileRepository (database).
 """
-from __future__ import annotations
 
 import uuid
 
@@ -232,3 +231,4 @@ async def delete_file(
 
     # Remove from database
     await repo.delete(file_id)
+    await repo.db.commit()

@@ -13,16 +13,19 @@ from app.core.exceptions import (
 )
 from app.core.security import decode_token
 
-bearer = HTTPBearer()
+bearer = HTTPBearer(auto_error=False)
 limiter = Limiter(key_func=get_remote_address)
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: AsyncSession = Depends(get_db),
 ):
     """Extract and validate the Bearer JWT, return the User ORM instance."""
     from app.models.user import User  # local import avoids circular deps at startup
+
+    if credentials is None:
+        raise AuthenticationException(detail="Authentication required.")
 
     try:
         payload = decode_token(credentials.credentials)
@@ -50,6 +53,15 @@ async def get_current_user(
         )
 
     return user
+
+
+async def get_team_member(current_user=Depends(get_current_user)):
+    """Like get_current_user but enforces team membership (team_id is not None)."""
+    if current_user.team_id is None:
+        raise AuthorizationException(
+            detail="Vous n'appartenez à aucune équipe.",
+        )
+    return current_user
 
 
 async def require_admin(current_user=Depends(get_current_user)):

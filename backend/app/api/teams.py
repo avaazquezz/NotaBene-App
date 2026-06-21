@@ -3,7 +3,6 @@ Team endpoints — create, join, manage teams with permissions.
 
 Branch 4: thin routes that validate HTTP concerns, then delegate to TeamRepository.
 """
-from __future__ import annotations
 
 import uuid
 

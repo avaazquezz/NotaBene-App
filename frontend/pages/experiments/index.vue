@@ -193,7 +193,7 @@
 <script setup lang="ts">
 import type { Experiment, Project } from '~/types'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({})
 
 const store = useExperimentsStore()
 
@@ -271,6 +271,13 @@ function openProjectMenu(proj: Project) {
 async function doRenameProject() {
   if (!projectMenuTarget.value || !projectRename.value) return
   await store.updateProject(projectMenuTarget.value.id, { name: projectRename.value })
+  projectMenuTarget.value = null
+}
+
+async function doArchiveProject() {
+  if (!projectMenuTarget.value) return
+  const newStatus = projectMenuTarget.value.status === 'Archivé' ? 'Actif' : 'Archivé'
+  await store.updateProject(projectMenuTarget.value.id, { status: newStatus })
   projectMenuTarget.value = null
 }
 

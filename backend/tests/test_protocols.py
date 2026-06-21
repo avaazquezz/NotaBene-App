@@ -22,7 +22,7 @@ async def _register(
     email: str = "alice@lab.be",
     password: str = "secret123",
 ) -> tuple[dict, str]:
-    """Register user. Returns (response_json, access_token)."""
+    """Register user and create a team. Returns (response_json, access_token)."""
     r = await client.post(f"{AUTH}/register", json={
         "email": email,
         "password": password,
@@ -31,7 +31,12 @@ async def _register(
     })
     assert r.status_code == 201, r.text
     data = r.json()
-    return data, data["access_token"]
+    token = data["access_token"]
+    tr = await client.post(f"{BASE}/teams", json={"name": "Test Lab"},
+                           headers={"Authorization": f"Bearer {token}"})
+    if tr.status_code == 201:
+        data["invite_code"] = tr.json().get("invite_code")
+    return data, token
 
 
 async def _auth(token: str) -> dict:
@@ -99,9 +104,9 @@ async def test_create_protocol_requires_name(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_create_protocol_requires_auth(client: AsyncClient):
-    """Unauthenticated POST returns 403."""
+    """Unauthenticated POST returns 401."""
     r = await client.post(PROTO, json={"name": "Test"})
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 @pytest.mark.asyncio

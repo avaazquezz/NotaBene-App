@@ -48,7 +48,17 @@ class ExperimentRepository:
         pages = max(1, math.ceil(total / limit))
         offset = (page - 1) * limit
 
-        items_q = base.order_by(Experiment.created_at.desc()).offset(offset).limit(limit)
+        items_q = (
+            base
+            .options(
+                selectinload(Experiment.steps),
+                selectinload(Experiment.notes),
+                selectinload(Experiment.files),
+            )
+            .order_by(Experiment.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
         result = await self.db.execute(items_q)
         items = list(result.scalars().all())
 
@@ -88,6 +98,11 @@ class ExperimentRepository:
         return True
 
     async def add_step(self, exp_id: uuid.UUID, data: dict) -> ExpStep:
+        if data.get("step_order") is None:
+            count_result = await self.db.execute(
+                select(func.count()).where(ExpStep.exp_id == exp_id)
+            )
+            data["step_order"] = count_result.scalar_one() + 1
         data["exp_id"] = exp_id
         obj = ExpStep(**data)
         self.db.add(obj)

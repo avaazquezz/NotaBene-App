@@ -16,7 +16,6 @@ Branch 9 endpoints:
 
 Follows DEVELOPMENT_GUIDE.md Section 11.1 (thin routes).
 """
-from __future__ import annotations
 
 import math
 import uuid

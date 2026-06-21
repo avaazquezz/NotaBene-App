@@ -338,8 +338,7 @@ body::before {
   color: var(--cyan);
   border-bottom-color: var(--cyan);
 }
-.auth-panel { display: none; }
-.auth-panel.active { display: block; }
+.auth-panel { display: block; }
 .auth-error {
   color: var(--red);
   font-size: 13px;

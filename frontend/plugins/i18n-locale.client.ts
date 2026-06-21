@@ -6,10 +6,14 @@
  * setLocale() before the first render tick, so the UI never flashes in
  * the wrong language.
  */
-export default defineNuxtPlugin(async () => {
-  const { setLocale } = useI18n()
-  const stored = localStorage.getItem('notabene_lang') as 'fr' | 'en' | null
-  if (stored === 'fr' || stored === 'en') {
-    await setLocale(stored)
-  }
+export default defineNuxtPlugin({
+  name: 'i18n-locale-restore',
+  enforce: 'post',
+  async setup(nuxtApp) {
+    const stored = localStorage.getItem('notabene_lang') as 'fr' | 'en' | null
+    if (stored === 'fr' || stored === 'en') {
+      const i18n = nuxtApp.$i18n as any
+      await i18n.setLocale(stored)
+    }
+  },
 })

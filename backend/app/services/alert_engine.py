@@ -80,8 +80,8 @@ async def run_all_checks() -> None:
         last_run_alerts_created = c1 + c2 + c3
         last_run_at = datetime.now(timezone.utc)
         logger.info("Alert engine — checks complete (alerts created: %d)", last_run_alerts_created)
-    except Exception:
-        last_run_error = str(_)
+    except Exception as exc:
+        last_run_error = str(exc)
         logger.exception("Alert engine — unhandled error during check run")
 
 

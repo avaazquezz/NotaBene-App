@@ -1,7 +1,6 @@
 """
 Animals API - thin routes for registry, matings, litters, cohorts & stats.
 """
-from __future__ import annotations
 
 import math
 import uuid
@@ -11,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.core.exceptions import ResourceNotFoundException, ValidationException
+from app.core.exceptions import AuthorizationException, ResourceNotFoundException, ValidationException
 from app.models.animal import Animal
 from app.models.animal_facility import Mating, Litter, Cohort
 from app.models.user import User
@@ -94,12 +93,21 @@ async def list_animals(
 @router.post("/animals", status_code=status.HTTP_201_CREATED, response_model=AnimalResponse)
 async def create_animal(body: AnimalCreate, repo: AnimalRepository = Depends(_animal_repo),
                         user: User = Depends(get_current_user)) -> AnimalResponse:
+    if user.team_id is None:
+        raise AuthorizationException("Vous n'appartenez à aucune équipe.")
     data = body.model_dump()
     data["team_id"] = user.team_id
     data["created_by"] = user.id
     animal = await repo.create(data)
     await repo.append_history(animal, "created")
     return AnimalResponse.model_validate(animal)
+
+
+@router.get("/animals/stats", response_model=AnimalStatsResponse)
+async def get_animal_stats(repo: AnimalRepository = Depends(_animal_repo),
+                           user: User = Depends(get_current_user)) -> AnimalStatsResponse:
+    stats = await repo.get_stats(user.team_id)
+    return AnimalStatsResponse(**stats)
 
 
 @router.get("/animals/{animal_id}", response_model=AnimalResponse)
@@ -190,15 +198,6 @@ async def import_animals(body: list[ImportAnimal], repo: AnimalRepository = Depe
     return AnimalImportResult(imported=imported, errors=errors)
 
 
-# === Animals Statistics ===
-
-@router.get("/animals/stats", response_model=AnimalStatsResponse)
-async def get_animal_stats(repo: AnimalRepository = Depends(_animal_repo),
-                           user: User = Depends(get_current_user)) -> AnimalStatsResponse:
-    stats = await repo.get_stats(user.team_id)
-    return AnimalStatsResponse(**stats)
-
-
 # === Matings CRUD ===
 
 @router.get("/matings", response_model=MatingListResponse)
@@ -257,7 +256,7 @@ async def create_litter(body: LitterCreate, animal_repo: AnimalRepository = Depe
                         repo: LitterRepository = Depends(_litter_repo),
                         user: User = Depends(get_current_user)) -> LitterDetailResponse:
     data = body.model_dump()
-    count = data.pop("count", 0)
+    count = data.get("count", 0)
     data["team_id"] = user.team_id
     data["created_by"] = user.id
     litter = await repo.create(data)

@@ -22,7 +22,11 @@ async def _register(client: AsyncClient, email: str = "alice@lab.be") -> tuple[d
     })
     assert r.status_code == 201, r.text
     data = r.json()
-    return data, data["access_token"]
+    token = data["access_token"]
+    tr = await client.post(f"{BASE}/teams", json={"name": "Test Lab"}, headers=_auth(token))
+    if tr.status_code == 201:
+        data["invite_code"] = tr.json().get("invite_code")
+    return data, token
 
 
 def _auth(token: str) -> dict:
@@ -71,9 +75,9 @@ async def test_create_alert_invalid_level(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_create_alert_requires_auth(client: AsyncClient):
-    """Unauthenticated POST returns 403."""
+    """Unauthenticated POST returns 401."""
     r = await client.post(ALERTS, json={"title": "X", "message": "Y"})
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -259,7 +263,15 @@ async def test_team_isolation(client: AsyncClient):
 async def test_mentions_tab_shows_mentioned_user(client: AsyncClient):
     """Alerts mentioning the current user appear in the 'mentions' tab."""
     data_a, token_a = await _register(client, email="alice@lab.be")
-    data_b, token_b = await _register(client, email="bob@lab.be")
+
+    # Bob registers and joins Alice's team (mentions are team-scoped)
+    r_bob = await client.post(f"{AUTH}/register", json={
+        "email": "bob@lab.be", "password": "secret123", "name": "Bob", "role": "Chercheur",
+    })
+    data_b = r_bob.json()
+    token_b = data_b["access_token"]
+    await client.post(f"{BASE}/teams/join", json={"invite_code": data_a["invite_code"]},
+                      headers=_auth(token_b))
 
     user_b_id = data_b["user"]["id"]
 

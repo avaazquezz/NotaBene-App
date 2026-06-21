@@ -121,16 +121,19 @@ class MinIOService:
 
     async def get_object(self, key: str) -> tuple[io.BytesIO, str, int, str]:
         """Low-level download: returns (data_stream, filename, size, content_type)."""
-        response = await asyncio.to_thread(self.client.get_object, self.bucket, key)
-        try:
-            data = io.BytesIO(response.read())
-            filename = response.getheader("Content-Disposition") or key.rsplit("/", 1)[-1]
-            size = int(response.getheader("Content-Length", 0))
-            content_type = response.getheader("Content-Type", "application/octet-stream")
-        finally:
-            response.close()
-            response.release_conn()
-        return data, filename, size, content_type
+        def _download() -> tuple[io.BytesIO, str, int, str]:
+            response = self.client.get_object(self.bucket, key)
+            try:
+                data = io.BytesIO(response.read())
+                filename = response.getheader("Content-Disposition") or key.rsplit("/", 1)[-1]
+                size = int(response.getheader("Content-Length", 0))
+                content_type = response.getheader("Content-Type", "application/octet-stream")
+            finally:
+                response.close()
+                response.release_conn()
+            return data, filename, size, content_type
+
+        return await asyncio.to_thread(_download)
 
     # ── Delete ────────────────────────────────────────────────────────────
 

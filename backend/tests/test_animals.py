@@ -17,7 +17,12 @@ async def _register(client: AsyncClient, email: str = "alice@lab.be") -> tuple[d
     r = await client.post(f"{BASE}/auth/register", json={
         "email": email, "password": "secret123", "name": "Alice", "role": "Chercheur"})
     data = r.json()
-    return data, data["access_token"]
+    token = data["access_token"]
+    tr = await client.post(f"{BASE}/teams", json={"name": "Test Lab"},
+                           headers={"Authorization": f"Bearer {token}"})
+    if tr.status_code == 201:
+        data["invite_code"] = tr.json().get("invite_code")
+    return data, token
 
 
 async def _create_animal(client: AsyncClient, token: str, **overrides) -> dict:
@@ -152,16 +157,14 @@ async def test_animal_resolve_note(client: AsyncClient):
 @pytest.mark.asyncio
 async def test_animal_auth_required(client: AsyncClient):
     r = await client.get(ANIMALS)
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 @pytest.mark.asyncio
 async def test_animal_team_isolation(client: AsyncClient):
     _, token_a = await _register(client, "alice@lab.be")
     await _create_animal(client, token_a, species="Team A Mouse")
-    r2 = await client.post(f"{BASE}/auth/register", json={
-        "email": "bob@lab.be", "password": "secret123", "name": "Bob", "role": "Chercheur"})
-    token_b = r2.json()["access_token"]
+    _, token_b = await _register(client, "bob@lab.be")
     r = await client.get(ANIMALS, headers={"Authorization": f"Bearer {token_b}"})
     assert r.status_code == 200
     assert r.json()["total"] == 0
