@@ -193,7 +193,7 @@
 <script setup lang="ts">
 import type { Experiment, Project } from '~/types'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({})
 
 const store = useExperimentsStore()
 

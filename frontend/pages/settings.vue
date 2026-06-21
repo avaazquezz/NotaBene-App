@@ -173,7 +173,7 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/auth'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({})
 
 const { t, locale, setLocale } = useI18n()
 const auth = useAuthStore()

@@ -188,7 +188,7 @@
 import { useDashboardStore } from '~/stores/dashboard'
 import { useAuthStore } from '~/stores/auth'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({})
 
 const { t, locale } = useI18n()
 const store = useDashboardStore()

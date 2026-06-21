@@ -197,7 +197,7 @@
 import type { Experiment } from '~/types'
 import { useWebSocket } from '~/composables/useWebSocket'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({})
 const route = useRoute()
 const store = useExperimentsStore()
 const config = useRuntimeConfig()
