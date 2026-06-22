@@ -84,6 +84,9 @@ async def lifespan(application: FastAPI):
         from app.services.alert_engine import start as start_alert_engine
         start_alert_engine()
 
+        from app.services.bootstrap import bootstrap_admins
+        await bootstrap_admins()
+
     logger.info("NotaBene API startup complete")
     yield  # App runs
 
@@ -111,8 +114,8 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# CORS — restricted to FRONTEND_URL (Branch 14)
-_origins = [settings.FRONTEND_URL]
+# CORS — allowed origins: app + admin panel domains
+_origins = [settings.FRONTEND_URL, settings.ADMIN_PANEL_URL]
 if settings.ENVIRONMENT == "development":
     _origins.append("http://localhost:3000")
 
