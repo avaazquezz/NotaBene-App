@@ -9,7 +9,7 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'NotaBene — Lab Notebook',
+      title: 'Lab NotaBene App',
       htmlAttrs: { lang: 'fr' },
       meta: [
         { charset: 'utf-8' },
