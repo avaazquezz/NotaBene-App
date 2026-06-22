@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n()
 const emit = defineEmits<{ close: []; imported: [count: number] }>()
 defineProps<{ open: boolean }>()
 const store = useProtocolsStore()
@@ -63,7 +64,7 @@ async function doImport() {
         steps: r.steps || undefined,
         tags: r.tags ? r.tags.split(',').map((t: string) => t.trim().toLowerCase()).filter(Boolean) : [],
       }))
-    if (!items.length) { parseError.value = 'Aucune ligne valide.'; return }
+    if (!items.length) { parseError.value = t('general_no_results'); return }
   }
 
   importing.value = true
@@ -79,19 +80,19 @@ async function doImport() {
 </script>
 
 <template>
-<AppModal :open="open" title="Importer des protocoles" width="760px" @close="$emit('close')">
+<AppModal :open="open" :title="t('prot_import_title')" width="760px" @close="$emit('close')">
   <div v-if="!result">
     <!-- Mode switch -->
     <div class="mode-switch">
       <button :class="['mode-btn', { active: mode==='json' }]" @click="mode='json'">📄 JSON</button>
-      <button :class="['mode-btn', { active: mode==='manual' }]" @click="mode='manual'">✍️ Saisie manuelle</button>
+      <button :class="['mode-btn', { active: mode==='manual' }]" @click="mode='manual'">{{ t('prot_import_manual_mode') }}</button>
     </div>
 
     <!-- JSON mode -->
     <div v-if="mode==='json'">
       <div class="hint-block">
-        <span>Format attendu : tableau JSON. </span>
-        <button class="link-btn" @click="jsonText = sampleJson()">Charger un exemple</button>
+        <span>{{ t('prot_import_format_hint') }}</span>
+        <button class="link-btn" @click="jsonText = sampleJson()">{{ t('prot_import_load_example') }}</button>
       </div>
       <textarea v-model="jsonText" class="input textarea json-area" rows="16"
         placeholder='[{ "name": "Mon protocole", "category": "PCR", "steps": "1. ...", "tags": ["pcr"] }]' />
@@ -102,12 +103,12 @@ async function doImport() {
       <table class="manual-table">
         <thead>
           <tr>
-            <th>Nom *</th><th>Catégorie</th><th>Description</th><th>Tags (virgules)</th><th></th>
+            <th>{{ t('prot_import_name_col') }}</th><th>{{ t('exp_file_col_cat') }}</th><th>{{ t('exp_form_desc_label') }}</th><th>{{ t('prot_import_tags_col') }}</th><th></th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(row, i) in manualRows" :key="i">
-            <td><input v-model="row.name" class="input input-sm" placeholder="Nom requis" /></td>
+            <td><input v-model="row.name" class="input input-sm" :placeholder="t('prot_import_name_ph')" /></td>
             <td><input v-model="row.category" class="input input-sm" placeholder="ex: PCR" /></td>
             <td><input v-model="row.description" class="input input-sm" placeholder="Description…" /></td>
             <td><input v-model="row.tags" class="input input-sm" placeholder="pcr, génotypage" /></td>
@@ -117,15 +118,15 @@ async function doImport() {
           </tr>
         </tbody>
       </table>
-      <button class="btn btn-ghost btn-sm" style="margin-top:8px" @click="addRow">+ Ajouter une ligne</button>
+      <button class="btn btn-ghost btn-sm" style="margin-top:8px" @click="addRow">{{ t('exp_add_row') }}</button>
     </div>
 
     <div v-if="parseError" class="form-error">{{ parseError }}</div>
 
     <div class="form-footer">
-      <button class="btn btn-ghost" @click="$emit('close')">Annuler</button>
+      <button class="btn btn-ghost" @click="$emit('close')">{{ t('general_cancel') }}</button>
       <button class="btn btn-blue" :disabled="importing || (mode==='json' && !jsonText.trim())" @click="doImport">
-        {{ importing ? 'Import en cours…' : 'Importer' }}
+        {{ importing ? t('prot_import_running') : t('prot_import_btn') }}
       </button>
     </div>
   </div>
@@ -135,16 +136,16 @@ async function doImport() {
     <div :class="['result-icon', result.imported > 0 ? 'success' : 'warning']">
       {{ result.imported > 0 ? '✅' : '⚠️' }}
     </div>
-    <div class="result-title">Import terminé</div>
+    <div class="result-title">{{ t('prot_import_done_title') }}</div>
     <div class="result-stats">
-      <div class="stat-item"><span class="stat-val green">{{ result.imported }}</span><span class="stat-lbl">importé(s)</span></div>
-      <div class="stat-item"><span class="stat-val orange">{{ result.skipped }}</span><span class="stat-lbl">ignoré(s)</span></div>
+      <div class="stat-item"><span class="stat-val green">{{ result.imported }}</span><span class="stat-lbl">{{ t('prot_import_imported') }}</span></div>
+      <div class="stat-item"><span class="stat-val orange">{{ result.skipped }}</span><span class="stat-lbl">{{ t('prot_import_skipped') }}</span></div>
     </div>
     <div v-if="result.errors.length" class="errors-list">
-      <div class="errors-title">Erreurs</div>
+      <div class="errors-title">{{ t('prot_import_errors') }}</div>
       <div v-for="(err, i) in result.errors" :key="i" class="error-row">{{ err }}</div>
     </div>
-    <button class="btn btn-blue" style="margin-top:20px" @click="$emit('close')">Fermer</button>
+    <button class="btn btn-blue" style="margin-top:20px" @click="$emit('close')">{{ t('general_close') }}</button>
   </div>
 </AppModal>
 </template>

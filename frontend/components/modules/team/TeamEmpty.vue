@@ -8,6 +8,7 @@ import { useTeamStore } from '~/stores/team'
 
 const { t } = useI18n()
 const teamStore = useTeamStore()
+const toast = useToast()
 
 const activeMode = ref<'create' | 'join'>('create')
 
@@ -25,6 +26,7 @@ async function handleCreate() {
   creating.value = true
   try {
     await teamStore.createTeam(teamName.value.trim())
+    toast.success(t('team_created'))
   } catch (err: any) {
     createError.value = err?.data?.detail || t('general_error')
   } finally {
@@ -46,6 +48,7 @@ async function handleJoin() {
   joining.value = true
   try {
     await teamStore.joinTeam(inviteCode.value.trim())
+    toast.success(t('team_joined'))
   } catch (err: any) {
     joinError.value = err?.data?.detail || t('team_error_invalid_code')
   } finally {

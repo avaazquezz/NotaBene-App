@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Protocol } from '~/types'
+const { t, locale } = useI18n()
 
 const props = defineProps<{ open: boolean; protocol: Protocol | null }>()
 const emit = defineEmits<{ close: []; edit: [p: Protocol]; link: [p: Protocol] }>()
-const { locale } = useI18n()
 
 type Tab = 'steps' | 'reagents' | 'info'
 const activeTab = ref<Tab>('steps')
@@ -36,7 +36,7 @@ function categoryColor(cat: string | null): string {
 </script>
 
 <template>
-<AppModal :open="open" :title="protocol?.name ?? 'Protocole'" width="760px" @close="$emit('close')">
+<AppModal :open="open" :title="protocol?.name ?? ''" width="760px" @close="$emit('close')">
   <div v-if="protocol">
     <!-- Header meta -->
     <div class="preview-header">
@@ -45,14 +45,14 @@ function categoryColor(cat: string | null): string {
           {{ protocol.category }}
         </div>
         <div class="stats-row">
-          <span v-if="protocol.step_count" class="stat">📝 {{ protocol.step_count }} étapes</span>
-          <span class="stat">🔗 {{ protocol.usage_count }} utilisation(s)</span>
-          <span v-if="protocol.has_reagents" class="stat">🧪 Réactifs listés</span>
+          <span v-if="protocol.step_count" class="stat">{{ t('prot_prev_steps_stat', { n: protocol.step_count }) }}</span>
+          <span class="stat">{{ t('prot_prev_uses_stat', { n: protocol.usage_count }) }}</span>
+          <span v-if="protocol.has_reagents" class="stat">{{ t('prot_prev_has_reagents') }}</span>
         </div>
       </div>
       <div class="header-actions">
-        <button class="btn btn-sm btn-outline" @click="$emit('link', protocol)">🔗 Lier à une expérience</button>
-        <button class="btn btn-sm btn-blue" @click="$emit('edit', protocol)">✏️ Modifier</button>
+        <button class="btn btn-sm btn-outline" @click="$emit('link', protocol)">{{ t('prot_prev_link_btn') }}</button>
+        <button class="btn btn-sm btn-blue" @click="$emit('edit', protocol)">{{ t('prot_prev_edit_btn') }}</button>
       </div>
     </div>
 
@@ -66,16 +66,20 @@ function categoryColor(cat: string | null): string {
 
     <!-- Tabs -->
     <div class="tabs">
-      <button v-for="tab in (['steps', 'reagents', 'info'] as Tab[])" :key="tab"
-        :class="['tab-btn', { active: activeTab === tab }]"
-        @click="activeTab = tab">
-        {{ tab === 'steps' ? `🔢 Étapes (${parsedSteps.length})` : tab === 'reagents' ? '🧪 Réactifs' : 'ℹ️ Infos' }}
+      <button :class="['tab-btn', { active: activeTab === 'steps' }]" @click="activeTab = 'steps'">
+        {{ t('prot_prev_steps', { n: parsedSteps.length }) }}
+      </button>
+      <button :class="['tab-btn', { active: activeTab === 'reagents' }]" @click="activeTab = 'reagents'">
+        {{ t('prot_prev_reagents') }}
+      </button>
+      <button :class="['tab-btn', { active: activeTab === 'info' }]" @click="activeTab = 'info'">
+        {{ t('prot_prev_info') }}
       </button>
     </div>
 
     <!-- Steps -->
     <div v-if="activeTab === 'steps'" class="tab-content">
-      <div v-if="!parsedSteps.length" class="empty-tab">Aucune étape définie pour ce protocole.</div>
+      <div v-if="!parsedSteps.length" class="empty-tab">{{ t('prot_prev_no_steps') }}</div>
       <div v-else class="steps-list">
         <div v-for="(line, i) in parsedSteps" :key="i" class="step-item">
           <div class="step-num">{{ stepNumber(line) ?? (i + 1) }}</div>
@@ -86,14 +90,14 @@ function categoryColor(cat: string | null): string {
 
     <!-- Reagents -->
     <div v-if="activeTab === 'reagents'" class="tab-content">
-      <div v-if="!protocol.reagents && !protocol.conditions" class="empty-tab">Aucun réactif renseigné.</div>
+      <div v-if="!protocol.reagents && !protocol.conditions" class="empty-tab">{{ t('prot_prev_no_reagents') }}</div>
       <div v-else>
         <div v-if="protocol.reagents" class="reagents-block">
-          <div class="block-label">Réactifs & matériel</div>
+          <div class="block-label">{{ t('prot_prev_reagents_label') }}</div>
           <pre class="reagents-pre">{{ protocol.reagents }}</pre>
         </div>
         <div v-if="protocol.conditions" class="reagents-block" style="margin-top:16px">
-          <div class="block-label">Conditions techniques</div>
+          <div class="block-label">{{ t('prot_prev_conditions_label') }}</div>
           <pre class="reagents-pre">{{ protocol.conditions }}</pre>
         </div>
       </div>
@@ -102,11 +106,11 @@ function categoryColor(cat: string | null): string {
     <!-- Info -->
     <div v-if="activeTab === 'info'" class="tab-content">
       <div class="info-grid">
-        <div class="info-item"><label>Créé le</label><span>{{ formatDate(protocol.created_at) }}</span></div>
-        <div class="info-item"><label>Modifié le</label><span>{{ formatDate(protocol.updated_at) }}</span></div>
-        <div class="info-item"><label>Utilisations</label><span>{{ protocol.usage_count }}</span></div>
-        <div class="info-item"><label>Statut</label>
-          <AppBadge :variant="protocol.archived ? 'grey' : 'green'">{{ protocol.archived ? 'Archivé' : 'Actif' }}</AppBadge>
+        <div class="info-item"><label>{{ t('prot_prev_created') }}</label><span>{{ formatDate(protocol.created_at) }}</span></div>
+        <div class="info-item"><label>{{ t('prot_prev_updated') }}</label><span>{{ formatDate(protocol.updated_at) }}</span></div>
+        <div class="info-item"><label>{{ t('prot_prev_uses') }}</label><span>{{ protocol.usage_count }}</span></div>
+        <div class="info-item"><label>{{ t('prot_prev_status') }}</label>
+          <AppBadge :variant="protocol.archived ? 'grey' : 'green'">{{ protocol.archived ? t('prot_prev_archived') : t('prot_prev_active') }}</AppBadge>
         </div>
       </div>
     </div>

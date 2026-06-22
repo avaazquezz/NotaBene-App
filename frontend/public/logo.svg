@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="33%" r="75%">
+      <stop offset="0%" stop-color="#2478d0"/>
+      <stop offset="55%" stop-color="#0d45a0"/>
+      <stop offset="100%" stop-color="#040d2e"/>
+    </radialGradient>
+    <radialGradient id="shine" cx="38%" cy="28%" r="48%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.25)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#80c4ff"/>
+      <stop offset="50%" stop-color="#4a9fd4"/>
+      <stop offset="100%" stop-color="#2060a0"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="2" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Drop shadow -->
+  <circle cx="100" cy="106" r="88" fill="rgba(0,0,50,0.4)"/>
+
+  <!-- Main circle -->
+  <circle cx="100" cy="100" r="95" fill="url(#bg)"/>
+
+  <!-- Shine -->
+  <circle cx="100" cy="100" r="95" fill="url(#shine)"/>
+
+  <!-- Outer glowing ring -->
+  <circle cx="100" cy="100" r="93" fill="none" stroke="url(#ring)" stroke-width="3" opacity="0.9"/>
+
+  <!-- Inner ring -->
+  <circle cx="100" cy="100" r="80" fill="none" stroke="rgba(100,175,255,0.2)" stroke-width="1.5"/>
+
+  <!-- Orbital ellipse (DNA/science orbit) -->
+  <ellipse cx="100" cy="100" rx="90" ry="30" fill="none"
+    stroke="rgba(90,176,232,0.2)" stroke-width="1.5"
+    transform="rotate(-35 100 100)"/>
+  <ellipse cx="100" cy="100" rx="90" ry="30" fill="none"
+    stroke="rgba(90,176,232,0.2)" stroke-width="1.5"
+    transform="rotate(35 100 100)"/>
+
+  <!-- Flask icon (top-left quadrant) -->
+  <g opacity="0.5" transform="translate(28, 32)">
+    <path d="M8 0 L8 14 L0 26 L16 26 Z" fill="none" stroke="#70c4ff" stroke-width="2" stroke-linejoin="round"/>
+    <line x1="4" y1="2" x2="12" y2="2" stroke="#70c4ff" stroke-width="2"/>
+    <path d="M2 22 L14 22" stroke="#70c4ff" stroke-width="1" opacity="0.5"/>
+    <circle cx="6" cy="21" r="1.5" fill="#70c4ff" opacity="0.6"/>
+    <circle cx="10" cy="23" r="1" fill="#70c4ff" opacity="0.4"/>
+  </g>
+
+  <!-- Pencil icon (top-right quadrant) -->
+  <g opacity="0.5" transform="translate(148, 28) rotate(30)">
+    <rect x="0" y="0" width="7" height="22" rx="1.5" fill="#70c4ff"/>
+    <polygon points="0,22 7,22 3.5,30" fill="#70c4ff" opacity="0.8"/>
+    <line x1="0" y1="5" x2="7" y2="5" stroke="rgba(0,40,120,0.4)" stroke-width="1"/>
+  </g>
+
+  <!-- DNA dots on orbit -->
+  <circle cx="14" cy="100" r="3" fill="#4a9fd4" opacity="0.7"/>
+  <circle cx="186" cy="100" r="3" fill="#4a9fd4" opacity="0.7"/>
+  <circle cx="100" cy="8" r="3" fill="#4a9fd4" opacity="0.5"/>
+
+  <!-- Circuit corner accents -->
+  <circle cx="30" cy="30" r="2.5" fill="rgba(100,175,255,0.5)"/>
+  <line x1="32.5" y1="30" x2="44" y2="30" stroke="rgba(100,175,255,0.3)" stroke-width="1.5"/>
+  <line x1="30" y1="32.5" x2="30" y2="44" stroke="rgba(100,175,255,0.3)" stroke-width="1.5"/>
+  <circle cx="170" cy="30" r="2.5" fill="rgba(100,175,255,0.5)"/>
+  <line x1="167.5" y1="30" x2="156" y2="30" stroke="rgba(100,175,255,0.3)" stroke-width="1.5"/>
+  <line x1="170" y1="32.5" x2="170" y2="44" stroke="rgba(100,175,255,0.3)" stroke-width="1.5"/>
+
+  <!-- NB text -->
+  <text x="100" y="126"
+    text-anchor="middle"
+    font-family="'Arial Black','Helvetica Neue',Arial,sans-serif"
+    font-weight="900"
+    font-size="78"
+    fill="white"
+    filter="drop-shadow(0 3px 10px rgba(0,40,160,0.6))"
+    letter-spacing="2">NB</text>
+</svg>

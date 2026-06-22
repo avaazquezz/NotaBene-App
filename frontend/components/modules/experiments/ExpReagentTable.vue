@@ -4,17 +4,17 @@
 <template>
   <div>
     <div style="display:flex;gap:8px;margin-bottom:12px">
-      <button class="btn btn-outline btn-sm" @click="addManual">✏️ Saisie manuelle</button>
-      <button class="btn btn-blue btn-sm" @click="doSave" :disabled="!dirty">💾 Sauvegarder</button>
-      <span v-if="dirty" style="color:var(--orange);font-size:12px;align-self:center">Modifications non sauvegardées</span>
+      <button class="btn btn-outline btn-sm" @click="addManual">{{ t('exp_anim_manual') }}</button>
+      <button class="btn btn-blue btn-sm" @click="doSave" :disabled="!dirty">{{ t('exp_anim_save') }}</button>
+      <span v-if="dirty" style="color:var(--orange);font-size:12px;align-self:center">{{ t('exp_anim_unsaved') }}</span>
     </div>
 
     <table>
       <thead>
         <tr>
-          <th>Nom</th><th>Réf</th><th>Lot</th><th>Fournisseur</th>
-          <th>Qté</th><th>Unité</th><th>Dilution</th><th>Canal</th>
-          <th>Conditions</th><th>Péremption</th><th></th>
+          <th>{{ t('exp_reagent_col_name') }}</th><th>Réf</th><th>Lot</th><th>{{ t('exp_reagent_col_supplier') }}</th>
+          <th>{{ t('exp_reagent_col_qty') }}</th><th>{{ t('exp_reagent_col_unit') }}</th><th>Dilution</th><th>Canal</th>
+          <th>Conditions</th><th>{{ t('exp_reagent_col_expiry') }}</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -41,7 +41,7 @@
         </tr>
         <tr v-if="!products.length">
           <td colspan="11">
-            <div class="empty" style="padding:16px"><p>Aucun réactif enregistré.</p></div>
+            <div class="empty" style="padding:16px"><p>{{ t('exp_no_reagents') }}</p></div>
           </td>
         </tr>
       </tbody>
@@ -51,6 +51,7 @@
 
 <script setup lang="ts">
 import type { Product } from '~/types'
+const { t } = useI18n()
 
 const props = defineProps<{
   products: Product[]

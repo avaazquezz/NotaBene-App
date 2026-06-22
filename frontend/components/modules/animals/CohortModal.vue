@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Cohort } from '~/stores/animals'
+const { t } = useI18n()
 const props = defineProps<{ open: boolean; editCohort: Cohort | null }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const store = useAnimalsStore()
@@ -25,61 +26,66 @@ watch(() => props.open, v => {
 })
 
 async function save() {
-  if (!form.name.trim()) { error.value = 'Nom requis.'; return }
+  if (!form.name.trim()) { error.value = t('cohort_val_error'); return }
   saving.value = true; error.value = ''
   try {
     if (props.editCohort) await store.updateCohort(props.editCohort.id, form)
     else await store.createCohort(form)
     emit('saved')
   } catch (e: any) {
-    error.value = e?.data?.detail || e?.message || 'Erreur'
+    error.value = e?.data?.detail || e?.message || t('general_error')
   } finally { saving.value = false }
 }
 </script>
 
 <template>
-<AppModal :open="open" :title="editCohort ? 'Modifier la cohorte' : 'Nouvelle cohorte'" width="580px" @close="$emit('close')">
+<AppModal :open="open" :title="editCohort ? t('cohort_title_edit') : t('cohort_title_new')" width="580px" @close="$emit('close')">
   <form @submit.prevent="save">
     <div class="form-grid-2">
       <div class="field field-full">
-        <label>Nom de la cohorte *</label>
-        <input v-model="form.name" class="input" placeholder="ex: Cohorte KO 2024-Q3" required />
+        <label>{{ t('cohort_name_label') }}</label>
+        <input v-model="form.name" class="input" :placeholder="t('cohort_name_ph')" required />
       </div>
       <div class="field">
-        <label>Projet</label>
+        <label>{{ t('cohort_project') }}</label>
         <input v-model="form.project" class="input" />
       </div>
       <div class="field">
-        <label>Type d'expérience</label>
-        <input v-model="form.type" class="input" placeholder="ex: Comportemental" />
+        <label>{{ t('cohort_exp_type') }}</label>
+        <input v-model="form.type" class="input" :placeholder="t('cohort_exp_type_ph')" />
       </div>
       <div class="field">
-        <label>Critère sexe</label>
+        <label>{{ t('cohort_sex_crit') }}</label>
         <select v-model="form.sex_criteria" class="input">
-          <option value="">Tous</option>
-          <option>Mâle</option><option>Femelle</option><option>Mâles uniquement</option><option>Femelles uniquement</option>
+          <option value="">{{ t('cohort_sex_all') }}</option>
+          <option value="Mâle">{{ t('cohort_sex_male') }}</option>
+          <option value="Femelle">{{ t('cohort_sex_female') }}</option>
+          <option value="Mâles uniquement">{{ t('cohort_sex_males_only') }}</option>
+          <option value="Femelles uniquement">{{ t('cohort_sex_females_only') }}</option>
         </select>
       </div>
       <div class="field">
-        <label>Critère génotype</label>
-        <input v-model="form.geno_criteria" class="input" placeholder="ex: Cre+/-" />
+        <label>{{ t('cohort_geno_crit') }}</label>
+        <input v-model="form.geno_criteria" class="input" :placeholder="t('cohort_geno_ph')" />
       </div>
       <div class="field">
-        <label>Statut</label>
+        <label>{{ t('cohort_status') }}</label>
         <select v-model="form.status" class="input">
-          <option>En cours</option><option>Planifiée</option><option>Terminée</option>
+          <option value="En cours">{{ t('cohort_st_ongoing') }}</option>
+          <option value="Planifiée">{{ t('cohort_st_planned') }}</option>
+          <option value="Terminée">{{ t('cohort_st_done') }}</option>
         </select>
       </div>
       <div class="field field-full">
-        <label>Objectif / Description</label>
-        <textarea v-model="form.goal" class="input textarea" rows="3" placeholder="Décrire l'objectif expérimental de cette cohorte…" />
+        <label>{{ t('cohort_goal') }}</label>
+        <textarea v-model="form.goal" class="input textarea" rows="3" :placeholder="t('cohort_goal_ph')" />
       </div>
     </div>
     <div v-if="error" class="form-error">{{ error }}</div>
     <div class="form-footer">
-      <button type="button" class="btn btn-ghost" @click="$emit('close')">Annuler</button>
+      <button type="button" class="btn btn-ghost" @click="$emit('close')">{{ t('general_cancel') }}</button>
       <button type="submit" class="btn btn-blue" :disabled="saving">
-        {{ saving ? '…' : (editCohort ? 'Modifier' : 'Créer') }}
+        {{ saving ? '…' : (editCohort ? t('general_edit') : t('general_create')) }}
       </button>
     </div>
   </form>

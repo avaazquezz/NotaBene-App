@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AnimalStats } from '~/stores/animals'
+const { t } = useI18n()
 defineProps<{ stats: AnimalStats | null; loading: boolean }>()
 
 function pct(n: number, total: number) {
@@ -19,45 +20,45 @@ function barColor(label: string) {
 
 <template>
 <div class="stats-view">
-  <div v-if="loading" class="loading-state">Chargement des statistiques…</div>
-  <div v-else-if="!stats" class="empty-inline">Aucune statistique disponible.</div>
+  <div v-if="loading" class="loading-state">{{ t('anim_stats_loading') }}</div>
+  <div v-else-if="!stats" class="empty-inline">{{ t('anim_stats_empty') }}</div>
   <div v-else>
     <!-- KPI cards -->
     <div class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-value">{{ stats.total }}</div>
-        <div class="kpi-label">Total animaux</div>
+        <div class="kpi-label">{{ t('anim_stats_total') }}</div>
       </div>
       <div class="kpi-card kpi-green">
         <div class="kpi-value">{{ stats.vivants }}</div>
-        <div class="kpi-label">Vivants</div>
+        <div class="kpi-label">{{ t('anim_stats_alive') }}</div>
       </div>
       <div class="kpi-card kpi-cyan">
         <div class="kpi-value">{{ stats.en_experience }}</div>
-        <div class="kpi-label">En expérience</div>
+        <div class="kpi-label">{{ t('anim_stats_in_exp') }}</div>
       </div>
       <div class="kpi-card kpi-yellow">
         <div class="kpi-value">{{ stats.a_sevrer }}</div>
-        <div class="kpi-label">À sevrer</div>
+        <div class="kpi-label">{{ t('anim_stats_to_wean') }}</div>
       </div>
       <div class="kpi-card kpi-orange">
         <div class="kpi-value">{{ stats.a_genotyper }}</div>
-        <div class="kpi-label">À génotyper</div>
+        <div class="kpi-label">{{ t('anim_stats_to_geno') }}</div>
       </div>
       <div class="kpi-card kpi-red">
         <div class="kpi-value">{{ stats.notes_critiques_actives }}</div>
-        <div class="kpi-label">Notes critiques</div>
+        <div class="kpi-label">{{ t('anim_stats_crit_notes') }}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-value">{{ stats.active_matings }}</div>
-        <div class="kpi-label">Accouplements actifs</div>
+        <div class="kpi-label">{{ t('anim_stats_matings') }}</div>
       </div>
     </div>
 
     <!-- Bar charts -->
     <div class="charts-grid">
       <div class="chart-card">
-        <div class="chart-title">Par statut</div>
+        <div class="chart-title">{{ t('anim_stats_by_status') }}</div>
         <div class="bars">
           <div v-for="[k, v] in Object.entries(stats.by_status)" :key="k" class="bar-row">
             <div class="bar-label">{{ k }}</div>
@@ -70,7 +71,7 @@ function barColor(label: string) {
       </div>
 
       <div class="chart-card">
-        <div class="chart-title">Par suivi</div>
+        <div class="chart-title">{{ t('anim_stats_by_tracking') }}</div>
         <div class="bars">
           <div v-for="[k, v] in Object.entries(stats.by_tracking)" :key="k" class="bar-row">
             <div class="bar-label">{{ k }}</div>
@@ -83,7 +84,7 @@ function barColor(label: string) {
       </div>
 
       <div v-if="Object.keys(stats.by_lineage).length" class="chart-card">
-        <div class="chart-title">Par lignée</div>
+        <div class="chart-title">{{ t('anim_stats_by_lineage') }}</div>
         <div class="bars">
           <div v-for="[k, v] in Object.entries(stats.by_lineage).slice(0,10)" :key="k" class="bar-row">
             <div class="bar-label">{{ k || 'N/A' }}</div>
@@ -96,7 +97,7 @@ function barColor(label: string) {
       </div>
 
       <div v-if="Object.keys(stats.by_usage).length" class="chart-card">
-        <div class="chart-title">Par usage</div>
+        <div class="chart-title">{{ t('anim_stats_by_usage') }}</div>
         <div class="bars">
           <div v-for="[k, v] in Object.entries(stats.by_usage).slice(0,10)" :key="k" class="bar-row">
             <div class="bar-label">{{ k || 'N/A' }}</div>

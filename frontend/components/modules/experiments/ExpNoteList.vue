@@ -4,7 +4,7 @@
 <template>
   <div class="note-list">
     <div v-if="!notes.length" class="empty" style="padding:24px">
-      <p>Aucune note enregistrée.</p>
+      <p>{{ t('exp_no_notes') }}</p>
     </div>
     <div v-for="note in notes" :key="note.id" class="note-card">
       <div class="note-header">
@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import type { ExpNote } from '~/types'
+const { t } = useI18n()
 
 defineProps<{ notes: ExpNote[] }>()
 
@@ -33,7 +34,7 @@ function typeBadge(noteType: string) {
 
 function formatTime(d: string | undefined) {
   if (!d) return ''
-  return new Date(d).toLocaleString('fr-FR')
+  return new Date(d).toLocaleString()
 }
 </script>
 

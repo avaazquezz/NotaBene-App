@@ -78,6 +78,42 @@
       </div>
     </div>
 
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+      <NuxtLink to="/experiments" class="qa-btn">
+        <span class="qa-icon qa-icon--blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M8 13h2l2 3 2-6 2 3h2"/>
+          </svg>
+        </span>
+        <span class="qa-label">{{ t('dashboard_new_exp') }}</span>
+        <svg class="qa-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </NuxtLink>
+      <NuxtLink to="/inventory" class="qa-btn">
+        <span class="qa-icon qa-icon--green">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/>
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+          </svg>
+        </span>
+        <span class="qa-label">{{ t('dash_quick_add_product') }}</span>
+        <svg class="qa-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </NuxtLink>
+      <NuxtLink to="/protocols" class="qa-btn">
+        <span class="qa-icon qa-icon--purple">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+        </span>
+        <span class="qa-label">{{ t('dash_quick_new_protocol') }}</span>
+        <svg class="qa-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </NuxtLink>
+    </div>
+
     <!-- Main content: panels + chart -->
     <div class="dash-content">
       <!-- Left column: recent experiments + recent alerts + animals mini -->
@@ -343,31 +379,33 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-  padding: var(--spacing-md) var(--spacing-lg);
-  background: var(--color-surface);
+  padding: 20px 22px;
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  transition: transform 0.15s, box-shadow 0.15s;
+  border: 1px solid var(--border2);
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+  box-shadow: 0 2px 12px rgba(0,0,0,.35);
+  position: relative; overflow: hidden;
 }
-.stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,0,0,.5); border-color: var(--border3); }
 
 .stat-card__icon {
-  width: 44px; height: 44px;
+  width: 48px; height: 48px;
   border-radius: var(--radius-md);
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
-.stat-card__icon svg { width: 22px; height: 22px; }
+.stat-card__icon svg { width: 24px; height: 24px; }
 
-.stat-card--blue  .stat-card__icon { background: rgba(99,102,241,.12);  color: #6366f1; }
-.stat-card--green .stat-card__icon { background: rgba(16,185,129,.12);  color: #10b981; }
-.stat-card--orange .stat-card__icon { background: rgba(245,158,11,.12); color: #f59e0b; }
-.stat-card--purple .stat-card__icon { background: rgba(168,85,247,.12); color: #a855f7; }
+.stat-card--blue  .stat-card__icon { background: rgba(99,102,241,.15);  color: #818cf8; }
+.stat-card--green .stat-card__icon { background: rgba(16,185,129,.15);  color: #34d399; }
+.stat-card--orange .stat-card__icon { background: rgba(245,158,11,.15); color: #fbbf24; }
+.stat-card--purple .stat-card__icon { background: rgba(168,85,247,.15); color: #c084fc; }
 
-.stat-card__body { display: flex; flex-direction: column; gap: 2px; }
-.stat-card__label { font-size: var(--font-xs); font-weight: 500; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: .05em; }
-.stat-card__value { font-size: 1.75rem; font-weight: 700; color: var(--color-text); line-height: 1.1; }
-.stat-card__sub   { font-size: var(--font-xs); color: var(--color-text-muted); }
+.stat-card__body { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; overflow: hidden; }
+.stat-card__label { font-size: var(--font-xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-card__value { font-size: 2rem; font-weight: 800; color: var(--white); line-height: 1.1; }
+.stat-card__sub   { font-size: var(--font-xs); color: var(--text2); }
 
 @keyframes pulse-border {
   0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,.4); }
@@ -391,10 +429,11 @@ onUnmounted(() => {
 
 /* Panels */
 .panel {
-  background: var(--color-surface);
+  background: var(--surface);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border2);
   padding: var(--spacing-md) var(--spacing-lg);
+  box-shadow: 0 2px 12px rgba(0,0,0,.3);
 }
 .panel--row {
   display: flex;
@@ -480,4 +519,63 @@ onUnmounted(() => {
   animation: pulse 1.5s ease-in-out infinite;
 }
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+/* Quick Actions */
+.quick-actions {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.qa-btn {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px; font-weight: 500;
+  color: var(--text); text-decoration: none;
+  transition: background .15s, color .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.qa-btn:hover { background: rgba(16,185,129,.07); color: #34d399; }
+.qa-btn:last-child { border-bottom: none; }
+.qa-btn:active { background: rgba(16,185,129,.14); }
+.qa-icon {
+  width: 34px; height: 34px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.qa-icon svg { width: 16px; height: 16px; }
+.qa-icon--blue   { background: rgba(99,102,241,.18); color: #818cf8; }
+.qa-icon--green  { background: rgba(16,185,129,.15); color: #34d399; }
+.qa-icon--purple { background: rgba(168,85,247,.15); color: #c084fc; }
+.qa-label { flex: 1; }
+.qa-arrow { width: 15px; height: 15px; color: var(--border3); flex-shrink: 0; }
+
+/* Stat card top color bars */
+.stat-card { position: relative; overflow: hidden; }
+.stat-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2.5px;
+  opacity: 0.85;
+}
+.stat-card--blue::before   { background: linear-gradient(90deg, #6366f1, transparent); }
+.stat-card--green::before  { background: linear-gradient(90deg, #10b981, transparent); }
+.stat-card--orange::before { background: linear-gradient(90deg, #f59e0b, transparent); }
+.stat-card--purple::before { background: linear-gradient(90deg, #a855f7, transparent); }
+
+/* Mobile improvements */
+@media (max-width: 600px) {
+  .stat-card__value { font-size: 1.6rem; }
+}
+
+@media (max-width: 480px) {
+  .stat-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat-card { padding: 12px 14px; gap: 10px; }
+  .stat-card__icon { width: 36px; height: 36px; border-radius: 8px; }
+  .stat-card__icon svg { width: 18px; height: 18px; }
+  .stat-card__label { font-size: 10px; letter-spacing: .04em; }
+  .stat-card__value { font-size: 1.6rem; }
+}
 </style>

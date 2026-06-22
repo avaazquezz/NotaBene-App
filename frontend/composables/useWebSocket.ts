@@ -1,15 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // NotaBene — useWebSocket composable
-// Branch 13: Auto-reconnect, exponential backoff, message dedup, auth refresh.
-//
-// Usage:
-//   const { status, connect, disconnect } = useWebSocket({
-//     url: () => `${wsBase}/api/ws/experiments/${expId}?token=${token}`,
-//     onMessage: (data) => store.handleWsEvent(data),
-//     roomKey: 'experiments',
-//   })
-//   onMounted(() => connect())           // one-shot on mount
-//   onUnmounted(() => disconnect())
+// Auto-reconnect with exponential backoff, no hard cap on attempts.
+// Retries immediately on network restore or tab visibility.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useAuthStore } from '~/stores/auth'
@@ -18,15 +10,10 @@ import type { Ref } from 'vue'
 export type WsStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
 
 export interface UseWebSocketOptions {
-  /** Build the full WebSocket URL (token may change on reconnect). */
   url: () => string
-  /** Callback for incoming parsed JSON messages. */
   onMessage: (data: any) => void
-  /** Human-readable key shown in the topbar indicator (e.g. "experiments"). */
   roomKey?: string
-  /** Max reconnect attempts (default 5). */
-  maxReconnect?: number
-  /** Base reconnect delay in ms (default 3000). Doubles each attempt, capped at 30 s. */
+  /** Base reconnect delay ms (default 3000). Doubles each attempt, capped at 30 s. */
   reconnectBaseMs?: number
 }
 
@@ -34,18 +21,14 @@ interface WsInstance {
   socket: WebSocket | null
   status: Ref<WsStatus>
   roomKey: string
-  reconnectAttempts: number
-  reconnectTimer: ReturnType<typeof setTimeout> | null
   lastMessageId: string | null
   opts: UseWebSocketOptions
 }
 
-// ── Global registry — lets TheTopbar show overall WS health ───────────────
+// ── Global registry ────────────────────────────────────────────────────────
 const _instances = new Map<string, WsInstance>()
 
-/** Single reactive object that TheTopbar can watch. */
 export const wsGlobalStatus = reactive({
-  /** "all-connected" | "some-reconnecting" | "all-disconnected" | "none" */
   overall: 'none' as 'all-connected' | 'some-reconnecting' | 'all-disconnected' | 'none',
   instances: [] as { roomKey: string; status: WsStatus }[],
 })
@@ -61,7 +44,7 @@ function _recalcGlobal() {
     return
   }
   const allOk = list.every((i) => i.status === 'connected')
-  const anyReconnecting = list.some((i) => i.status === 'reconnecting')
+  const anyReconnecting = list.some((i) => i.status === 'reconnecting' || i.status === 'connecting')
   if (allOk) wsGlobalStatus.overall = 'all-connected'
   else if (anyReconnecting) wsGlobalStatus.overall = 'some-reconnecting'
   else wsGlobalStatus.overall = 'all-disconnected'
@@ -73,7 +56,6 @@ export function useWebSocket(opts: UseWebSocketOptions) {
   const _id = `ws_${++_instanceCounter}`
   const status = ref<WsStatus>('disconnected') as Ref<WsStatus>
   const reconnectBaseMs = opts.reconnectBaseMs ?? 3000
-  const maxReconnect = opts.maxReconnect ?? 5
   const roomKey = opts.roomKey ?? _id
 
   let socket: WebSocket | null = null
@@ -83,22 +65,12 @@ export function useWebSocket(opts: UseWebSocketOptions) {
   let destroyed = false
 
   const instance: WsInstance = {
-    socket: null,
-    status,
-    roomKey,
-    reconnectAttempts: 0,
-    reconnectTimer: null,
-    lastMessageId: null,
-    opts,
+    socket: null, status, roomKey, lastMessageId: null, opts,
   }
   _instances.set(_id, instance)
 
   function _getToken(): string | null {
-    try {
-      return useAuthStore().accessToken
-    } catch {
-      return null
-    }
+    try { return useAuthStore().accessToken } catch { return null }
   }
 
   function _setStatus(s: WsStatus) {
@@ -109,13 +81,10 @@ export function useWebSocket(opts: UseWebSocketOptions) {
 
   function _scheduleReconnect() {
     if (destroyed) return
-    if (reconnectAttempts >= maxReconnect) {
-      _setStatus('disconnected')
-      return
-    }
     _setStatus('reconnecting')
-    const delay = Math.min(reconnectBaseMs * Math.pow(2, reconnectAttempts), 30000)
-    reconnectAttempts++
+    // Exponential backoff, capped at 30 s — retries indefinitely
+    const delay = Math.min(reconnectBaseMs * Math.pow(2, reconnectAttempts), 30_000)
+    reconnectAttempts = Math.min(reconnectAttempts + 1, 10) // keep exponent capped
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null
       _connect()
@@ -128,11 +97,11 @@ export function useWebSocket(opts: UseWebSocketOptions) {
 
     const token = _getToken()
     if (!token) {
-      _setStatus('disconnected')
+      // No token yet — retry after a short wait
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; _connect() }, 2000)
       return
     }
 
-    // Build URL — add or replace token query param
     let wsUrl = opts.url()
     const encodedToken = `token=${encodeURIComponent(token)}`
     if (wsUrl.includes('token=')) {
@@ -147,7 +116,6 @@ export function useWebSocket(opts: UseWebSocketOptions) {
       _scheduleReconnect()
       return
     }
-
     instance.socket = socket
 
     socket.onopen = () => {
@@ -158,53 +126,69 @@ export function useWebSocket(opts: UseWebSocketOptions) {
     socket.onmessage = (ev: MessageEvent) => {
       try {
         const data = JSON.parse(ev.data)
-        // Heartbeat echo — ignore
         if (data.event === 'heartbeat' || data === 'pong') return
-
-        // Dedup by _msg_id if present
         if (data._msg_id) {
           if (instance.lastMessageId === data._msg_id) return
           instance.lastMessageId = data._msg_id
         }
-
         opts.onMessage(data)
-      } catch {
-        // Malformed message — ignore
-      }
+      } catch { /* malformed — ignore */ }
     }
 
-    socket.onclose = () => {
+    socket.onclose = (ev) => {
       socket = null
       instance.socket = null
-      _scheduleReconnect()
+      // Code 4003 = not authorized (no team) — don't reconnect
+      if (ev.code === 4003 || ev.code === 4001) {
+        _setStatus('disconnected')
+        return
+      }
+      if (!destroyed) _scheduleReconnect()
     }
 
-    socket.onerror = () => {
-      // onclose always fires after onerror — no extra action needed
-    }
+    socket.onerror = () => { /* onclose always fires after onerror */ }
   }
 
   function connect() {
     destroyed = false
     reconnectAttempts = 0
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
     _connect()
   }
 
   function disconnect() {
     destroyed = true
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer)
-      reconnectTimer = null
-    }
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
     if (socket) {
-      socket.onclose = null  // prevent reconnect fire
+      socket.onclose = null
       socket.close()
       socket = null
     }
     instance.socket = null
-    _setStatus('disconnected')
     _instances.delete(_id)
+    _recalcGlobal() // recalc AFTER delete so 'none' shows correctly
   }
 
-  return { status, connect, disconnect }
+  // Reconnect immediately when network comes back or tab becomes visible
+  function _onOnline() { if (!destroyed && status.value !== 'connected') connect() }
+  function _onVisible() {
+    if (!destroyed && document.visibilityState === 'visible' && status.value !== 'connected') connect()
+  }
+
+  if (import.meta.client) {
+    window.addEventListener('online', _onOnline)
+    document.addEventListener('visibilitychange', _onVisible)
+  }
+
+  // Cleanup listeners when disconnect is explicitly called
+  const _origDisconnect = disconnect
+  function disconnectWithCleanup() {
+    if (import.meta.client) {
+      window.removeEventListener('online', _onOnline)
+      document.removeEventListener('visibilitychange', _onVisible)
+    }
+    _origDisconnect()
+  }
+
+  return { status, connect, disconnect: disconnectWithCleanup }
 }

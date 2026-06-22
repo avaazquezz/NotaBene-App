@@ -6,6 +6,7 @@
 -->
 <script setup lang="ts">
 import type { Announcement, AnnouncementCreatePayload } from '~/types'
+const { t } = useI18n()
 
 const props = defineProps<{
   open: boolean
@@ -63,44 +64,44 @@ function onBackdropClick(e: MouseEvent) {
   <Teleport to="body">
     <div v-if="open" class="modal-backdrop" @click="onBackdropClick">
       <div class="modal" style="width: 520px">
-        <h2>{{ isEditing ? "Modifier l'annonce" : "Créer une annonce" }}</h2>
+        <h2>{{ isEditing ? t('admin_announcement_edit') : t('admin_announcement_create') }}</h2>
         <div class="modal-body">
           <div class="form-group">
-            <label>Titre</label>
-            <input v-model="title" placeholder="Titre de l'annonce..." />
+            <label>{{ t('admin_announcement_title') }}</label>
+            <input v-model="title" :placeholder="t('admin_ann_title_ph')" />
           </div>
           <div class="form-group">
-            <label>Message</label>
-            <textarea v-model="message" rows="3" placeholder="Message à afficher..." />
+            <label>{{ t('admin_announcement_message') }}</label>
+            <textarea v-model="message" rows="3" :placeholder="t('admin_ann_msg_ph')" />
           </div>
           <div class="form-group">
-            <label>Niveau</label>
+            <label>{{ t('admin_announcement_level') }}</label>
             <select v-model="level">
               <option value="info">Info</option>
-              <option value="warning">Avertissement</option>
-              <option value="critical">Critique</option>
+              <option value="warning">{{ t('admin_ann_warning') }}</option>
+              <option value="critical">{{ t('admin_ann_critical') }}</option>
             </select>
           </div>
           <div class="form-group">
-            <label>Cible</label>
+            <label>{{ t('admin_announcement_target') }}</label>
             <select v-model="target">
-              <option value="all">Tous les utilisateurs</option>
-              <option value="teams">Équipes spécifiques</option>
+              <option value="all">{{ t('admin_announcement_target_all') }}</option>
+              <option value="teams">{{ t('admin_announcement_target_teams') }}</option>
             </select>
           </div>
           <div class="form-group">
-            <label>Expiration (optionnel)</label>
+            <label>{{ t('admin_announcement_expiry') }}</label>
             <input type="date" v-model="expiresAt" />
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-outline" @click="emit('close')">Annuler</button>
+          <button class="btn btn-outline" @click="emit('close')">{{ t('general_cancel') }}</button>
           <button
             class="btn btn-blue"
             :disabled="!title.trim() || !message.trim()"
             @click="handleSave"
           >
-            {{ isEditing ? 'Enregistrer' : 'Créer' }}
+            {{ isEditing ? t('general_save') : t('general_create') }}
           </button>
         </div>
       </div>

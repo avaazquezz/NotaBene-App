@@ -6,7 +6,7 @@
     <!-- Upload zone -->
     <label class="upload-zone">
       <input type="file" multiple hidden @change="onFilesSelected" />
-      <span>📁 Glissez-déposez ou cliquez pour uploader des fichiers</span>
+      <span>{{ t('exp_upload_hint') }}</span>
       <small style="color:var(--muted)">xlsx, xls, docx, doc, pdf, png, jpg, jpeg, csv, txt</small>
     </label>
 
@@ -14,7 +14,7 @@
     <table v-if="files.length">
       <thead>
         <tr>
-          <th>Nom</th><th>Type</th><th>Catégorie</th><th>Date</th><th>Actions</th>
+          <th>{{ t('exp_file_col_name') }}</th><th>Type</th><th>{{ t('exp_file_col_cat') }}</th><th>{{ t('exp_anim_col_date') }}</th><th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -36,9 +36,9 @@
           <td>{{ formatDate(f.created_at) }}</td>
           <td>
             <div style="display:flex;gap:4px">
-              <button v-if="isImage(f)" class="icon-btn" @click="previewFile = f" title="Voir">👁</button>
-              <button class="icon-btn" @click="downloadFile(f)" title="Télécharger">⬇</button>
-              <button class="icon-btn" @click="$emit('delete', f.id)" title="Supprimer">🗑</button>
+              <button v-if="isImage(f)" class="icon-btn" @click="previewFile = f" :title="t('admin_action_view')">👁</button>
+              <button class="icon-btn" @click="downloadFile(f)" :title="t('general_download')">⬇</button>
+              <button class="icon-btn" @click="$emit('delete', f.id)" :title="t('general_delete')">🗑</button>
             </div>
           </td>
         </tr>
@@ -46,7 +46,7 @@
     </table>
 
     <div v-else class="empty" style="padding:24px">
-      <p>Aucun fichier joint.</p>
+      <p>{{ t('exp_no_files') }}</p>
     </div>
 
     <!-- Preview lightbox -->
@@ -56,7 +56,7 @@
         <img v-if="isImage(previewFile) && previewFile.url" :src="previewFile.url" :alt="previewFile.filename" style="max-width:90vw;max-height:80vh" />
         <div v-else>
           <p>{{ previewFile.filename }}</p>
-          <button class="btn btn-blue btn-sm" @click="downloadFile(previewFile)">Télécharger</button>
+          <button class="btn btn-blue btn-sm" @click="downloadFile(previewFile)">{{ t('general_download') }}</button>
         </div>
       </div>
     </div>
@@ -65,6 +65,7 @@
 
 <script setup lang="ts">
 import type { ExpFile } from '~/types'
+const { t } = useI18n()
 
 const props = defineProps<{
   files: ExpFile[]
@@ -118,7 +119,7 @@ function formatSize(bytes: number | null) {
 
 function formatDate(d: string | undefined) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString('fr-FR')
+  return new Date(d).toLocaleDateString()
 }
 </script>
 

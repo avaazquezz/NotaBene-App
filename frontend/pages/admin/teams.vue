@@ -8,7 +8,7 @@
 import { useAdminStore } from '~/stores/admin'
 import type { AdminTeam } from '~/types'
 
-definePageMeta({ middleware: ['auth', 'admin'], layout: 'admin' })
+definePageMeta({ middleware: ['admin'], layout: 'admin' })
 
 const store = useAdminStore()
 

@@ -113,6 +113,8 @@ const store = useAlertsStore()
 
 const showCreateModal = ref(false)
 const levelFilter = ref('')
+const toast = useToast()
+const { confirm: confirmDialog } = useConfirm()
 
 const tabs = computed(() => [
   { key: 'all' as AlertTab,      label: t('alert_tab_all'),      count: store.stats.unresolved || null },
@@ -123,31 +125,46 @@ const tabs = computed(() => [
 ])
 
 async function confirmResolve(id: string) {
-  if (!confirm(t('alert_confirm_resolve'))) return
+  const ok = await confirmDialog({
+    title: t('alert_resolve'),
+    message: t('alert_confirm_resolve'),
+    confirmLabel: t('alert_resolve_label'),
+    cancelLabel: t('general_cancel'),
+  })
+  if (!ok) return
   try {
     await store.resolveAlert(id)
-  } catch {}
+    toast.success(t('alert_resolved_msg'))
+  } catch {
+    toast.error(t('alert_resolve_error'))
+  }
 }
 
 async function confirmDelete(id: string) {
-  if (!confirm(t('alert_confirm_delete'))) return
+  const ok = await confirmDialog({
+    title: t('alert_delete'),
+    message: t('alert_confirm_delete'),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
   try {
     await store.deleteAlert(id)
-  } catch {}
+    toast.success(t('alert_deleted_msg'))
+  } catch {
+    toast.error(t('alert_delete_error_msg'))
+  }
 }
 
 function onAlertCreated() {
+  toast.success(t('alert_created_msg'))
   store.fetchStats()
 }
 
-// Initial load + WS connect (Branch 13)
+// WS is managed globally by the layout — only fetch data here
 onMounted(async () => {
   await Promise.all([store.fetchStats(), store.fetchAlerts()])
-  store.connectWs()
-})
-
-onUnmounted(() => {
-  store.disconnectWs()
 })
 </script>
 
@@ -190,8 +207,12 @@ onUnmounted(() => {
   gap: var(--spacing-xs);
   border-bottom: 1px solid var(--color-border);
   padding-bottom: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.alert-tabs::-webkit-scrollbar { display: none; }
 .tab-btn {
   padding: 8px 14px;
   border: none;

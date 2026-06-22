@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Protocol } from '~/types'
+const { t } = useI18n()
 
 const props = defineProps<{ open: boolean; editProtocol: Protocol | null }>()
 const emit = defineEmits<{ close: []; saved: [p: Protocol] }>()
@@ -40,14 +41,14 @@ watch(() => props.open, v => {
 })
 
 function addTag() {
-  const t = tagInput.value.trim().toLowerCase()
-  if (t && !form.tags.includes(t) && form.tags.length < 20) {
-    form.tags.push(t); tagInput.value = ''
+  const tag = tagInput.value.trim().toLowerCase()
+  if (tag && !form.tags.includes(tag) && form.tags.length < 20) {
+    form.tags.push(tag); tagInput.value = ''
   }
 }
 
-function removeTag(t: string) {
-  form.tags = form.tags.filter(x => x !== t)
+function removeTag(tag: string) {
+  form.tags = form.tags.filter(x => x !== tag)
 }
 
 function onTagKeydown(e: KeyboardEvent) {
@@ -55,7 +56,7 @@ function onTagKeydown(e: KeyboardEvent) {
 }
 
 async function save() {
-  if (!form.name.trim()) { error.value = 'Le nom est requis.'; return }
+  if (!form.name.trim()) { error.value = t('prot_name_required'); return }
   saving.value = true; error.value = ''
   try {
     const payload = {
@@ -72,18 +73,18 @@ async function save() {
     else saved = await store.createProtocol(payload)
     emit('saved', saved)
   } catch (e: any) {
-    error.value = e?.data?.detail || e?.message || 'Erreur lors de l\'enregistrement.'
+    error.value = e?.data?.detail || e?.message || t('prot_save_error')
   } finally { saving.value = false }
 }
 </script>
 
 <template>
-<AppModal :open="open" :title="editProtocol ? 'Modifier le protocole' : 'Nouveau protocole'" width="720px" @close="$emit('close')">
+<AppModal :open="open" :title="editProtocol ? t('prot_modal_edit') : t('prot_modal_new')" width="720px" @close="$emit('close')">
   <div class="modal-tabs">
     <button v-for="tab in (['general', 'steps', 'reagents'] as const)" :key="tab"
       :class="['mtab', { active: activeTab === tab }]"
       @click="activeTab = tab">
-      {{ tab === 'general' ? '📋 Général' : tab === 'steps' ? '🔢 Étapes' : '🧪 Réactifs' }}
+      {{ tab === 'general' ? t('prot_tab_general') : tab === 'steps' ? t('prot_tab_steps') : t('prot_tab_reagents') }}
     </button>
   </div>
 
@@ -91,18 +92,18 @@ async function save() {
     <!-- Général -->
     <div v-show="activeTab === 'general'" class="tab-pane">
       <div class="field field-full">
-        <label>Nom du protocole <span class="required">*</span></label>
+        <label>{{ t('prot_label_name') }} <span class="required">*</span></label>
         <input v-model="form.name" class="input" placeholder="ex: Western Blot Anti-tubuline" autofocus />
       </div>
       <div class="field">
-        <label>Catégorie</label>
+        <label>{{ t('prot_label_cat') }}</label>
         <select v-model="form.category" class="input">
-          <option value="">— Sans catégorie —</option>
+          <option value="">{{ t('prot_label_no_cat') }}</option>
           <option v-for="c in CATEGORIES" :key="c">{{ c }}</option>
         </select>
       </div>
       <div class="field field-full">
-        <label>Description</label>
+        <label>{{ t('exp_form_desc_label') }}</label>
         <textarea v-model="form.description" class="input textarea" rows="4"
           placeholder="Objectif, contexte, conditions générales…" />
       </div>
@@ -110,27 +111,27 @@ async function save() {
         <label>Tags</label>
         <div class="tags-input-wrap">
           <div class="tags-list">
-            <span v-for="t in form.tags" :key="t" class="tag-chip">
-              {{ t }}
-              <button type="button" class="tag-rm" @click="removeTag(t)">×</button>
+            <span v-for="tag in form.tags" :key="tag" class="tag-chip">
+              {{ tag }}
+              <button type="button" class="tag-rm" @click="removeTag(tag)">×</button>
             </span>
           </div>
-          <input v-model="tagInput" class="tag-input" placeholder="Ajouter un tag…"
+          <input v-model="tagInput" class="tag-input" :placeholder="t('prot_tag_ph')"
             @keydown="onTagKeydown" @blur="addTag" />
         </div>
-        <div class="field-hint">Appuyez sur Entrée ou virgule pour ajouter</div>
+        <div class="field-hint">{{ t('prot_tag_hint') }}</div>
       </div>
     </div>
 
     <!-- Étapes -->
     <div v-show="activeTab === 'steps'" class="tab-pane">
       <div class="field field-full">
-        <label>Étapes du protocole</label>
-        <div class="field-hint" style="margin-bottom:8px">Une étape par ligne. Utilisez des numéros pour ordonner : <code>1. Lyse les cellules</code></div>
+        <label>{{ t('prot_steps_label') }}</label>
+        <div class="field-hint" style="margin-bottom:8px">{{ t('prot_steps_hint') }}</div>
         <textarea v-model="form.steps" class="input textarea steps-area" rows="16"
           placeholder="1. Lyse les cellules (RIPA buffer, 30 min sur glace)&#10;2. Centrifugation 12 000g, 10 min, 4°C&#10;3. Dosage protéique (Bradford)&#10;4. SDS-PAGE (12%)&#10;5. Transfert semi-sec sur membrane PVDF&#10;6. Blocking 5% lait / TBST, 1h RT&#10;7. Anticorps primaire O/N 4°C&#10;8. Lavages TBST (3 × 10 min)&#10;9. Anticorps secondaire HRP, 1h RT&#10;10. Révélation ECL" />
         <div class="step-count-hint">
-          {{ (form.steps.split('\n').filter(l => l.trim()).length) }} étape(s) détectée(s)
+          {{ t('prot_steps_count', { n: form.steps.split('\n').filter(l => l.trim()).length }) }}
         </div>
       </div>
     </div>
@@ -138,12 +139,12 @@ async function save() {
     <!-- Réactifs -->
     <div v-show="activeTab === 'reagents'" class="tab-pane">
       <div class="field field-full">
-        <label>Réactifs & matériel</label>
+        <label>{{ t('prot_reagents_label') }}</label>
         <textarea v-model="form.reagents" class="input textarea" rows="7"
           placeholder="RIPA buffer (Sigma R0278)&#10;PVDF membrane&#10;PageRuler Prestained Protein Ladder&#10;Laemmli Sample Buffer 4x&#10;…" />
       </div>
       <div class="field field-full">
-        <label>Conditions & notes techniques</label>
+        <label>{{ t('prot_conditions_label') }}</label>
         <textarea v-model="form.conditions" class="input textarea" rows="5"
           placeholder="Températures, durées, concentrations critiques…&#10;ex: Anticorps primaire 1:1000 dans 5% BSA/TBST, incubation O/N à 4°C" />
       </div>
@@ -151,9 +152,9 @@ async function save() {
 
     <div v-if="error" class="form-error">{{ error }}</div>
     <div class="form-footer">
-      <button type="button" class="btn btn-ghost" @click="$emit('close')">Annuler</button>
+      <button type="button" class="btn btn-ghost" @click="$emit('close')">{{ t('general_cancel') }}</button>
       <button type="submit" class="btn btn-blue" :disabled="saving">
-        {{ saving ? 'Enregistrement…' : editProtocol ? 'Modifier' : 'Créer le protocole' }}
+        {{ saving ? t('prot_saving') : editProtocol ? t('general_edit') : t('prot_create_btn') }}
       </button>
     </div>
   </form>

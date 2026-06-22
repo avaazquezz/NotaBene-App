@@ -4,41 +4,44 @@
 <template>
   <div>
     <div style="display:flex;gap:8px;margin-bottom:12px">
-      <button class="btn btn-outline btn-sm" @click="addManual">✏️ Saisie manuelle</button>
-      <button class="btn btn-blue btn-sm" @click="doSave" :disabled="!dirty">💾 Sauvegarder</button>
-      <span v-if="dirty" style="color:var(--orange);font-size:12px;align-self:center">Modifications non sauvegardées</span>
+      <button class="btn btn-outline btn-sm" @click="addManual">{{ t('exp_anim_manual') }}</button>
+      <button class="btn btn-blue btn-sm" @click="doSave" :disabled="!dirty">{{ t('exp_anim_save') }}</button>
+      <span v-if="dirty" style="color:var(--orange);font-size:12px;align-self:center">{{ t('exp_anim_unsaved') }}</span>
     </div>
 
     <table>
       <thead>
         <tr>
-          <th>ID Animal</th><th>Rôle</th><th>Date utilisation</th>
-          <th>Note</th><th></th>
+          <th>{{ t('exp_anim_col_id') }}</th>
+          <th>{{ t('exp_anim_col_role') }}</th>
+          <th>{{ t('exp_anim_col_date') }}</th>
+          <th>{{ t('exp_anim_col_note') }}</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(a, i) in animals" :key="i">
+        <tr v-for="(a, i) in localAnimals" :key="i">
           <td><input v-model="a.animal_id" class="inline-input" placeholder="ID e.g. MOUSE-001" @input="markDirty" /></td>
           <td>
             <select v-model="a.role" class="inline-select" @change="onRoleChange(a)">
               <option value="">—</option>
-              <option value="Observation">Observation</option>
-              <option value="Expérience non terminale">Expérience non terminale</option>
-              <option value="Prélèvement">Prélèvement</option>
-              <option value="Prélèvement terminal">Prélèvement terminal</option>
-              <option value="Expérience terminale/euthanasie">Expérience terminale/euthanasie</option>
-              <option value="Contrôle">Contrôle</option>
-              <option value="Reproduction">Reproduction</option>
-              <option value="Transfert">Transfert</option>
+              <option value="Observation">{{ t('role_observation') }}</option>
+              <option value="Expérience non terminale">{{ t('role_non_terminal') }}</option>
+              <option value="Prélèvement">{{ t('role_sample') }}</option>
+              <option value="Prélèvement terminal">{{ t('role_terminal_sample') }}</option>
+              <option value="Expérience terminale/euthanasie">{{ t('role_terminal_exp') }}</option>
+              <option value="Contrôle">{{ t('role_control') }}</option>
+              <option value="Reproduction">{{ t('role_breeding') }}</option>
+              <option value="Transfert">{{ t('role_transfer') }}</option>
             </select>
           </td>
           <td><input v-model="a.use_date" type="date" class="inline-input" @input="markDirty" /></td>
           <td><input v-model="a.note" class="inline-input" @input="markDirty" /></td>
           <td><button class="icon-btn" @click="removeAnimal(i)">🗑️</button></td>
         </tr>
-        <tr v-if="!animals.length">
+        <tr v-if="!localAnimals.length">
           <td colspan="5">
-            <div class="empty" style="padding:16px"><p>Aucun animal enregistré.</p></div>
+            <div class="empty" style="padding:16px"><p>{{ t('exp_anim_empty') }}</p></div>
           </td>
         </tr>
       </tbody>
@@ -48,6 +51,7 @@
 
 <script setup lang="ts">
 import type { AnimalUsed } from '~/types'
+const { t } = useI18n()
 
 const props = defineProps<{
   animals: AnimalUsed[]
@@ -71,7 +75,7 @@ function markDirty() { dirty.value = true }
 function onRoleChange(a: AnimalUsed) {
   markDirty()
   if (a.role.includes('Expérience terminale') || a.role.includes('euthanasie')) {
-    if (!confirm('Ce rôle va marquer l\'animal comme Euthanasié. Confirmer ?')) {
+    if (!confirm(t('exp_anim_eutha_confirm'))) {
       a.role = ''
     }
   }

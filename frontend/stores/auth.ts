@@ -22,12 +22,18 @@ export const useAuthStore = defineStore('auth', () => {
   function setTokens(tokens: AuthResponse) {
     accessToken.value = tokens.access_token
     refreshToken.value = tokens.refresh_token
+    if (import.meta.client) {
+      localStorage.setItem('nb_rt', tokens.refresh_token)
+    }
   }
 
   function clearState() {
     user.value = null
     accessToken.value = null
     refreshToken.value = null
+    if (import.meta.client) {
+      localStorage.removeItem('nb_rt')
+    }
   }
 
   async function login(payload: LoginPayload) {
@@ -97,9 +103,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    user: readonly(user),
-    accessToken: readonly(accessToken),
-    refreshToken: readonly(refreshToken),
+    user,
+    accessToken,
+    refreshToken,
     isAuthenticated,
     login,
     register,

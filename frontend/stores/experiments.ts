@@ -8,7 +8,7 @@ export const useExperimentsStore = defineStore('experiments', () => {
   function getApi() { const { $api } = useNuxtApp(); return $api as ReturnType<typeof $fetch.create> }
   function getToken(): string | null { try { return useAuthStore().accessToken } catch { return null } }
 
-  async function fetchProjects() { projects.value = (await getApi()<Project[]>('/api/projects')) || [] }
+  async function fetchProjects() { const res = await getApi()<{items: Project[], total: number}>('/api/projects'); projects.value = res?.items || [] }
   async function createProject(d: Partial<Project>) { const p = await getApi()<Project>('/api/projects',{method:'POST',body:d}); projects.value.unshift(p); return p }
   async function updateProject(id: string, d: Partial<Project>) { const u = await getApi()<Project>(`/api/projects/${id}`,{method:'PATCH',body:d}); const i = projects.value.findIndex(p=>p.id===id); if(i!==-1) projects.value[i]=u; return u }
   async function deleteProject(id: string) { await getApi()(`/api/projects/${id}`,{method:'DELETE'}); projects.value=projects.value.filter(p=>p.id!==id) }

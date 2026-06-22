@@ -173,6 +173,7 @@ async def health(db: AsyncSession = Depends(get_db)) -> dict:
 
     all_ok = all(v == "ok" for v in services.values())
     return {
+        "message": "Hey there! The NotaBene API is alive.",
         "status": "ok" if all_ok else "degraded",
         "services": services,
         "environment": settings.ENVIRONMENT,

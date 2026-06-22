@@ -7,7 +7,35 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   ssr: true,
 
+  app: {
+    head: {
+      title: 'NotaBene — Lab Notebook',
+      htmlAttrs: { lang: 'fr' },
+      meta: [
+        { charset: 'utf-8' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'description', content: 'Cahier de laboratoire numérique pour les équipes de recherche universitaire' },
+        { name: 'theme-color', content: '#070f1a' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+        { name: 'apple-mobile-web-app-title', content: 'NotaBene' },
+        { name: 'msapplication-TileColor', content: '#070f1a' },
+        { name: 'color-scheme', content: 'dark' },
+      ],
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.svg' },
+        { rel: 'apple-touch-icon', href: '/logo.svg' },
+        { rel: 'manifest', href: '/site.webmanifest' },
+      ],
+    },
+  },
+
   modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
+
+  components: {
+    dirs: [{ path: '~/components', pathPrefix: false }],
+  },
 
   css: ['~/assets/css/main.css', '~/assets/css/admin.css'],
 

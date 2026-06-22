@@ -5,24 +5,24 @@
 <template>
   <div class="modal-backdrop" @click.self="$emit('close')">
     <div class="modal" style="width: 700px; max-height: 90vh; overflow-y: auto;">
-      <h2>{{ isEdit ? 'Modifier l\'expérience' : 'Nouvelle expérience' }}</h2>
+      <h2>{{ isEdit ? t('exp_form_edit_title') : t('exp_form_new_title') }}</h2>
 
       <!-- PDF Import (create only) -->
       <div v-if="!isEdit" class="pdf-drop" @click="triggerFile">
-        <span>📄 Glissez un PDF ici ou cliquez pour importer</span>
+        <span>{{ t('exp_form_pdf_drop') }}</span>
         <input ref="fileInput" type="file" accept=".pdf" hidden @change="onPdfImport" />
       </div>
 
       <!-- Title -->
       <div class="form-group">
-        <label>Titre *</label>
-        <input v-model="form.title" placeholder="Titre de l'expérience" />
+        <label>{{ t('exp_form_title_label') }}</label>
+        <input v-model="form.title" :placeholder="t('exp_form_title_ph')" />
       </div>
 
       <!-- Project -->
       <div class="form-group">
-        <label>Projet</label>
-        <input v-model="form.project_name" placeholder="Nom du projet (ou sélectionner existant)" list="project-list" />
+        <label>{{ t('exp_projects_title') }}</label>
+        <input v-model="form.project_name" :placeholder="t('exp_form_project_ph')" list="project-list" />
         <datalist id="project-list">
           <option v-for="p in projects" :key="p.id" :value="p.name" />
         </datalist>
@@ -30,10 +30,10 @@
 
       <!-- Type -->
       <div class="form-group">
-        <label>Type</label>
+        <label>{{ t('exp_form_type_label') }}</label>
         <select v-model="form.type">
           <option value="">—</option>
-          <option v-for="t in EXP_TYPES" :key="t" :value="t">{{ t }}</option>
+          <option v-for="expType in EXP_TYPES" :key="expType" :value="expType">{{ expType }}</option>
         </select>
         <button
           v-if="form.type && hasTemplate"
@@ -41,13 +41,13 @@
           style="margin-top:6px"
           @click="loadTemplate"
         >
-          📋 Charger protocole {{ form.type }}
+          {{ t('exp_form_load_template', { type: form.type }) }}
         </button>
       </div>
 
       <!-- Tags -->
       <div class="form-group">
-        <label>Tags (Entrée pour ajouter)</label>
+        <label>{{ t('exp_form_tags_label') }}</label>
         <div class="chip-input">
           <span v-for="(tag, i) in form.tags" :key="i" class="chip">
             {{ tag }} <button @click="removeTag(i)">×</button>
@@ -55,7 +55,7 @@
           <input
             ref="tagInput"
             v-model="tagDraft"
-            placeholder="Tag…"
+            :placeholder="t('exp_form_tag_ph')"
             @keydown.enter.prevent="addTag"
             @keydown.backspace="onTagBackspace"
           />
@@ -64,50 +64,53 @@
 
       <!-- Goal / Readout / Description -->
       <div class="form-group">
-        <label>Objectif</label>
-        <input v-model="form.goal" placeholder="Objectif de l'expérience" />
+        <label>{{ t('exp_detail_objective') }}</label>
+        <input v-model="form.goal" :placeholder="t('exp_form_goal_ph')" />
       </div>
       <div class="form-group">
-        <label>Read-out</label>
-        <input v-model="form.readout" placeholder="Mesure / résultat attendu" />
+        <label>{{ t('exp_detail_readout') }}</label>
+        <input v-model="form.readout" :placeholder="t('exp_form_readout_ph')" />
       </div>
       <div class="form-group">
-        <label>Description</label>
-        <textarea v-model="form.description" rows="3" placeholder="Description…"></textarea>
+        <label>{{ t('exp_form_desc_label') }}</label>
+        <textarea v-model="form.description" rows="3" :placeholder="t('proj_desc_ph')"></textarea>
       </div>
 
       <!-- Status -->
       <div class="form-group">
-        <label>Statut</label>
+        <label>{{ t('exp_form_status_label') }}</label>
         <select v-model="form.status">
-          <option v-for="s in ['Planifiée', 'En cours', 'Terminée', 'Suspendue']" :key="s" :value="s">{{ s }}</option>
+          <option value="Planifiée">{{ t('status_planned') }}</option>
+          <option value="En cours">{{ t('status_in_progress') }}</option>
+          <option value="Terminée">{{ t('status_completed') }}</option>
+          <option value="Suspendue">{{ t('status_suspended') }}</option>
         </select>
       </div>
 
       <!-- Protocol mode toggle -->
       <div class="form-group">
-        <label>Protocole</label>
+        <label>{{ t('exp_form_protocol_label') }}</label>
         <div style="display:flex; gap:8px; margin-bottom:8px">
           <button
             class="btn btn-sm"
             :class="protocolMode === 'steps' ? 'btn-blue' : 'btn-outline'"
             @click="protocolMode = 'steps'"
-          >Étapes</button>
+          >{{ t('exp_form_steps_btn') }}</button>
           <button
             class="btn btn-sm"
             :class="protocolMode === 'text' ? 'btn-blue' : 'btn-outline'"
             @click="protocolMode = 'text'"
-          >Texte libre</button>
+          >{{ t('exp_form_text_btn') }}</button>
         </div>
 
         <!-- Step builder -->
         <div v-if="protocolMode === 'steps'">
           <div v-for="(step, i) in form.steps" :key="i" class="step-row">
             <span class="step-num">{{ i + 1 }}</span>
-            <input v-model="step.description" placeholder="Description de l'étape…" />
-            <button class="icon-btn" @click="removeStep(i)" title="Supprimer">🗑️</button>
+            <input v-model="step.description" :placeholder="t('exp_form_step_ph')" />
+            <button class="icon-btn" @click="removeStep(i)" :title="t('general_delete')">🗑️</button>
           </div>
-          <button class="btn btn-outline btn-sm" style="margin-top:8px" @click="addStep">+ Ajouter une étape</button>
+          <button class="btn btn-outline btn-sm" style="margin-top:8px" @click="addStep">{{ t('exp_form_add_step') }}</button>
         </div>
 
         <!-- Text mode -->
@@ -115,26 +118,32 @@
           v-else
           v-model="form.protocol_text"
           rows="6"
-          placeholder="Protocole en texte libre…"
+          :placeholder="t('exp_form_protocol_ph')"
         ></textarea>
       </div>
 
       <!-- Antibody table (IF/WB/Whole Mount) -->
       <div v-if="showAntibodyTable" class="form-group">
-        <label>Anticorps</label>
+        <label>{{ t('exp_detail_antibodies') }}</label>
         <table style="margin-bottom:8px">
           <thead>
             <tr>
-              <th>Type</th><th>Anticorps</th><th>Fournisseur</th>
-              <th>Espèce</th><th>Dilution</th><th>Canal</th><th>Conditions</th><th></th>
+              <th>{{ t('exp_form_ab_type') }}</th>
+              <th>{{ t('exp_ab_col_name') }}</th>
+              <th>{{ t('exp_ab_col_supplier') }}</th>
+              <th>{{ t('exp_ab_col_species') }}</th>
+              <th>{{ t('exp_ab_col_dilution') }}</th>
+              <th>{{ t('exp_ab_col_channel') }}</th>
+              <th>{{ t('exp_ab_col_conditions') }}</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(ab, i) in form.antibodies" :key="i">
               <td>
                 <select v-model="ab.type" class="inline-select">
-                  <option value="Primaire">Primaire</option>
-                  <option value="Secondaire">Secondaire</option>
+                  <option value="Primaire">{{ t('exp_form_ab_primary') }}</option>
+                  <option value="Secondaire">{{ t('exp_form_ab_secondary') }}</option>
                 </select>
               </td>
               <td><input v-model="ab.name" class="inline-input" /></td>
@@ -155,14 +164,14 @@
             </tr>
           </tbody>
         </table>
-        <button class="btn btn-outline btn-sm" @click="addAntibody">+ Ajouter anticorps</button>
+        <button class="btn btn-outline btn-sm" @click="addAntibody">{{ t('exp_form_add_ab') }}</button>
       </div>
 
       <!-- Footer -->
       <div class="modal-footer">
-        <button class="btn btn-outline" @click="$emit('close')">Annuler</button>
+        <button class="btn btn-outline" @click="$emit('close')">{{ t('general_cancel') }}</button>
         <button class="btn btn-blue" :disabled="!form.title" @click="doSave">
-          {{ isEdit ? 'Sauvegarder' : 'Créer' }}
+          {{ isEdit ? t('general_save') : t('general_create') }}
         </button>
       </div>
     </div>
@@ -181,6 +190,7 @@ const emit = defineEmits<{
   saved: [exp: Experiment]
 }>()
 
+const { t } = useI18n()
 const store = useExperimentsStore()
 const fileInput = ref<HTMLInputElement | null>(null)
 const tagInput = ref<HTMLInputElement | null>(null)
@@ -236,7 +246,6 @@ const TEMPLATES: Record<string, { steps: string[]; goal: string; readout: string
 
 const hasTemplate = computed(() => form.value.type && TEMPLATES[form.value.type])
 
-// Antibody table visibility
 const ANTIBODY_TYPES = ['Immunofluorescence / IF', 'Western Blot', 'Whole Mount']
 const showAntibodyTable = computed(() => ANTIBODY_TYPES.includes(form.value.type || ''))
 
@@ -275,9 +284,9 @@ const tagDraft = ref('')
 
 // ── Tags ─────────────────────────────────────────────────────────────────────
 function addTag() {
-  const t = tagDraft.value.trim()
-  if (t && !form.value.tags.includes(t)) {
-    form.value.tags.push(t)
+  const tagText = tagDraft.value.trim()
+  if (tagText && !form.value.tags.includes(tagText)) {
+    form.value.tags.push(tagText)
   }
   tagDraft.value = ''
 }
@@ -324,22 +333,18 @@ async function onPdfImport(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
 
-  // Basic filename parsing
   const name = file.name.replace(/\.pdf$/i, '').replace(/[_-]/g, ' ')
   form.value.title = name
 
-  // Detect type from filename
   const lower = name.toLowerCase()
-  for (const t of EXP_TYPES) {
-    if (lower.includes(t.toLowerCase())) {
-      form.value.type = t
+  for (const expType of EXP_TYPES) {
+    if (lower.includes(expType.toLowerCase())) {
+      form.value.type = expType
       break
     }
   }
 
-  // Try to extract text (basic via FileReader for text-based PDFs)
   const text = await file.text()
-  // Parse eLabFTW markers
   if (text.includes('eLabFTW')) {
     const lines = text.split(/\n|\r\n/)
     for (const line of lines) {
@@ -347,13 +352,12 @@ async function onPdfImport(e: Event) {
       if (/^Objectif:?\s/i.test(line)) form.value.goal = line.replace(/^Objectif:?\s*/i, '')
       if (/^Read-?out:?\s/i.test(line)) form.value.readout = line.replace(/^Read-?out:?\s*/i, '')
       if (/^Tags:?\s/i.test(line)) {
-        const t = line.replace(/^Tags:?\s*/i, '').split(/[,;]/)
-        form.value.tags = t.map(x => x.trim()).filter(Boolean)
+        const tagList = line.replace(/^Tags:?\s*/i, '').split(/[,;]/)
+        form.value.tags = tagList.map(x => x.trim()).filter(Boolean)
       }
     }
   }
 
-  // Detect steps from numbered lines
   const stepLines = text.split(/\n|\r\n/).filter((l: string) => /^\d+[\.\)]\s/.test(l))
   if (stepLines.length) {
     protocolMode.value = 'steps'
@@ -376,7 +380,6 @@ async function doSave() {
     antibodies: form.value.antibodies,
   }
 
-  // Project
   const projectName = form.value.project_name.trim()
   if (projectName) {
     const proj = store.projects.find(p => p.name.toLowerCase() === projectName.toLowerCase())
@@ -388,7 +391,6 @@ async function doSave() {
     }
   }
 
-  // Protocol
   if (protocolMode.value === 'steps') {
     payload.steps = form.value.steps.filter((s: any) => s.description.trim())
   } else {
@@ -397,7 +399,6 @@ async function doSave() {
 
   let result: Experiment
   if (isEdit.value && props.experiment) {
-    // For edit, don't send steps/structure changes via PATCH
     const patchPayload = { ...payload }
     delete patchPayload.steps
     delete patchPayload.protocol_text

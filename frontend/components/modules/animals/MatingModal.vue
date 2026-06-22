@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Mating } from '~/stores/animals'
+const { t } = useI18n()
 const props = defineProps<{ open: boolean; editMating: Mating | null }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const store = useAnimalsStore()
@@ -24,57 +25,57 @@ watch(() => props.open, v => {
 })
 
 async function save() {
-  if (!form.male.trim() || !form.female.trim()) { error.value = 'Mâle et femelle requis.'; return }
+  if (!form.male.trim() || !form.female.trim()) { error.value = t('mating_val_error'); return }
   saving.value = true; error.value = ''
   try {
     if (props.editMating) await store.updateMating(props.editMating.id, form)
     else await store.createMating(form)
     emit('saved')
   } catch (e: any) {
-    error.value = e?.data?.detail || e?.message || 'Erreur'
+    error.value = e?.data?.detail || e?.message || t('general_error')
   } finally { saving.value = false }
 }
 </script>
 
 <template>
-<AppModal :open="open" :title="editMating ? 'Modifier l\'accouplement' : 'Nouvel accouplement'" width="520px" @close="$emit('close')">
+<AppModal :open="open" :title="editMating ? t('mating_title_edit') : t('mating_title_new')" width="520px" @close="$emit('close')">
   <form @submit.prevent="save">
     <div class="form-grid-2">
       <div class="field">
-        <label>Mâle ♂ *</label>
-        <input v-model="form.male" class="input" placeholder="ID ou description" required />
+        <label>{{ t('mating_male') }}</label>
+        <input v-model="form.male" class="input" :placeholder="t('mating_id_ph')" required />
       </div>
       <div class="field">
-        <label>Femelle ♀ *</label>
-        <input v-model="form.female" class="input" placeholder="ID ou description" required />
+        <label>{{ t('mating_female') }}</label>
+        <input v-model="form.female" class="input" :placeholder="t('mating_id_ph')" required />
       </div>
       <div class="field">
-        <label>Cage</label>
+        <label>{{ t('anim_field_cage') }}</label>
         <input v-model="form.cage" class="input" />
       </div>
       <div class="field">
-        <label>Date de début</label>
+        <label>{{ t('mating_start') }}</label>
         <input v-model="form.start_date" type="date" class="input" />
       </div>
       <div class="field">
-        <label>Statut</label>
+        <label>{{ t('anim_field_status') }}</label>
         <select v-model="form.status" class="input">
-          <option>Actif</option>
-          <option>Portée obtenue</option>
-          <option>Sans succès</option>
-          <option>Terminé</option>
+          <option value="Actif">{{ t('mating_st_active') }}</option>
+          <option value="Portée obtenue">{{ t('mating_st_litter') }}</option>
+          <option value="Sans succès">{{ t('mating_st_failed') }}</option>
+          <option value="Terminé">{{ t('mating_st_done') }}</option>
         </select>
       </div>
     </div>
     <div class="field" style="margin-top:12px">
-      <label>Notes</label>
+      <label>{{ t('anim_field_notes') }}</label>
       <textarea v-model="form.notes" class="input textarea" rows="3" />
     </div>
     <div v-if="error" class="form-error">{{ error }}</div>
     <div class="form-footer">
-      <button type="button" class="btn btn-ghost" @click="$emit('close')">Annuler</button>
+      <button type="button" class="btn btn-ghost" @click="$emit('close')">{{ t('general_cancel') }}</button>
       <button type="submit" class="btn btn-blue" :disabled="saving">
-        {{ saving ? '…' : (editMating ? 'Modifier' : 'Créer') }}
+        {{ saving ? '…' : (editMating ? t('general_edit') : t('general_create')) }}
       </button>
     </div>
   </form>

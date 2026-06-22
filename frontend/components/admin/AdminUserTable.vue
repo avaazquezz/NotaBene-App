@@ -7,6 +7,7 @@
 -->
 <script setup lang="ts">
 import type { AdminUser } from '~/types'
+const { t } = useI18n()
 
 const props = defineProps<{
   users: AdminUser[]
@@ -28,8 +29,8 @@ function initials(name: string): string {
 
 function roleLabel(role: string): string {
   const map: Record<string, string> = {
-    chercheur: 'Chercheur', technicien: 'Tech', phd: 'PhD',
-    postdoc: 'Postdoc', pi: 'PI', etudiant: 'Étudiant',
+    chercheur: t('role_chercheur'), technicien: t('role_technicien'), phd: t('role_phd'),
+    postdoc: t('role_postdoc'), pi: t('role_pi'), etudiant: t('role_etudiant'),
   }
   return map[role] || role
 }
@@ -42,24 +43,24 @@ function formatDate(iso: string): string {
 <template>
   <div class="table-card">
     <div class="table-top">
-      <h3>Utilisateurs</h3>
-      <span class="table-count">{{ total }} au total</span>
+      <h3>{{ t('admin_users') }}</h3>
+      <span class="table-count">{{ t('admin_total_count', { n: total }) }}</span>
     </div>
 
-    <div v-if="loading" class="admin-loading">Chargement…</div>
+    <div v-if="loading" class="admin-loading">{{ t('general_loading') }}</div>
 
     <table v-else-if="users.length > 0">
       <thead>
         <tr>
-          <th>Nom</th>
-          <th>Email</th>
-          <th>Rôle</th>
-          <th>Équipe</th>
-          <th>Plan</th>
-          <th>Inscription</th>
-          <th>Dernière session</th>
-          <th>Statut</th>
-          <th>Actions</th>
+          <th>{{ t('admin_col_name') }}</th>
+          <th>{{ t('admin_col_email') }}</th>
+          <th>{{ t('admin_col_role') }}</th>
+          <th>{{ t('admin_col_team') }}</th>
+          <th>{{ t('admin_col_plan') }}</th>
+          <th>{{ t('admin_col_joined') }}</th>
+          <th>{{ t('admin_col_last_seen') }}</th>
+          <th>{{ t('admin_col_status') }}</th>
+          <th>{{ t('admin_col_actions') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -86,37 +87,37 @@ function formatDate(iso: string): string {
             </span>
           </td>
           <td class="admin-td-muted">{{ formatDate(u.created_at) }}</td>
-          <td class="admin-td-muted">{{ u.last_seen_at ? formatDate(u.last_seen_at) : 'Jamais' }}</td>
+          <td class="admin-td-muted">{{ u.last_seen_at ? formatDate(u.last_seen_at) : t('admin_never') }}</td>
           <td>
             <span class="badge" :class="u.is_active ? 'badge-green' : 'badge-red'">
-              {{ u.is_active ? 'Actif' : 'Suspendu' }}
+              {{ u.is_active ? t('admin_status_active') : t('admin_status_suspended') }}
             </span>
           </td>
           <td>
             <div class="admin-actions">
-              <button class="icon-btn" title="Voir détails" @click="emit('view', u)">
+              <button class="icon-btn" :title="t('admin_action_view')" @click="emit('view', u)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                   <circle cx="12" cy="12" r="3" />
                 </svg>
               </button>
-              <button v-if="u.is_active" class="icon-btn" title="Suspendre" @click="emit('suspend', u)">
+              <button v-if="u.is_active" class="icon-btn" :title="t('admin_action_suspend')" @click="emit('suspend', u)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="12" r="10" /><line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
                 </svg>
               </button>
-              <button v-else class="icon-btn admin-icon-green" title="Réactiver" @click="emit('reactivate', u)">
+              <button v-else class="icon-btn admin-icon-green" :title="t('admin_action_reactivate')" @click="emit('reactivate', u)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
                 </svg>
               </button>
-              <button class="icon-btn admin-icon-orange" title="Impersonner" @click="emit('impersonate', u)">
+              <button class="icon-btn admin-icon-orange" :title="t('admin_action_impersonate')" @click="emit('impersonate', u)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
                   <polyline points="10 17 15 12 10 7" /><line x1="15" y1="12" x2="3" y2="12" />
                 </svg>
               </button>
-              <button class="icon-btn admin-icon-red" title="Supprimer" @click="emit('delete', u)">
+              <button class="icon-btn admin-icon-red" :title="t('admin_action_delete')" @click="emit('delete', u)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                 </svg>
@@ -128,7 +129,7 @@ function formatDate(iso: string): string {
     </table>
 
     <div v-else class="empty">
-      <h3>Aucun utilisateur</h3>
+      <h3>{{ t('admin_no_users') }}</h3>
     </div>
   </div>
 </template>
