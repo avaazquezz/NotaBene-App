@@ -41,7 +41,7 @@ onMounted(()=>loadData())
 </script>
 <template>
 <div class="page">
-<div class="page-header"><div><div class="page-title">{{ t('nav_inventory') }}</div><div class="page-subtitle">{{ t('inv_subtitle') }}</div></div><div class="header-actions"><button v-if="activeTab==='stock'" class="btn btn-blue" @click="onAddItem">+ {{ t('inv_add_item') }}</button><button v-if="activeTab==='stock'" class="btn btn-ghost" @click="showImportWizard=true">📤 {{ t('inv_import') }}</button><button v-if="activeTab==='orders'" class="btn btn-blue" @click="onCreateOrder">+ {{ t('order_add') }}</button></div></div>
+<div class="page-header"><div><div class="page-title">{{ t('nav_inventory') }}</div><div class="page-subtitle">{{ t('inv_subtitle') }}</div></div><div class="header-actions"><button v-if="activeTab==='stock'" class="btn btn-blue" @click="onAddItem">+ {{ t('inv_add_item') }}</button><button v-if="activeTab==='stock'" class="btn btn-ghost" @click="showImportWizard=true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="14" height="14"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> {{ t('inv_import') }}</button><button v-if="activeTab==='orders'" class="btn btn-blue" @click="onCreateOrder">+ {{ t('order_add') }}</button></div></div>
 <div class="tab-bar"><button v-for="tab in [{key:'stock'as const,label:t('inv_tab_stock'),count:store.total},{key:'orders'as const,label:t('inv_tab_orders'),count:store.totalOrders},{key:'alerts'as const,label:t('inv_tab_alerts'),count:store.alerts.length}]" :key="tab.key" :class="['tab-btn',{active:activeTab===tab.key}]" @click="activeTab=tab.key">{{ tab.label }}<span v-if="tab.count>0" class="tab-badge">{{ tab.count }}</span></button></div>
 <div v-if="activeTab==='stock'" class="tab-content">
 <div class="filters-row"><div class="search-box"><input v-model="store.invFilters.search" type="text" class="search-input" :placeholder="t('inv_search_placeholder')" /></div><select v-model="store.invFilters.category" class="filter-select"><option value="">{{ t('inv_all_categories') }}</option><option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option></select><select v-model="store.invFilters.status" class="filter-select"><option value="">{{ t('inv_all_statuses') }}</option><option value="Neuf">Neuf</option><option value="Ouvert">Ouvert</option><option value="Proche péremption">Proche péremption</option><option value="Expiré">Expiré</option></select><label class="checkbox-label"><input v-model="store.invFilters.showExhausted" type="checkbox" />{{ t('inv_show_exhausted') }}</label></div>
@@ -87,8 +87,6 @@ onMounted(()=>loadData())
 .filter-select:hover{border-color:var(--border3)}
 .checkbox-label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer;white-space:nowrap}
 .header-actions{display:flex;gap:8px}
-.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border);padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-family:inherit;transition:.15s}
-.btn-ghost:hover{border-color:var(--cyan);color:var(--cyan)}
 .cell-name{font-weight:600}.cell-sub{color:var(--text2);font-size:11px;margin-top:2px}.cell-muted{color:var(--text2)}
 .lot-badge{display:inline-block;background:var(--cyan-dim);color:var(--cyan);font-family:monospace;font-size:11px;padding:1px 6px;border-radius:3px;margin-left:6px}
 .qty-badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700}
@@ -112,4 +110,46 @@ onMounted(()=>loadData())
 .form-group label{font-size:12px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
 .input{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:13px;font-family:inherit;transition:border-color .15s}
 .input:focus{outline:none;border-color:var(--cyan)}.form-error{margin-top:12px;padding:8px 12px;background:var(--red-l);color:var(--red);border-radius:6px;font-size:12px}
+
+/* ── Mobile: tabla → cards ── */
+@media (max-width: 768px) {
+  .filters-row { flex-direction: column; align-items: stretch; }
+  .search-box { min-width: 0; }
+
+  /* Stock table as cards */
+  .tab-content .table-card { overflow: visible; background: transparent; border: none; box-shadow: none; }
+  .tab-content .table { display: block; min-width: 0; }
+  .tab-content .table thead { display: none; }
+  .tab-content .table tbody { display: flex; flex-direction: column; gap: 8px; }
+  .tab-content .table tbody tr {
+    display: block;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 14px;
+    transition: border-color .15s;
+  }
+  .tab-content .table tbody tr:hover { border-color: var(--border3); }
+  .tab-content .table tbody td {
+    display: none;
+    border: none; padding: 0;
+  }
+  /* Stock: Name(1) Category(2) Qty(5) Status(6) Expiry(7) Actions(9) */
+  .tab-content .table tbody td:nth-child(1) { display: block; padding-bottom: 8px; }
+  .tab-content .table tbody td:nth-child(2),
+  .tab-content .table tbody td:nth-child(5),
+  .tab-content .table tbody td:nth-child(6) { display: inline-block; margin-right: 6px; vertical-align: middle; }
+  .tab-content .table tbody td:nth-child(7) { display: block; margin-top: 6px; font-size: 12px; }
+  .tab-content .table tbody td:last-child {
+    display: block; margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  /* Orders: Product(1) Qty(3) Status(7) Actions(8) */
+  /* Override: hide 2,4,5,6 — already hidden. Show 3 for orders */
+  .tab-content .table tbody td:nth-child(3) { display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+  .alerts-grid { grid-template-columns: 1fr; }
+  .tab-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tab-bar::-webkit-scrollbar { display: none; }
+}
 </style>

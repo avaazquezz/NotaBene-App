@@ -233,55 +233,92 @@ onMounted(() => loadView('registre'))
     <div v-if="store.loading" class="loading-state">{{ t('general_loading') }}</div>
     <AppEmptyState v-else-if="store.animals.length===0" icon="animals"
       :message="t('anim_empty_title')" :description="t('anim_empty_desc')" />
-    <div v-else class="table-card">
-      <table class="table">
-        <thead><tr>
-          <th>ID</th>
-          <th>{{ t('anim_col_species') }}</th>
-          <th>{{ t('anim_col_sex') }}</th>
-          <th>{{ t('anim_col_genotype') }}</th>
-          <th>{{ t('anim_col_line') }}</th>
-          <th>{{ t('anim_col_colony') }}</th>
-          <th>{{ t('anim_col_birth') }}</th>
-          <th>{{ t('anim_col_status') }}</th>
-          <th>{{ t('anim_col_tracking') }}</th>
-          <th>{{ t('anim_col_cage') }}</th>
-          <th></th>
-        </tr></thead>
-        <tbody>
-          <tr v-for="a in store.animals" :key="a.id" class="clickable-row" @click="onRowClick(a)">
-            <td>
-              <div class="cell-id">{{ a.animal_id || a.tmp_id || '—' }}</div>
-              <div v-if="a.animal_id && a.tmp_id" class="cell-sub text-muted">tmp: {{ a.tmp_id }}</div>
-            </td>
-            <td><AppBadge variant="blue">{{ SPECIES_MAP[a.species] ?? a.species }}</AppBadge></td>
-            <td class="text-muted">{{ a.sex || '—' }}</td>
-            <td><code v-if="a.genotype" class="geno-code">{{ a.genotype }}</code><span v-else class="text-muted">—</span></td>
-            <td class="text-muted">{{ a.lineage || '—' }}</td>
-            <td class="text-muted">{{ a.colony || '—' }}</td>
-            <td>
-              <span class="text-sm">{{ formatDate(a.birth_date) }}</span>
-              <span v-if="a.dob_approx" class="approx">~</span>
-            </td>
-            <td><AppBadge :variant="statusVariant(a.status)">{{ a.status }}</AppBadge></td>
-            <td>
-              <AppBadge :variant="trackingVariant(a.tracking_status)">{{ TRACKING_MAP[a.tracking_status] ?? a.tracking_status }}</AppBadge>
-              <div v-if="store.isWeaningOverdue(a)" class="wean-alert">
-                ⚠️ {{ t('anim_to_wean') }}
-                <button class="btn-micro" @click.stop="onWean(a)">{{ t('anim_wean_btn') }}</button>
-              </div>
-            </td>
-            <td><code class="cage-code">{{ a.cage || '—' }}</code></td>
-            <td>
-              <div class="cell-actions" @click.stop>
-                <button class="action-btn" @click="onEditAnimal(a)" :title="t('general_edit')">✏️</button>
-                <button class="action-btn action-danger" @click="onDeleteAnimal(a)" :title="t('general_delete')">🗑</button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-else>
+      <!-- Desktop: tabla -->
+      <div class="table-card desktop-table">
+        <table class="table">
+          <thead><tr>
+            <th>ID</th>
+            <th>{{ t('anim_col_species') }}</th>
+            <th>{{ t('anim_col_sex') }}</th>
+            <th>{{ t('anim_col_genotype') }}</th>
+            <th>{{ t('anim_col_line') }}</th>
+            <th>{{ t('anim_col_colony') }}</th>
+            <th>{{ t('anim_col_birth') }}</th>
+            <th>{{ t('anim_col_status') }}</th>
+            <th>{{ t('anim_col_tracking') }}</th>
+            <th>{{ t('anim_col_cage') }}</th>
+            <th></th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="a in store.animals" :key="a.id" class="clickable-row" @click="onRowClick(a)">
+              <td>
+                <div class="cell-id">{{ a.animal_id || a.tmp_id || '—' }}</div>
+                <div v-if="a.animal_id && a.tmp_id" class="cell-sub text-muted">tmp: {{ a.tmp_id }}</div>
+              </td>
+              <td><AppBadge variant="blue">{{ SPECIES_MAP[a.species] ?? a.species }}</AppBadge></td>
+              <td class="text-muted">{{ a.sex || '—' }}</td>
+              <td><code v-if="a.genotype" class="geno-code">{{ a.genotype }}</code><span v-else class="text-muted">—</span></td>
+              <td class="text-muted">{{ a.lineage || '—' }}</td>
+              <td class="text-muted">{{ a.colony || '—' }}</td>
+              <td>
+                <span class="text-sm">{{ formatDate(a.birth_date) }}</span>
+                <span v-if="a.dob_approx" class="approx">~</span>
+              </td>
+              <td><AppBadge :variant="statusVariant(a.status)">{{ a.status }}</AppBadge></td>
+              <td>
+                <AppBadge :variant="trackingVariant(a.tracking_status)">{{ TRACKING_MAP[a.tracking_status] ?? a.tracking_status }}</AppBadge>
+                <div v-if="store.isWeaningOverdue(a)" class="wean-alert">
+                  ⚠️ {{ t('anim_to_wean') }}
+                  <button class="btn-micro" @click.stop="onWean(a)">{{ t('anim_wean_btn') }}</button>
+                </div>
+              </td>
+              <td><code class="cage-code">{{ a.cage || '—' }}</code></td>
+              <td>
+                <div class="cell-actions" @click.stop>
+                  <button class="action-btn" @click="onEditAnimal(a)" :title="t('general_edit')">✏️</button>
+                  <button class="action-btn action-danger" @click="onDeleteAnimal(a)" :title="t('general_delete')">🗑</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile: cards -->
+      <div class="anim-mobile-cards">
+        <div
+          v-for="a in store.animals"
+          :key="a.id"
+          class="anim-mcard"
+          @click="onRowClick(a)"
+        >
+          <div class="amc-top">
+            <div class="amc-id">{{ a.animal_id || a.tmp_id || '—' }}</div>
+            <div class="amc-badges">
+              <AppBadge variant="blue">{{ SPECIES_MAP[a.species] ?? a.species }}</AppBadge>
+              <AppBadge :variant="statusVariant(a.status)">{{ a.status }}</AppBadge>
+            </div>
+          </div>
+          <div class="amc-meta">
+            <span v-if="a.genotype" class="amc-geno"><code class="geno-code">{{ a.genotype }}</code></span>
+            <span class="amc-info">{{ a.sex || '—' }} · {{ t('anim_col_cage') }}: <code class="cage-code">{{ a.cage || '—' }}</code></span>
+          </div>
+          <div class="amc-footer">
+            <AppBadge :variant="trackingVariant(a.tracking_status)">{{ TRACKING_MAP[a.tracking_status] ?? a.tracking_status }}</AppBadge>
+            <span class="amc-date">{{ formatDate(a.birth_date) }}</span>
+            <div class="cell-actions amc-actions" @click.stop>
+              <button class="action-btn" @click="onEditAnimal(a)">✏️</button>
+              <button class="action-btn action-danger" @click="onDeleteAnimal(a)">🗑</button>
+            </div>
+          </div>
+          <div v-if="store.isWeaningOverdue(a)" class="wean-alert" style="margin-top:6px">
+            ⚠️ {{ t('anim_to_wean') }}
+            <button class="btn-micro" @click.stop="onWean(a)">{{ t('anim_wean_btn') }}</button>
+          </div>
+        </div>
+      </div>
+    </template>
     <div v-if="store.pages>1" class="pagination">
       <button class="page-btn" :disabled="store.page<=1" @click="store.fetchAnimals(store.page-1)">←</button>
       <span class="text-muted text-sm">{{ store.page }}/{{ store.pages }}</span>
@@ -478,7 +515,7 @@ onMounted(() => loadView('registre'))
 </template>
 
 <style scoped>
-.sub-nav { display:flex; gap:0; margin-bottom:20px; border-bottom:2px solid var(--border); flex-wrap:wrap; overflow-x:auto }
+.sub-nav { display:flex; gap:0; margin-bottom:20px; border-bottom:2px solid var(--border); flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none }
 .sub-nav-btn { flex:none; background:transparent; border:none; border-bottom:2px solid transparent; margin-bottom:-2px; color:var(--text2); padding:10px 16px; font-size:13.5px; font-weight:600; cursor:pointer; transition:color .15s,border-color .15s; font-family:inherit; white-space:nowrap }
 .sub-nav-btn:hover { color:var(--text) }
 .sub-nav-btn.active { color:var(--cyan); border-bottom-color:var(--cyan) }
@@ -526,4 +563,38 @@ onMounted(() => loadView('registre'))
 .goal-block { background:var(--surface2); border-left:3px solid var(--cyan); padding:10px 14px; border-radius:4px; font-size:13px; color:var(--text2); margin-bottom:16px }
 .row-between { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px }
 .table-sm { font-size:12px }
+
+/* Desktop/Mobile table toggle */
+.desktop-table { display: block; }
+.anim-mobile-cards { display: none; }
+
+@media (max-width: 768px) {
+  .desktop-table { display: none; }
+  .anim-mobile-cards {
+    display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px;
+  }
+  .anim-mcard {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 14px;
+    cursor: pointer;
+    display: flex; flex-direction: column; gap: 8px;
+    transition: border-color .15s, background .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .anim-mcard:active { background: var(--surface3); border-color: var(--cyan); }
+  .amc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .amc-id { font-weight: 700; font-size: 15px; color: var(--white); }
+  .amc-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .amc-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text2); }
+  .amc-geno code { font-size: 12px; }
+  .amc-info { font-size: 12px; color: var(--text2); }
+  .amc-footer { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .amc-date { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .amc-actions { margin-left: auto; }
+
+  .filters-row { flex-direction: column; align-items: stretch; }
+  .search-box { min-width: 0; }
+}
 </style>

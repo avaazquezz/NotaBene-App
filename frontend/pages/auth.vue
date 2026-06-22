@@ -123,7 +123,10 @@ async function handleSignup() {
             font-weight="900" font-size="26" fill="white"
             filter="drop-shadow(0 1px 4px rgba(0,40,160,0.6))">NB</text>
         </svg>
-        <span>NotaBene</span>
+        <div class="auth-logo-info">
+          <span>NotaBene</span>
+          <span class="auth-tagline">{{ t('auth_tagline') }}</span>
+        </div>
       </div>
 
       <!-- Tabs -->

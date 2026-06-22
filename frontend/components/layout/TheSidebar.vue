@@ -36,6 +36,42 @@ watch(() => route.path, () => { closeSidebar() })
 
 defineExpose({ toggleSidebar })
 
+// ── Swipe gesture (mobile only) ──────────────────────────────────────────────
+const touchStartX = ref(0)
+const touchStartY = ref(0)
+const EDGE_ZONE = 44  // px from left edge that triggers open gesture
+const SWIPE_MIN = 55  // minimum horizontal px to count as swipe
+
+function onTouchStart(e: TouchEvent) {
+  touchStartX.value = e.touches[0].clientX
+  touchStartY.value = e.touches[0].clientY
+}
+
+function onTouchEnd(e: TouchEvent) {
+  const dx = e.changedTouches[0].clientX - touchStartX.value
+  const dy = Math.abs(e.changedTouches[0].clientY - touchStartY.value)
+  if (dy > Math.abs(dx) * 0.9) return // mostly vertical — it's a scroll
+  if (!sidebarOpen.value && touchStartX.value <= EDGE_ZONE && dx > SWIPE_MIN) {
+    sidebarOpen.value = true
+  } else if (sidebarOpen.value && dx < -SWIPE_MIN) {
+    sidebarOpen.value = false
+  }
+}
+
+onMounted(() => {
+  if (import.meta.client) {
+    document.addEventListener('touchstart', onTouchStart, { passive: true })
+    document.addEventListener('touchend', onTouchEnd, { passive: true })
+  }
+})
+
+onUnmounted(() => {
+  if (import.meta.client) {
+    document.removeEventListener('touchstart', onTouchStart)
+    document.removeEventListener('touchend', onTouchEnd)
+  }
+})
+
 const initials = computed(() => {
   if (!auth.user?.name) return '?'
   return auth.user.name.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase()
@@ -54,6 +90,15 @@ const roleLabel = computed(() => {
   const role = auth?.user?.role || ''
   return map[role] ?? role
 })
+
+function avatarBg(name: string) {
+  const hue = name.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 360
+  return `linear-gradient(135deg, hsl(${hue},55%,22%), hsl(${(hue + 40) % 360},65%,32%))`
+}
+
+async function handleLogout() {
+  await auth.logout()
+}
 </script>
 
 <template>
@@ -91,9 +136,9 @@ const roleLabel = computed(() => {
 
     <!-- Desktop user card -->
     <div class="nav-user-card">
-      <div class="nav-user-avatar">{{ initials }}</div>
+      <div class="nav-user-avatar" :style="{ background: avatarBg(auth?.user?.name || '') }">{{ initials }}</div>
       <div class="nav-user-info">
-        <strong class="nav-user-name">{{ auth?.user?.name?.split(' ')[0] || '…' }}</strong>
+        <strong class="nav-user-name">{{ auth?.user?.name || '…' }}</strong>
         <span class="nav-user-role">{{ roleLabel }}</span>
       </div>
     </div>
@@ -177,14 +222,21 @@ const roleLabel = computed(() => {
       </NuxtLink>
     </nav>
 
-    <!-- Mobile footer: user info -->
+    <!-- Mobile footer: user info + logout -->
     <div class="sidebar-footer">
       <div class="sidebar-user-info">
-        <div class="avatar">{{ initials }}</div>
+        <div class="avatar" :style="{ background: avatarBg(auth?.user?.name || '') }">{{ initials }}</div>
         <div class="sidebar-user-name">
           <strong>{{ auth?.user?.name || '…' }}</strong>
           <span>{{ roleLabel }}</span>
         </div>
+        <button class="sidebar-logout-btn" @click="handleLogout" :title="t('logout')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
       </div>
     </div>
 

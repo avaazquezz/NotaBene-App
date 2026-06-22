@@ -144,15 +144,26 @@ function openConfirm(action: 'leave' | 'disband') {
         </div>
       </div>
       <div class="tv-actions">
-        <!-- Invite code -->
+        <!-- Invite code — prominent card -->
         <div class="code-box">
-          <span class="code-label">{{ t('team_invite_code_label') }}</span>
+          <div class="code-box-header">
+            <svg class="code-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+            </svg>
+            <span class="code-label">{{ t('team_invite_code_label') }}</span>
+          </div>
           <div class="code-value-row">
             <code>{{ teamStore.team?.invite_code }}</code>
-            <button class="btn btn-sm btn-outline" @click="copyCode">
-              {{ copied ? '✓' : t('team_copy_code') }}
+            <button class="btn btn-sm btn-outline code-copy-btn" @click="copyCode" :class="{ copied }">
+              <svg v-if="!copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>{{ copied ? '✓ Copied' : t('team_copy_code') }}</span>
             </button>
           </div>
+          <p class="code-hint">{{ t('team_invite_hint') }}</p>
         </div>
       </div>
     </div>
@@ -308,35 +319,56 @@ function openConfirm(action: 'leave' | 'disband') {
 }
 
 .code-box {
-  background: var(--surface);
-  border: 1px solid var(--border2);
-  border-radius: var(--radius-md, 8px);
-  padding: 10px 14px;
+  background: linear-gradient(135deg, rgba(0,212,255,.06) 0%, var(--surface2) 100%);
+  border: 1px solid rgba(0,212,255,.25);
+  border-radius: var(--radius-lg, 12px);
+  padding: 16px 18px;
+  min-width: 280px;
 }
+
+.code-box-header {
+  display: flex; align-items: center; gap: 7px;
+  margin-bottom: 10px;
+}
+.code-box-icon { width: 15px; height: 15px; color: var(--cyan); }
 
 .code-label {
   font-size: 11px;
-  font-weight: 600;
-  color: var(--text2);
+  font-weight: 700;
+  color: var(--cyan);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
 }
 
 .code-value-row {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm, 8px);
-  margin-top: 4px;
 }
 
 .code-value-row code {
   font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 18px;
-  letter-spacing: 0.15em;
-  color: var(--cyan);
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  color: var(--white);
   background: var(--cyan-dim);
-  padding: 2px 10px;
-  border-radius: 4px;
+  padding: 5px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(0,212,255,.2);
+  flex: 1;
+  text-align: center;
+}
+
+.code-copy-btn {
+  display: flex; align-items: center; gap: 5px; white-space: nowrap;
+}
+.code-copy-btn.copied { border-color: var(--green); color: var(--green); }
+
+.code-hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 8px 0 0;
+  line-height: 1.5;
 }
 
 .tv-section-title {

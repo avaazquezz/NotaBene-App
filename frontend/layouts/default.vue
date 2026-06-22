@@ -11,6 +11,10 @@ function toggleSidebar() {
   sidebarRef.value?.toggleSidebar?.()
 }
 
+function openSidebar() {
+  sidebarRef.value?.toggleSidebar?.()
+}
+
 // ── Global alerts WS — always connected while logged in with a team ──
 onMounted(() => {
   watchEffect(() => {
@@ -26,8 +30,9 @@ onUnmounted(() => alertsStore.disconnectWs())
     <TheTopbar @toggle-sidebar="toggleSidebar" />
     <TheSidebar ref="sidebarRef" />
     <main class="main">
-      <NuxtPage />
+      <NuxtPage :transition="{ name: 'page', mode: 'out-in' }" />
     </main>
+    <TheBottomNav @open-sidebar="openSidebar" />
     <AppToast />
     <AppConfirm />
   </div>

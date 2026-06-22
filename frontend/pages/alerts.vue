@@ -207,8 +207,12 @@ onMounted(async () => {
   gap: var(--spacing-xs);
   border-bottom: 1px solid var(--color-border);
   padding-bottom: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.alert-tabs::-webkit-scrollbar { display: none; }
 .tab-btn {
   padding: 8px 14px;
   border: none;

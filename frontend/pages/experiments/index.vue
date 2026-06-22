@@ -57,74 +57,119 @@
 
     <!-- Experiment Table -->
     <div class="table-card">
-      <table>
-        <thead>
-          <tr>
-            <th>{{ t('exp_col_title') }}</th>
-            <th>{{ t('exp_col_type') }}</th>
-            <th>{{ t('exp_projects_title') }}</th>
-            <th>{{ t('exp_col_status') }}</th>
-            <th>{{ t('exp_col_progress') }}</th>
-            <th>{{ t('exp_col_created') }}</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="store.experiments.length === 0 && !store.loading">
-            <td colspan="7">
-              <div class="empty">
-                <h3>{{ t('exp_empty_title') }}</h3>
-                <p>{{ t('exp_empty_desc') }}</p>
-              </div>
-            </td>
-          </tr>
-          <tr v-if="store.loading">
-            <td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">
-              {{ t('general_loading') }}
-            </td>
-          </tr>
-          <tr
-            v-for="exp in store.experiments"
-            :key="exp.id"
-            @click="goToDetail(exp.id)"
-            style="cursor:pointer"
-          >
-            <td>
-              <div class="exp-title">{{ exp.title }}</div>
-              <div v-if="exp.tags?.length" class="exp-tags">
+      <!-- Desktop: tabla estándar -->
+      <div class="desktop-table">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ t('exp_col_title') }}</th>
+              <th>{{ t('exp_col_type') }}</th>
+              <th>{{ t('exp_projects_title') }}</th>
+              <th>{{ t('exp_col_status') }}</th>
+              <th>{{ t('exp_col_progress') }}</th>
+              <th>{{ t('exp_col_created') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="store.experiments.length === 0 && !store.loading">
+              <td colspan="7">
+                <div class="empty">
+                  <h3>{{ t('exp_empty_title') }}</h3>
+                  <p>{{ t('exp_empty_desc') }}</p>
+                </div>
+              </td>
+            </tr>
+            <tr v-if="store.loading">
+              <td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">
+                {{ t('general_loading') }}
+              </td>
+            </tr>
+            <tr
+              v-for="exp in store.experiments"
+              :key="exp.id"
+              @click="goToDetail(exp.id)"
+              style="cursor:pointer"
+            >
+              <td>
+                <div class="exp-title">{{ exp.title }}</div>
+                <div v-if="exp.tags?.length" class="exp-tags">
+                  <span v-for="tag in exp.tags" :key="tag" class="tag">{{ tag }}</span>
+                </div>
+              </td>
+              <td><span class="badge badge-grey">{{ exp.type || '—' }}</span></td>
+              <td>{{ exp.project_name || '—' }}</td>
+              <td>
+                <button class="badge status-clickable" :class="statusBadgeClass(exp.status)" @click.stop="cycleStatus(exp)">
+                  {{ statusLabel(exp.status) }}
+                </button>
+              </td>
+              <td>
+                <div class="progress-mini">
+                  <span>{{ completedSteps(exp) }}/{{ totalSteps(exp) }}</span>
+                  <div class="progress-bar">
+                    <div class="progress-fill" :style="{ width: stepPercent(exp) + '%' }"></div>
+                  </div>
+                </div>
+              </td>
+              <td>{{ formatDate(exp.created_at) }}</td>
+              <td>
+                <button class="icon-btn" @click.stop="confirmDelete(exp)" :title="t('general_delete')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2">
+                    <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile: cards -->
+      <div class="mobile-cards">
+        <div v-if="store.loading" class="mobile-state">{{ t('general_loading') }}</div>
+        <div v-else-if="store.experiments.length === 0" class="mobile-state">
+          <div style="font-size:20px;margin-bottom:8px">🧪</div>
+          <strong>{{ t('exp_empty_title') }}</strong>
+          <p>{{ t('exp_empty_desc') }}</p>
+        </div>
+        <div
+          v-for="exp in store.experiments"
+          :key="exp.id"
+          class="exp-mcard"
+          @click="goToDetail(exp.id)"
+        >
+          <div class="emc-top">
+            <div class="emc-title-wrap">
+              <span class="emc-title">{{ exp.title }}</span>
+              <div v-if="exp.tags?.length" class="emc-tags">
                 <span v-for="tag in exp.tags" :key="tag" class="tag">{{ tag }}</span>
               </div>
-            </td>
-            <td><span class="badge badge-grey">{{ exp.type || '—' }}</span></td>
-            <td>{{ exp.project_name || '—' }}</td>
-            <td>
-              <button
-                class="badge status-clickable"
-                :class="statusBadgeClass(exp.status)"
-                @click.stop="cycleStatus(exp)"
-              >
-                {{ statusLabel(exp.status) }}
-              </button>
-            </td>
-            <td>
-              <div class="progress-mini">
-                <span>{{ completedSteps(exp) }}/{{ totalSteps(exp) }}</span>
-                <div class="progress-bar">
-                  <div class="progress-fill" :style="{ width: stepPercent(exp) + '%' }"></div>
-                </div>
+            </div>
+            <button class="badge status-clickable" :class="statusBadgeClass(exp.status)" @click.stop="cycleStatus(exp)">
+              {{ statusLabel(exp.status) }}
+            </button>
+          </div>
+          <div class="emc-meta">
+            <span class="badge badge-grey">{{ exp.type || '—' }}</span>
+            <span v-if="exp.project_name" class="emc-project">{{ exp.project_name }}</span>
+            <span class="emc-date">{{ formatDate(exp.created_at) }}</span>
+          </div>
+          <div class="emc-footer">
+            <div class="progress-mini emc-progress">
+              <span>{{ completedSteps(exp) }}/{{ totalSteps(exp) }}</span>
+              <div class="progress-bar">
+                <div class="progress-fill" :style="{ width: stepPercent(exp) + '%' }"></div>
               </div>
-            </td>
-            <td>{{ formatDate(exp.created_at) }}</td>
-            <td>
-              <button class="icon-btn" @click.stop="confirmDelete(exp)" :title="t('general_delete')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2">
-                  <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-                </svg>
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </div>
+            <button class="icon-btn" @click.stop="confirmDelete(exp)" :title="t('general_delete')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2">
+                <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Pagination -->
@@ -437,7 +482,7 @@ function formatDate(dateStr: string | undefined) {
   margin-bottom: 12px;
 }
 .section-title {
-  font-size: 16px; font-weight: 700; color: var(--cyan);
+  font-size: 16px; font-weight: 700; color: var(--white);
 }
 .project-scroll {
   display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px;
@@ -463,9 +508,11 @@ function formatDate(dateStr: string | undefined) {
 .project-card:hover::before { opacity: 0.8; }
 .project-card.active { border-color: var(--cyan); background: linear-gradient(135deg, rgba(0,212,255,.1) 0%, var(--surface2) 100%); }
 .project-card.active::before { opacity: 1; }
-.project-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px; }
-.project-name { font-weight: 700; font-size: 13.5px; color: #fff; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; flex: 1; }
-.project-card-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text2); }
+.project-card-top { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.project-name { font-weight: 700; font-size: 13.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; width: 100%; }
+.project-card-top .badge { align-self: flex-start; }
+.project-card-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text2); gap: 6px; }
+.project-card-meta > span:first-child { color: var(--muted); }
 .exp-title { font-weight: 600; color: #fff; }
 .exp-tags { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
 .progress-mini { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
@@ -480,5 +527,45 @@ function formatDate(dateStr: string | undefined) {
 .pagination {
   display: flex; align-items: center; justify-content: center; gap: 16px;
   padding: 20px 0;
+}
+
+/* Desktop/Mobile table toggle */
+.desktop-table { display: block; }
+.mobile-cards  { display: none; }
+
+@media (max-width: 768px) {
+  .desktop-table { display: none; }
+  .mobile-cards  { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+
+  .mobile-state {
+    text-align: center; padding: 32px 16px; color: var(--muted);
+    font-size: 13px; line-height: 1.6;
+  }
+  .mobile-state strong { display: block; color: var(--text2); font-size: 15px; margin-bottom: 4px; }
+
+  .exp-mcard {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 14px;
+    cursor: pointer;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: border-color .15s, background .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .exp-mcard:active { background: var(--surface3); border-color: var(--cyan); }
+
+  .emc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .emc-title-wrap { flex: 1; min-width: 0; }
+  .emc-title { font-weight: 700; font-size: 14px; color: var(--white); display: block; line-height: 1.3; }
+  .emc-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+
+  .emc-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .emc-project { font-size: 12px; color: var(--text2); }
+  .emc-date { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+  .emc-footer { display: flex; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+  .emc-progress { flex: 1; }
+  .emc-progress .progress-bar { flex: 1; max-width: 80px; }
 }
 </style>

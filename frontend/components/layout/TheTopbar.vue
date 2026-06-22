@@ -71,6 +71,51 @@ const wsDotTitle = computed(() => {
   if (wsGlobalStatus.overall === 'all-disconnected') return t('ws_disconnected')
   return ''
 })
+
+// ── Breadcrumb ─────────────────────────────────────────────────────────────
+const route = useRoute()
+const breadcrumb = computed(() => {
+  const path = route.path
+  const navMap: [string, string][] = [
+    ['/experiments', 'nav_experiments'],
+    ['/inventory',   'nav_inventory'],
+    ['/animals',     'nav_animals'],
+    ['/protocols',   'nav_protocols'],
+    ['/team',        'nav_team'],
+    ['/alerts',      'nav_alerts'],
+    ['/settings',    'nav_settings'],
+    ['/admin',       'nav_admin'],
+  ]
+  if (path === '/') return [{ label: t('nav_dashboard'), to: null }]
+  const match = navMap.find(([prefix]) => path.startsWith(prefix))
+  if (!match) return []
+  const [prefix, key] = match
+  const crumbs: { label: string; to: string | null }[] = [{ label: t(key), to: path === prefix ? null : prefix }]
+  if (path !== prefix) crumbs.push({ label: '…', to: null })
+  return crumbs
+})
+
+// ── Avatar color ──────────────────────────────────────────────────────────
+function avatarBg(name: string) {
+  const hue = name.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 360
+  return `linear-gradient(135deg, hsl(${hue},55%,22%), hsl(${(hue + 40) % 360},65%,32%))`
+}
+
+// ── User dropdown ─────────────────────────────────────────────────────────
+const dropdownOpen = ref(false)
+const userMenuRef = ref<HTMLElement | null>(null)
+
+function onDocClick() {
+  dropdownOpen.value = false
+}
+
+onMounted(() => {
+  document.addEventListener('click', onDocClick)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', onDocClick)
+})
 </script>
 
 <template>
@@ -120,30 +165,59 @@ const wsDotTitle = computed(() => {
       <span class="topbar-logo-text">NotaBene</span>
     </NuxtLink>
 
-    <!-- Spacer -->
-    <div class="topbar-center" />
+    <!-- Breadcrumb (desktop only) -->
+    <div class="topbar-center">
+      <nav v-if="breadcrumb.length" class="topbar-breadcrumb" aria-label="breadcrumb">
+        <template v-for="(crumb, i) in breadcrumb" :key="i">
+          <span v-if="i > 0" class="bc-sep">›</span>
+          <NuxtLink v-if="crumb.to" :to="crumb.to" class="bc-link">{{ crumb.label }}</NuxtLink>
+          <span v-else class="bc-current">{{ crumb.label }}</span>
+        </template>
+      </nav>
+    </div>
 
     <!-- Right side -->
     <div class="topbar-right">
       <!-- WS indicator -->
       <span class="ws-dot" :class="wsDotClass" :title="wsDotTitle" />
 
-      <!-- User name (hidden on mobile via CSS) -->
-      <span class="topbar-name">{{ auth.user?.name || '…' }}</span>
-
-      <!-- Avatar -->
-      <div class="avatar" :title="auth.user?.name || ''">{{ initials }}</div>
-
-      <!-- Logout — shows text on desktop, icon only on mobile -->
-      <button class="btn-logout" @click="handleLogout" :title="t('logout')">
-        <!-- Exit icon -->
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-          <polyline points="16 17 21 12 16 7"/>
-          <line x1="21" y1="12" x2="9" y2="12"/>
+      <!-- User menu with dropdown -->
+      <div class="topbar-user" ref="userMenuRef" @click.stop="dropdownOpen = !dropdownOpen">
+        <span class="topbar-name">{{ auth.user?.name || '…' }}</span>
+        <div class="avatar" :style="{ background: avatarBg(auth.user?.name || '') }">{{ initials }}</div>
+        <svg class="topbar-chevron" :class="{ open: dropdownOpen }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <polyline points="6 9 12 15 18 9"/>
         </svg>
-        <span class="btn-logout-text">{{ t('logout') }}</span>
-      </button>
+
+        <!-- Dropdown -->
+        <Transition name="dd">
+          <div v-if="dropdownOpen" class="user-dropdown" @click.stop>
+            <div class="dd-header">
+              <div class="avatar dd-avatar" :style="{ background: avatarBg(auth.user?.name || '') }">{{ initials }}</div>
+              <div class="dd-info">
+                <span class="dd-name">{{ auth.user?.name || '…' }}</span>
+                <span class="dd-email">{{ auth.user?.email }}</span>
+              </div>
+            </div>
+            <div class="dd-divider" />
+            <NuxtLink to="/settings" class="dd-item" @click="dropdownOpen = false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M12 2v2M12 20v2M2 12h2M20 12h2M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41"/>
+              </svg>
+              {{ t('nav_settings') }}
+            </NuxtLink>
+            <button class="dd-item dd-item--danger" @click="handleLogout">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+              {{ t('logout') }}
+            </button>
+          </div>
+        </Transition>
+      </div>
     </div>
   </header>
 </template>
