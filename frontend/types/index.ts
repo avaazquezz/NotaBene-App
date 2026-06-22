@@ -406,17 +406,16 @@ export interface AdminTeam {
 }
 
 export interface ServiceStatus {
-  status: 'healthy' | 'degraded' | 'down'
-  latency_ms: number
-  message?: string
+  status: 'ok' | 'error' | 'unknown'
+  latency_ms?: number | null
+  message?: string | null
 }
 
 export interface StorageBreakdown {
   team_id: string
   team_name: string
-  experiments: number
-  files: number
-  size_mb: number
+  gb_used: number
+  file_count: number
 }
 
 export interface SentryError {
@@ -430,19 +429,23 @@ export interface SentryError {
 export interface SystemHealth {
   services: {
     postgres: ServiceStatus
-    redis: ServiceStatus
-    minio: ServiceStatus
+    redis:    ServiceStatus
+    minio:    ServiceStatus
+    api:      ServiceStatus
+    frontend: ServiceStatus
   }
   alert_engine: {
-    last_run: string | null
-    next_run: string | null
-    status: string
+    running:                  boolean
+    last_run_at:              string | null
+    last_run_error:           string | null
+    last_run_alerts_created:  number
+    next_run_at?:             string | null
+    status:                   string
   }
-  websocket: {
-    active_connections: number
-  }
-  storage_breakdown: StorageBreakdown[]
-  sentry_errors?: SentryError[]
+  ws_connections:        number
+  refresh_tokens_count:  number
+  sentry_dsn_configured: boolean
+  sentry_recent_errors?: any[] | null
 }
 
 export interface Announcement {

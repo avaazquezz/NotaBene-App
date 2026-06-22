@@ -12,8 +12,8 @@ const auth = useAuthStore()
 const { t, locale } = useI18n()
 const route = useRoute()
 
-// If not admin, don't render — middleware catches but extra safety
-if (!auth.user?.is_admin) {
+// If not admin, don't render — skip on SSR (auth-restore plugin is client-only)
+if (import.meta.client && !auth.user?.is_admin) {
   await navigateTo('/')
 }
 

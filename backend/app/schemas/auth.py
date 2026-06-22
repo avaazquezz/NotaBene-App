@@ -47,6 +47,7 @@ class UserResponse(BaseModel):
     lab: str | None
     team_id: uuid.UUID | None
     created_at: datetime
+    is_admin: bool = False
 
 
 class AuthResponse(BaseModel):

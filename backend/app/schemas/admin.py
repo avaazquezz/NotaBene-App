@@ -244,10 +244,18 @@ class RegenerateCodeResponse(BaseModel):
 
 # ── System health ─────────────────────────────────────────────────────────────
 
+class ServiceStatus(BaseModel):
+    status: str          # 'ok' | 'error' | 'unknown'
+    latency_ms: float | None = None
+    message: str | None = None
+
+
 class ServiceHealth(BaseModel):
-    postgres: str
-    redis: str
-    minio: str
+    postgres: ServiceStatus
+    redis:    ServiceStatus
+    minio:    ServiceStatus
+    api:      ServiceStatus
+    frontend: ServiceStatus
 
 
 class AlertEngineInfo(BaseModel):
@@ -255,6 +263,8 @@ class AlertEngineInfo(BaseModel):
     last_run_at: datetime | None
     last_run_error: str | None
     last_run_alerts_created: int
+    next_run_at: datetime | None = None
+    status: str = 'unknown'   # 'running' | 'stopped' | 'error'
 
 
 class SystemHealth(BaseModel):

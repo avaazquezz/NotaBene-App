@@ -908,66 +908,83 @@ async def get_system_health(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ) -> SystemHealth:
-    """Platform health check: postgres, redis, minio latencies + internal state."""
+    """Platform health check: all services with latency measurements."""
+    import time
+
     # ── Postgres ──────────────────────────────────────────────────────────────
-    postgres_status = "ok"
     try:
+        t0 = time.perf_counter()
         await db.execute(text("SELECT 1"))
+        pg_latency = round((time.perf_counter() - t0) * 1000, 2)
+        pg = ServiceStatus(status="ok", latency_ms=pg_latency)
     except Exception as exc:
-        postgres_status = f"error: {exc}"
+        pg = ServiceStatus(status="error", message=str(exc)[:200])
 
     # ── Redis ─────────────────────────────────────────────────────────────────
-    redis_status = "ok"
     try:
         import redis.asyncio as aioredis
+        t0 = time.perf_counter()
         r = aioredis.from_url(settings.REDIS_URL)
         await r.ping()
         await r.close()
+        redis_latency = round((time.perf_counter() - t0) * 1000, 2)
+        rd = ServiceStatus(status="ok", latency_ms=redis_latency)
     except Exception as exc:
-        redis_status = f"error: {exc}"
+        rd = ServiceStatus(status="error", message=str(exc)[:200])
 
     # ── MinIO ─────────────────────────────────────────────────────────────────
-    minio_status = "ok"
     try:
         from app.services.minio_service import MinIOService
         ms = MinIOService()
+        t0 = time.perf_counter()
         exists = await asyncio.to_thread(ms.client.bucket_exists, settings.MINIO_BUCKET)
-        if not exists:
-            minio_status = f"error: bucket '{settings.MINIO_BUCKET}' not found"
+        minio_latency = round((time.perf_counter() - t0) * 1000, 2)
+        if exists:
+            mn = ServiceStatus(status="ok", latency_ms=minio_latency)
+        else:
+            mn = ServiceStatus(status="error", latency_ms=minio_latency,
+                               message=f"Bucket '{settings.MINIO_BUCKET}' not found")
     except Exception as exc:
-        minio_status = f"error: {exc}"
+        mn = ServiceStatus(status="error", message=str(exc)[:200])
 
-    services = ServiceHealth(
-        postgres=postgres_status,
-        redis=redis_status,
-        minio=minio_status,
-    )
+    # ── API (self) ────────────────────────────────────────────────────────────
+    api_svc = ServiceStatus(status="ok", latency_ms=0.0, message="Self-reporting")
+
+    # ── Frontend ──────────────────────────────────────────────────────────────
+    try:
+        import httpx
+        frontend_url = getattr(settings, "FRONTEND_URL", "http://notabene_frontend:3000")
+        t0 = time.perf_counter()
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.get(frontend_url)
+        fe_latency = round((time.perf_counter() - t0) * 1000, 2)
+        fe = ServiceStatus(
+            status="ok" if resp.status_code < 500 else "error",
+            latency_ms=fe_latency,
+        )
+    except Exception as exc:
+        fe = ServiceStatus(status="error", message=str(exc)[:200])
+
+    services = ServiceHealth(postgres=pg, redis=rd, minio=mn, api=api_svc, frontend=fe)
 
     # ── Alert Engine ──────────────────────────────────────────────────────────
     from app.services import alert_engine as ae
+    is_running = ae._scheduler is not None and ae._scheduler.running
     engine_info = AlertEngineInfo(
-        running=ae._scheduler is not None and ae._scheduler.running,
+        running=is_running,
         last_run_at=ae.last_run_at,
         last_run_error=ae.last_run_error,
         last_run_alerts_created=ae.last_run_alerts_created,
+        status="running" if is_running else ("error" if ae.last_run_error else "stopped"),
     )
 
-    # ── WS connections ────────────────────────────────────────────────────────
+    # ── WS + Refresh tokens ───────────────────────────────────────────────────
     ws_total = ws_manager.total_connections
-
-    # ── Refresh tokens ────────────────────────────────────────────────────────
     rt_count = await db.scalar(select(func.count()).select_from(RefreshToken)) or 0
 
     # ── Sentry ────────────────────────────────────────────────────────────────
     sentry_configured = bool(settings.SENTRY_DSN)
-    sentry_recent: list[dict] | None = None
-    if sentry_configured:
-        try:
-            import sentry_sdk
-            # Placeholder — real Sentry issue fetch needs API key
-            sentry_recent = []
-        except Exception:
-            sentry_recent = None
+    sentry_recent: list[dict] | None = [] if sentry_configured else None
 
     return SystemHealth(
         services=services,
