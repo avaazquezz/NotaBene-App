@@ -8,6 +8,7 @@
 import { useAdminStore } from '~/stores/admin'
 
 definePageMeta({ middleware: ['admin'], layout: 'admin' })
+const { t } = useI18n()
 
 const store = useAdminStore()
 
@@ -40,49 +41,48 @@ onMounted(load)
   <div class="admin-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Journal d'audit</h1>
-        <p class="page-subtitle">Traçabilité des actions d'administration</p>
+        <h1 class="page-title">{{ t('admin_audit_log') }}</h1>
+        <p class="page-subtitle">{{ t('admin_audit_log_subtitle') }}</p>
       </div>
     </div>
 
     <!-- Filters -->
     <div class="admin-filters">
       <select v-model="adminFilter" class="admin-filter-select">
-        <option value="">Tous les admins</option>
-        <option value="all">—</option>
+        <option value="">{{ t('admin_all') }}</option>
       </select>
       <select v-model="actionFilter" class="admin-filter-select">
-        <option value="">Toutes les actions</option>
-        <option value="user.ban">Compte suspendu</option>
-        <option value="user.unban">Compte réactivé</option>
-        <option value="user.delete">Utilisateur supprimé</option>
-        <option value="user.admin_promote">Promu admin</option>
-        <option value="user.admin_demote">Rétrogradé admin</option>
-        <option value="user.impersonate">Impersonation</option>
-        <option value="user.force_logout">Déconnexion forcée</option>
-        <option value="team.suspend">Équipe suspendue</option>
-        <option value="team.reactivate">Équipe réactivée</option>
-        <option value="team.delete">Équipe supprimée</option>
-        <option value="team.plan_change">Plan modifié</option>
-        <option value="team.code_regenerate">Code régénéré</option>
-        <option value="team.add_user">Membre ajouté</option>
-        <option value="team.remove_user">Membre retiré</option>
-        <option value="announcement.create">Annonce créée</option>
-        <option value="announcement.update">Annonce modifiée</option>
-        <option value="announcement.delete">Annonce supprimée</option>
-        <option value="system.alert_engine_trigger">Moteur alertes</option>
-        <option value="admin.login">Connexion admin</option>
+        <option value="">{{ t('admin_all') }}</option>
+        <option value="user.ban">{{ t('audit_user_ban') }}</option>
+        <option value="user.unban">{{ t('audit_user_unban') }}</option>
+        <option value="user.delete">{{ t('audit_user_delete') }}</option>
+        <option value="user.admin_promote">{{ t('audit_user_promote') }}</option>
+        <option value="user.admin_demote">{{ t('audit_user_demote') }}</option>
+        <option value="user.impersonate">{{ t('audit_user_impersonate') }}</option>
+        <option value="user.force_logout">{{ t('audit_user_force_logout') }}</option>
+        <option value="team.suspend">{{ t('audit_team_suspend') }}</option>
+        <option value="team.reactivate">{{ t('audit_team_reactivate') }}</option>
+        <option value="team.delete">{{ t('audit_team_delete') }}</option>
+        <option value="team.plan_change">{{ t('audit_team_plan_change') }}</option>
+        <option value="team.code_regenerate">{{ t('audit_team_code_regenerate') }}</option>
+        <option value="team.add_user">{{ t('audit_team_add_user') }}</option>
+        <option value="team.remove_user">{{ t('audit_team_remove_user') }}</option>
+        <option value="announcement.create">{{ t('audit_announcement_create') }}</option>
+        <option value="announcement.update">{{ t('audit_announcement_update') }}</option>
+        <option value="announcement.delete">{{ t('audit_announcement_delete') }}</option>
+        <option value="system.alert_engine_trigger">{{ t('audit_system_alert_engine') }}</option>
+        <option value="admin.login">{{ t('audit_admin_login') }}</option>
       </select>
       <select v-model="typeFilter" class="admin-filter-select">
-        <option value="">Tous les types</option>
-        <option value="user">Utilisateur</option>
-        <option value="team">Équipe</option>
-        <option value="announcement">Annonce</option>
-        <option value="system">Système</option>
+        <option value="">{{ t('admin_all') }}</option>
+        <option value="user">{{ t('admin_col_name') }}</option>
+        <option value="team">{{ t('admin_stat_teams') }}</option>
+        <option value="announcement">{{ t('admin_announcements') }}</option>
+        <option value="system">{{ t('admin_system') }}</option>
         <option value="admin">Admin</option>
       </select>
-      <input type="date" v-model="dateFrom" class="admin-filter-date" placeholder="Du" />
-      <input type="date" v-model="dateTo" class="admin-filter-date" placeholder="Au" />
+      <input type="date" v-model="dateFrom" class="admin-filter-date" :placeholder="t('admin_filter_from')" />
+      <input type="date" v-model="dateTo" class="admin-filter-date" :placeholder="t('admin_filter_to')" />
     </div>
 
     <AdminAuditLog

@@ -85,6 +85,7 @@ from app.schemas.admin import (
     ImpersonateResponse,
     RegenerateCodeResponse,
     ServiceHealth,
+    ServiceStatus,
     StorageBreakdown,
     SystemHealth,
     TeamStorageInfo,
@@ -858,7 +859,12 @@ async def add_user_to_team(
     if team is None:
         raise ResourceNotFoundException("Équipe introuvable.")
 
-    user = await db.get(User, body.user_id)
+    if body.user_id:
+        user = await db.get(User, body.user_id)
+    elif body.email:
+        user = await db.scalar(select(User).where(User.email == body.email))
+    else:
+        raise ValidationException("Provide user_id or email.")
     if user is None:
         raise ResourceNotFoundException("Utilisateur introuvable.")
 
@@ -868,7 +874,7 @@ async def add_user_to_team(
     # Check not already a member
     existing = await db.scalar(
         select(func.count()).where(
-            and_(TeamMember.team_id == team_id, TeamMember.user_id == body.user_id)
+            and_(TeamMember.team_id == team_id, TeamMember.user_id == user.id)
         )
     )
     if existing:
@@ -892,7 +898,7 @@ async def add_user_to_team(
 
     await _write_audit_log(
         db, admin, "add_user_to_team", "team", team_id,
-        detail={"user_id": str(body.user_id), "user_name": user.name},
+        detail={"user_id": str(user.id), "user_name": user.name},
         ip_address=request.client.host if request.client else None,
     )
 
@@ -950,18 +956,19 @@ async def get_system_health(
     # ── API (self) ────────────────────────────────────────────────────────────
     api_svc = ServiceStatus(status="ok", latency_ms=0.0, message="Self-reporting")
 
-    # ── Frontend ──────────────────────────────────────────────────────────────
+    # ── Frontend — TCP reachability check (httpx fails Docker async DNS) ────────
     try:
-        import httpx
-        frontend_url = getattr(settings, "FRONTEND_URL", "http://notabene_frontend:3000")
+        frontend_host = getattr(settings, "FRONTEND_HOST", "notabene_frontend")
+        frontend_port = int(getattr(settings, "FRONTEND_PORT", 3000))
         t0 = time.perf_counter()
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            resp = await client.get(frontend_url)
-        fe_latency = round((time.perf_counter() - t0) * 1000, 2)
-        fe = ServiceStatus(
-            status="ok" if resp.status_code < 500 else "error",
-            latency_ms=fe_latency,
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(frontend_host, frontend_port),
+            timeout=3.0,
         )
+        writer.close()
+        await writer.wait_closed()
+        fe_latency = round((time.perf_counter() - t0) * 1000, 2)
+        fe = ServiceStatus(status="ok", latency_ms=fe_latency)
     except Exception as exc:
         fe = ServiceStatus(status="error", message=str(exc)[:200])
 

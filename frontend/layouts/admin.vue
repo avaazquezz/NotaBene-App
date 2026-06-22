@@ -12,18 +12,20 @@ const auth = useAuthStore()
 const { t, locale } = useI18n()
 const route = useRoute()
 
+useHead({ title: 'NotaBene Admin Panel' })
+
 // If not admin, don't render — skip on SSR (auth-restore plugin is client-only)
 if (import.meta.client && !auth.user?.is_admin) {
   await navigateTo('/')
 }
 
 const sidebarItems = [
-  { key: 'admin', icon: 'dashboard', label: t('admin_dashboard') },
-  { key: 'admin-users', icon: 'users', label: t('admin_users') },
-  { key: 'admin-teams', icon: 'teams', label: t('admin_teams') },
-  { key: 'admin-system', icon: 'system', label: t('admin_system') },
-  { key: 'admin-announcements', icon: 'announcements', label: t('admin_announcements') },
-  { key: 'admin-audit-log', icon: 'audit', label: t('admin_audit_log') },
+  { key: 'admin', path: '/admin', icon: 'dashboard', label: t('admin_dashboard') },
+  { key: 'admin-users', path: '/admin/users', icon: 'users', label: t('admin_users') },
+  { key: 'admin-teams', path: '/admin/teams', icon: 'teams', label: t('admin_teams') },
+  { key: 'admin-system', path: '/admin/system', icon: 'system', label: t('admin_system') },
+  { key: 'admin-announcements', path: '/admin/announcements', icon: 'announcements', label: t('admin_announcements') },
+  { key: 'admin-audit-log', path: '/admin/audit-log', icon: 'audit', label: t('admin_audit_log') },
 ]
 
 const isSidebarOpen = ref(false)
@@ -36,8 +38,9 @@ function closeSidebar() {
   isSidebarOpen.value = false
 }
 
-function isActive(key: string) {
-  return route.path.startsWith(`/${key.replace(/-/g, '/')}`)
+function isActive(item: { key: string; path: string }) {
+  if (item.path === '/admin') return route.path === '/admin'
+  return route.path.startsWith(item.path)
 }
 
 const initials = computed(() => {
@@ -104,9 +107,9 @@ async function handleLogout() {
         <NuxtLink
           v-for="item in sidebarItems"
           :key="item.key"
-          :to="`/${item.key.replace(/-/g, '/')}`"
+          :to="item.path"
           class="admin-nav-item"
-          :class="{ active: isActive(item.key) }"
+          :class="{ active: isActive(item) }"
           @click="closeSidebar"
         >
           <!-- Dashboard icon -->

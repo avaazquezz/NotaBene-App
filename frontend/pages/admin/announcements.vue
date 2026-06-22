@@ -11,6 +11,7 @@ import type { Announcement, AnnouncementCreatePayload } from '~/types'
 definePageMeta({ middleware: ['admin'], layout: 'admin' })
 
 const store = useAdminStore()
+const { t } = useI18n()
 
 const modalOpen = ref(false)
 const editingAnnouncement = ref<Announcement | null>(null)
@@ -68,10 +69,10 @@ onMounted(() => {
   <div class="admin-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Annonces</h1>
-        <p class="page-subtitle">Gérez les annonces affichées dans le topbar</p>
+        <h1 class="page-title">{{ t('admin_announcements') }}</h1>
+        <p class="page-subtitle">{{ t('admin_announcements_subtitle') }}</p>
       </div>
-      <button class="btn btn-orange" @click="openCreate">+ Créer une annonce</button>
+      <button class="btn btn-orange" @click="openCreate">+ {{ t('admin_announcement_create') }}</button>
     </div>
 
     <!-- Announcement cards -->
@@ -85,25 +86,25 @@ onMounted(() => {
         <div class="ann-card-header">
           <span class="ann-card-icon">{{ levelIcon(ann.level) }}</span>
           <span class="ann-card-level" :class="`ann-level-${ann.level}`">
-            {{ ann.level === 'info' ? 'Info' : ann.level === 'warning' ? 'Avertissement' : 'Critique' }}
+            {{ ann.level === 'info' ? 'Info' : ann.level === 'warning' ? t('admin_ann_warning') : t('admin_ann_critical') }}
           </span>
-          <span v-if="!ann.is_active" class="badge badge-grey">Inactive</span>
-          <span v-else class="badge badge-green">Active</span>
+          <span v-if="!ann.is_active" class="badge badge-grey">{{ t('admin_announcement_inactive') }}</span>
+          <span v-else class="badge badge-green">{{ t('admin_announcement_active') }}</span>
         </div>
         <h4 class="ann-card-title">{{ ann.title }}</h4>
         <p class="ann-card-msg">{{ ann.message }}</p>
         <div class="ann-card-meta">
-          <span>Cible: {{ ann.target === 'all' ? 'Tous' : 'Équipes' }}</span>
-          <span v-if="ann.expires_at">Expire: {{ new Date(ann.expires_at).toLocaleDateString() }}</span>
+          <span>{{ t('admin_ann_target_label') }}: {{ ann.target === 'all' ? t('admin_announcement_target_all') : t('admin_announcement_target_teams') }}</span>
+          <span v-if="ann.expires_at">{{ t('admin_ann_expires_label') }}: {{ new Date(ann.expires_at).toLocaleDateString() }}</span>
         </div>
         <div class="ann-card-actions">
-          <button class="icon-btn" title="Modifier" @click="openEdit(ann)">
+          <button class="icon-btn" :title="t('general_edit')" @click="openEdit(ann)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
             </svg>
           </button>
-          <button class="icon-btn" :title="ann.is_active ? 'Désactiver' : 'Activer'" @click="toggleActive(ann)">
+          <button class="icon-btn" :title="ann.is_active ? t('admin_announcement_deactivate') : t('admin_announcement_activate')" @click="toggleActive(ann)">
             <svg v-if="ann.is_active" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10" /><line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
             </svg>
@@ -111,7 +112,7 @@ onMounted(() => {
               <polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
             </svg>
           </button>
-          <button class="icon-btn admin-icon-red" title="Supprimer" @click="handleDelete(ann)">
+          <button class="icon-btn admin-icon-red" :title="t('general_delete')" @click="handleDelete(ann)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
             </svg>
@@ -121,8 +122,8 @@ onMounted(() => {
     </div>
 
     <div v-else class="empty">
-      <h3>Aucune annonce</h3>
-      <p>Créez votre première annonce pour informer les utilisateurs.</p>
+      <h3>{{ t('admin_announcement_none') }}</h3>
+      <p>{{ t('admin_ann_empty_desc') }}</p>
     </div>
 
     <!-- Create/Edit Modal -->

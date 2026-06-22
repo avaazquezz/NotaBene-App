@@ -9,6 +9,7 @@ import type {
   AdminUser,
   AdminTeam,
   SystemHealth,
+  StorageBreakdown,
   Announcement,
   AnnouncementCreatePayload,
   AuditLogEntry,
@@ -26,7 +27,7 @@ export const useAdminStore = defineStore('admin', () => {
   const auditLog = ref<AuditLogEntry[]>([])
   const auditLogTotal = ref(0)
   const systemHealth = ref<SystemHealth | null>(null)
-  const storageBreakdown = ref<SystemHealth['storage_breakdown']>([])
+  const storageBreakdown = ref<StorageBreakdown[]>([])
   const loading = ref(false)
 
   // ── API helper ───────────────────────────────────────────────────────────
@@ -75,13 +76,13 @@ export const useAdminStore = defineStore('admin', () => {
   }
 
   async function deleteUser(userId: string) {
-    await getApi()(`/api/admin/users/${userId}`, { method: 'DELETE' })
+    await getApi()(`/api/admin/users/${userId}?confirm=true`, { method: 'DELETE' })
     users.value = users.value.filter((u) => u.id !== userId)
     usersTotal.value = Math.max(0, usersTotal.value - 1)
   }
 
   async function impersonateUser(userId: string) {
-    return await getApi()<{ token: string }>(`/api/admin/users/${userId}/impersonate`, {
+    return await getApi()<{ access_token: string; user: AdminUser }>(`/api/admin/users/${userId}/impersonate`, {
       method: 'POST',
     })
   }
@@ -118,7 +119,7 @@ export const useAdminStore = defineStore('admin', () => {
   }
 
   async function deleteTeam(teamId: string) {
-    await getApi()(`/api/admin/teams/${teamId}`, { method: 'DELETE' })
+    await getApi()(`/api/admin/teams/${teamId}?confirm=true`, { method: 'DELETE' })
     teams.value = teams.value.filter((t) => t.id !== teamId)
     teamsTotal.value = Math.max(0, teamsTotal.value - 1)
   }
@@ -138,12 +139,19 @@ export const useAdminStore = defineStore('admin', () => {
 
   // ── System Health ───────────────────────────────────────────────────────
   async function fetchSystemHealth() {
+    loading.value = true
     try {
-      systemHealth.value = await getApi()<SystemHealth>('/api/admin/system')
-      storageBreakdown.value = systemHealth.value?.storage_breakdown || []
+      const [health, storage] = await Promise.all([
+        getApi()<SystemHealth>('/api/admin/system'),
+        getApi()<StorageBreakdown[]>('/api/admin/system/storage-breakdown').catch(() => []),
+      ])
+      systemHealth.value = health
+      storageBreakdown.value = storage
     } catch {
       systemHealth.value = null
       storageBreakdown.value = []
+    } finally {
+      loading.value = false
     }
   }
 

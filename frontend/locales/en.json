@@ -875,6 +875,10 @@
   "admin_ann_critical": "Critical",
   "admin_ann_title_ph": "Announcement title…",
   "admin_ann_msg_ph": "Message to display…",
+  "admin_announcements_subtitle": "Manage announcements shown in the top bar",
+  "admin_ann_empty_desc":         "Create your first announcement to inform users.",
+  "admin_ann_target_label":       "Target",
+  "admin_ann_expires_label":      "Expires",
 
   "exp_no_notes": "No notes recorded.",
   "exp_no_reagents": "No reagents recorded.",
@@ -976,5 +980,24 @@
   "admin_stat_alerts": "Active alerts",
   "admin_dashboard_title": "Platform Dashboard",
   "admin_dashboard_subtitle": "NotaBene overview",
-  "admin_team_health_label": "Team health"
+  "admin_team_health_label": "Team health",
+
+  "admin_users_title":       "User Management",
+  "admin_users_subtitle":    "Search, filter and manage accounts",
+  "admin_teams_title":       "Team Management",
+  "admin_teams_subtitle":    "Manage lab teams and subscriptions",
+  "admin_system_title":      "System Health",
+  "admin_system_subtitle":   "Service monitoring and infrastructure",
+  "admin_system_api":        "API (FastAPI)",
+  "admin_system_frontend":   "Frontend (Nuxt)",
+  "admin_audit_log_subtitle":"Traceability of administration actions",
+  "admin_sys_tokens":        "Active Refresh Tokens",
+  "admin_sys_configured":    "Configured",
+  "admin_sys_not_configured":"Not configured",
+  "admin_sys_trigger_success":"Alert engine triggered successfully",
+  "admin_kpi_this_week":     "this week",
+  "admin_kpi_suspended":     "suspended",
+  "admin_kpi_teams_using":   "teams with storage",
+  "admin_kpi_active_now":    "active now",
+  "admin_kpi_unresolved":    "unresolved"
 }

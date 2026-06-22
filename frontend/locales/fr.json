@@ -875,6 +875,10 @@
   "admin_ann_critical": "Critique",
   "admin_ann_title_ph": "Titre de l'annonce…",
   "admin_ann_msg_ph": "Message à afficher…",
+  "admin_announcements_subtitle": "Gérez les annonces affichées dans la barre du haut",
+  "admin_ann_empty_desc":         "Créez votre première annonce pour informer les utilisateurs.",
+  "admin_ann_target_label":       "Cible",
+  "admin_ann_expires_label":      "Expire",
 
   "exp_no_notes": "Aucune note enregistrée.",
   "exp_no_reagents": "Aucun réactif enregistré.",
@@ -976,5 +980,24 @@
   "admin_stat_alerts": "Alertes actives",
   "admin_dashboard_title": "Dashboard Plateforme",
   "admin_dashboard_subtitle": "Vue d'ensemble de NotaBene",
-  "admin_team_health_label": "Santé des équipes"
+  "admin_team_health_label": "Santé des équipes",
+
+  "admin_users_title":       "Gestion des utilisateurs",
+  "admin_users_subtitle":    "Recherchez, filtrez et gérez les comptes",
+  "admin_teams_title":       "Gestion des équipes",
+  "admin_teams_subtitle":    "Gérez les équipes de laboratoire et les abonnements",
+  "admin_system_title":      "Santé du système",
+  "admin_system_subtitle":   "Surveillance des services et de l'infrastructure",
+  "admin_system_api":        "API (FastAPI)",
+  "admin_system_frontend":   "Frontend (Nuxt)",
+  "admin_audit_log_subtitle":"Traçabilité des actions d'administration",
+  "admin_sys_tokens":        "Tokens de rafraîchissement actifs",
+  "admin_sys_configured":    "Configuré",
+  "admin_sys_not_configured":"Non configuré",
+  "admin_sys_trigger_success":"Moteur d'alertes déclenché avec succès",
+  "admin_kpi_this_week":     "cette semaine",
+  "admin_kpi_suspended":     "suspendu(s)",
+  "admin_kpi_teams_using":   "équipes avec stockage",
+  "admin_kpi_active_now":    "actives maintenant",
+  "admin_kpi_unresolved":    "non résolue(s)"
 }

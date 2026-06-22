@@ -353,26 +353,16 @@ export interface AlertStats {
 // ── Admin Panel Types ──────────────────────────────────────────────────────
 
 export interface AdminStats {
-  total_users: number
-  total_teams: number
-  total_storage: number
-  storage_unit: string
+  users: { total: number; active: number; suspended: number; admins: number; new_this_week: number; new_this_month: number }
+  teams: { total: number; active: number; free: number; pro: number; enterprise: number }
+  experiments: { total: number; created_this_week: number }
+  animals: { total: number; alive: number }
+  inventory: { total_items: number; low_stock: number }
+  storage: { total_gb: number; by_team: { team_name: string; gb: number }[] }
   active_sessions: number
-  total_experiments: number
-  active_alerts: number
-  registrations_per_week: { week: string; count: number }[]
-  experiments_per_week: { week: string; count: number }[]
-  team_health: AdminTeamHealth[]
-}
-
-export interface AdminTeamHealth {
-  id: string
-  name: string
-  plan: string
-  members: number
-  experiments: number
-  last_activity_at: string | null
-  status: string
+  alerts_unresolved: number
+  registrations_by_week: { week: string; count: number }[]
+  experiments_by_week: { week: string; count: number }[]
 }
 
 export interface AdminUser {

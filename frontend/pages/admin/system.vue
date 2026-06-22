@@ -10,6 +10,7 @@ import { useAdminStore } from '~/stores/admin'
 definePageMeta({ middleware: ['admin'], layout: 'admin' })
 
 const store = useAdminStore()
+const { t } = useI18n()
 const triggering = ref(false)
 
 async function triggerAlertEngine() {
@@ -31,14 +32,16 @@ onMounted(() => {
   <div class="admin-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Santé du système</h1>
-        <p class="page-subtitle">Surveillance des services et de l'infrastructure</p>
+        <h1 class="page-title">{{ t('admin_system_title') }}</h1>
+        <p class="page-subtitle">{{ t('admin_system_subtitle') }}</p>
       </div>
     </div>
 
     <AdminSystemHealth
       :health="store.systemHealth"
+      :storage-breakdown="store.storageBreakdown"
       :loading="store.loading"
+      :triggering="triggering"
       @triggerAlertEngine="triggerAlertEngine"
     />
   </div>

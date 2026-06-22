@@ -62,22 +62,22 @@ function confirmSuspend(user: AdminUser) {
   confirmTarget.value = user
   confirmAction.value = user.is_active ? 'suspend' : 'reactivate'
   confirmMessage.value = user.is_active
-    ? `Suspendre le compte de ${user.name} ?`
-    : `Réactiver le compte de ${user.name} ?`
+    ? t('admin_suspend_confirm', { name: user.name })
+    : t('admin_reactivate_confirm', { name: user.name })
   confirmOpen.value = true
 }
 
 function confirmDelete(user: AdminUser) {
   confirmTarget.value = user
   confirmAction.value = 'delete'
-  confirmMessage.value = `Supprimer définitivement ${user.name} ? Cette action est irréversible.`
+  confirmMessage.value = t('admin_delete_user_confirm', { name: user.name })
   confirmOpen.value = true
 }
 
 function confirmImpersonate(user: AdminUser) {
   confirmTarget.value = user
   confirmAction.value = 'impersonate'
-  confirmMessage.value = `Vous allez vous connecter en tant que ${user.name}. Une nouvelle fenêtre s'ouvrira. Continuer ?`
+  confirmMessage.value = t('admin_impersonate_confirm', { name: user.name })
   confirmOpen.value = true
 }
 
@@ -93,10 +93,9 @@ async function executeConfirm() {
       await store.deleteUser(confirmTarget.value.id)
       if (selectedUser.value?.id === confirmTarget.value.id) closeDrawer()
     } else if (confirmAction.value === 'impersonate') {
-      const { token } = await store.impersonateUser(confirmTarget.value.id)
+      const { access_token } = await store.impersonateUser(confirmTarget.value.id)
       const baseUrl = window.location.origin
-      // Open new tab with impersonation token
-      window.open(`${baseUrl}/?impersonate=${token}`, '_blank')
+      window.open(`${baseUrl}/?impersonate=${access_token}`, '_blank')
     }
   } catch {
     // Error handled by toast
@@ -140,8 +139,8 @@ onMounted(loadUsers)
   <div class="admin-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Gestion des utilisateurs</h1>
-        <p class="page-subtitle">Recherchez, filtrez et gérez les comptes</p>
+        <h1 class="page-title">{{ t('admin_users_title') }}</h1>
+        <p class="page-subtitle">{{ t('admin_users_subtitle') }}</p>
       </div>
     </div>
 
@@ -151,31 +150,31 @@ onMounted(loadUsers)
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
-        <input v-model="search" placeholder="Rechercher..." />
+        <input v-model="search" :placeholder="t('admin_filter_search')" />
       </div>
       <select v-model="statusFilter" class="admin-filter-select">
-        <option value="">Tous les statuts</option>
-        <option value="true">Actif</option>
-        <option value="false">Suspendu</option>
+        <option value="">{{ t('admin_all') }}</option>
+        <option value="true">{{ t('admin_status_active') }}</option>
+        <option value="false">{{ t('admin_status_suspended') }}</option>
       </select>
       <select v-model="roleFilter" class="admin-filter-select">
-        <option value="">Tous les rôles</option>
-        <option value="chercheur">Chercheur</option>
-        <option value="technicien">Technicien</option>
-        <option value="phd">PhD</option>
-        <option value="postdoc">Postdoc</option>
-        <option value="pi">PI</option>
-        <option value="etudiant">Étudiant</option>
+        <option value="">{{ t('admin_all') }}</option>
+        <option value="chercheur">{{ t('role_chercheur') }}</option>
+        <option value="technicien">{{ t('role_technicien') }}</option>
+        <option value="phd">{{ t('role_phd') }}</option>
+        <option value="postdoc">{{ t('role_postdoc') }}</option>
+        <option value="pi">{{ t('role_pi') }}</option>
+        <option value="etudiant">{{ t('role_etudiant') }}</option>
       </select>
       <select v-model="adminFilter" class="admin-filter-select">
-        <option value="">Tous</option>
+        <option value="">{{ t('admin_all') }}</option>
         <option value="true">Admin</option>
-        <option value="false">Non admin</option>
+        <option value="false">{{ t('admin_unknown') }}</option>
       </select>
       <select v-model="hasTeamFilter" class="admin-filter-select">
-        <option value="">Tous</option>
-        <option value="true">Avec équipe</option>
-        <option value="false">Sans équipe</option>
+        <option value="">{{ t('admin_all') }}</option>
+        <option value="true">{{ t('admin_filter_has_team') }}</option>
+        <option value="false">{{ t('admin_no_team') }}</option>
       </select>
     </div>
 
@@ -196,7 +195,7 @@ onMounted(loadUsers)
     <div class="admin-drawer" :class="{ open: drawerOpen }">
       <template v-if="selectedUser">
         <div class="admin-drawer-header">
-          <h3>Détail utilisateur</h3>
+          <h3>{{ t('admin_user_detail') }}</h3>
           <button class="icon-btn" @click="closeDrawer">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -218,80 +217,83 @@ onMounted(loadUsers)
 
           <!-- Profile section -->
           <div class="admin-drawer-section">
-            <h4 class="admin-drawer-section-title">Profil</h4>
+            <h4 class="admin-drawer-section-title">{{ t('admin_user_profile') }}</h4>
             <div class="form-group">
-              <label>Nom</label>
+              <label>{{ t('admin_col_name') }}</label>
               <input v-model="editingUser.name" @blur="saveUserProfile" />
             </div>
             <div class="form-group">
-              <label>Rôle</label>
+              <label>{{ t('admin_col_role') }}</label>
               <select v-model="editingUser.role" @change="saveUserProfile">
-                <option value="chercheur">Chercheur</option>
-                <option value="technicien">Technicien</option>
-                <option value="phd">PhD</option>
-                <option value="postdoc">Postdoc</option>
-                <option value="pi">PI</option>
-                <option value="etudiant">Étudiant</option>
+                <option value="chercheur">{{ t('role_chercheur') }}</option>
+                <option value="technicien">{{ t('role_technicien') }}</option>
+                <option value="phd">{{ t('role_phd') }}</option>
+                <option value="postdoc">{{ t('role_postdoc') }}</option>
+                <option value="pi">{{ t('role_pi') }}</option>
+                <option value="etudiant">{{ t('role_etudiant') }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label>Lab / Unité</label>
+              <label>Lab</label>
               <input v-model="editingUser.lab" @blur="saveUserProfile" />
             </div>
           </div>
 
           <!-- Team -->
           <div class="admin-drawer-section">
-            <h4 class="admin-drawer-section-title">Équipe</h4>
+            <h4 class="admin-drawer-section-title">{{ t('admin_user_team') }}</h4>
             <div v-if="selectedUser.team_name" class="admin-drawer-team-card">
               <span class="admin-drawer-team-name">{{ selectedUser.team_name }}</span>
               <span class="badge" :class="selectedUser.plan === 'pro' || selectedUser.plan === 'enterprise' ? 'badge-blue' : 'badge-grey'">
                 {{ selectedUser.plan || 'Free' }}
               </span>
             </div>
-            <span v-else class="admin-td-muted">Aucune équipe</span>
+            <span v-else class="admin-td-muted">{{ t('admin_no_team') }}</span>
           </div>
 
           <!-- Stats -->
           <div class="admin-drawer-section">
-            <h4 class="admin-drawer-section-title">Statistiques</h4>
+            <h4 class="admin-drawer-section-title">{{ t('admin_user_stats') }}</h4>
             <div class="admin-drawer-stats">
               <div class="admin-drawer-stat">
                 <span class="admin-drawer-stat-value">{{ new Date(selectedUser.created_at).toLocaleDateString() }}</span>
-                <span class="admin-drawer-stat-label">Inscription</span>
+                <span class="admin-drawer-stat-label">{{ t('admin_col_joined') }}</span>
               </div>
               <div class="admin-drawer-stat">
-                <span class="admin-drawer-stat-value">{{ selectedUser.last_seen_at ? new Date(selectedUser.last_seen_at).toLocaleDateString() : 'Jamais' }}</span>
-                <span class="admin-drawer-stat-label">Dernière session</span>
+                <span class="admin-drawer-stat-value">{{ selectedUser.last_seen_at ? new Date(selectedUser.last_seen_at).toLocaleDateString() : t('admin_never') }}</span>
+                <span class="admin-drawer-stat-label">{{ t('admin_col_last_seen') }}</span>
               </div>
             </div>
           </div>
 
           <!-- Admin Toggle -->
           <div class="admin-drawer-section">
-            <h4 class="admin-drawer-section-title">Administrateur plateforme</h4>
+            <h4 class="admin-drawer-section-title">{{ t('admin_user_admin_toggle') }}</h4>
             <label class="admin-toggle">
               <input type="checkbox" :checked="selectedUser.is_admin" @change="toggleAdmin" />
               <span class="admin-toggle-slider"></span>
-              <span class="admin-toggle-label">Accès admin</span>
+              <span class="admin-toggle-label">{{ selectedUser.is_admin ? 'Admin' : t('admin_unknown') }}</span>
             </label>
           </div>
 
           <!-- Danger Zone -->
           <div class="admin-drawer-section admin-danger-section">
-            <h4 class="admin-drawer-section-title admin-danger-title">Zone dangereuse</h4>
+            <h4 class="admin-drawer-section-title admin-danger-title">{{ t('admin_user_danger_zone') }}</h4>
             <div class="admin-danger-actions">
               <button class="btn btn-outline btn-sm" @click="forceUserLogout">
-                Forcer déconnexion
+                {{ t('admin_force_logout') }}
               </button>
-              <button v-if="selectedUser.is_active" class="btn btn-red btn-sm" @click="confirmSuspend(selectedUser); closeDrawer();">
-                Suspendre le compte
+              <button class="btn btn-outline btn-sm" @click="confirmImpersonate(selectedUser); closeDrawer()">
+                {{ t('admin_action_impersonate') }}
               </button>
-              <button v-else class="btn btn-green btn-sm" @click="confirmSuspend(selectedUser); closeDrawer();">
-                Réactiver le compte
+              <button v-if="selectedUser.is_active" class="btn btn-red btn-sm" @click="confirmSuspend(selectedUser); closeDrawer()">
+                {{ t('admin_action_suspend') }}
               </button>
-              <button class="btn btn-red btn-sm" @click="confirmDelete(selectedUser); closeDrawer();">
-                Supprimer le compte
+              <button v-else class="btn btn-outline btn-sm" style="border-color: #34d399; color: #34d399;" @click="confirmSuspend(selectedUser); closeDrawer()">
+                {{ t('admin_action_reactivate') }}
+              </button>
+              <button class="btn btn-red btn-sm" @click="confirmDelete(selectedUser); closeDrawer()">
+                {{ t('admin_action_delete') }}
               </button>
             </div>
           </div>
@@ -300,12 +302,12 @@ onMounted(loadUsers)
     </div>
 
     <!-- Confirm Dialog -->
-    <AppModal :open="confirmOpen" title="Confirmer l'action" @close="confirmOpen = false">
+    <AppModal :open="confirmOpen" :title="t('admin_confirm_title')" @close="confirmOpen = false">
       <p style="color: var(--text); margin-bottom: 16px;">{{ confirmMessage }}</p>
       <template #footer>
-        <button class="btn btn-outline" @click="confirmOpen = false">Annuler</button>
+        <button class="btn btn-outline" @click="confirmOpen = false">{{ t('general_cancel') }}</button>
         <button class="btn btn-red" :disabled="confirmLoading" @click="executeConfirm">
-          {{ confirmLoading ? 'Patientez...' : 'Confirmer' }}
+          {{ confirmLoading ? t('admin_saving') : t('general_confirm') }}
         </button>
       </template>
     </AppModal>

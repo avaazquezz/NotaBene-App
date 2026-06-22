@@ -1,7 +1,7 @@
 <!--
   ─────────────────────────────────────────────────────────────────────────────
   NotaBene — Admin Teams Management
-  Filters, team table, side panel for team detail
+  Filters, team table, side panel for team detail with suspend/reactivate
   ─────────────────────────────────────────────────────────────────────────────
 -->
 <script setup lang="ts">
@@ -11,6 +11,7 @@ import type { AdminTeam } from '~/types'
 definePageMeta({ middleware: ['admin'], layout: 'admin' })
 
 const store = useAdminStore()
+const { t } = useI18n()
 
 const search = ref('')
 const planFilter = ref('')
@@ -53,17 +54,17 @@ async function loadTeams() {
 function confirmChangePlan(team: AdminTeam) {
   confirmTarget.value = team
   confirmAction.value = 'changePlan'
-  const plans = ['Free', 'Pro', 'Enterprise']
-  const current = plans.indexOf(team.plan || 'Free')
+  const plans = ['free', 'pro', 'enterprise']
+  const current = plans.indexOf(team.plan?.toLowerCase() || 'free')
   const next = plans[(current + 1) % 3]
-  confirmMessage.value = `Changer le plan de "${team.name}" de "${team.plan || 'Free'}" à "${next}" ?`
+  confirmMessage.value = `Change plan for "${team.name}" from "${team.plan || 'free'}" to "${next}"?`
   confirmOpen.value = true
 }
 
 function confirmRegenerateCode(team: AdminTeam) {
   confirmTarget.value = team
   confirmAction.value = 'regenerateCode'
-  confirmMessage.value = `Régénérer le code d'invitation de "${team.name}" ? L'ancien code sera invalidé.`
+  confirmMessage.value = t('admin_regenerate_code_confirm')
   confirmOpen.value = true
 }
 
@@ -71,15 +72,15 @@ function confirmSuspendTeam(team: AdminTeam) {
   confirmTarget.value = team
   confirmAction.value = team.is_active ? 'suspend' : 'reactivate'
   confirmMessage.value = team.is_active
-    ? `Suspendre l'équipe "${team.name}" ?`
-    : `Réactiver l'équipe "${team.name}" ?`
+    ? t('admin_suspend_confirm', { name: team.name })
+    : t('admin_reactivate_confirm', { name: team.name })
   confirmOpen.value = true
 }
 
 function confirmDeleteTeam(team: AdminTeam) {
   confirmTarget.value = team
   confirmAction.value = 'delete'
-  confirmMessage.value = `Supprimer définitivement l'équipe "${team.name}" ?`
+  confirmMessage.value = t('admin_delete_team_confirm', { name: team.name })
   confirmOpen.value = true
 }
 
@@ -89,8 +90,8 @@ async function executeConfirm() {
   try {
     const teamId = confirmTarget.value.id
     if (confirmAction.value === 'changePlan') {
-      const plans = ['Free', 'Pro', 'Enterprise']
-      const current = plans.indexOf(confirmTarget.value.plan || 'Free')
+      const plans = ['free', 'pro', 'enterprise']
+      const current = plans.indexOf(confirmTarget.value.plan?.toLowerCase() || 'free')
       const next = plans[(current + 1) % 3]
       await store.updateTeam(teamId, { plan: next } as any)
       if (selectedTeam.value?.id === teamId) selectedTeam.value = { ...selectedTeam.value, plan: next }
@@ -119,7 +120,6 @@ async function forceAddUser() {
   if (!selectedTeam.value || !forceAddEmail.value.trim()) return
   await store.addUserToTeam(selectedTeam.value.id, forceAddEmail.value.trim())
   forceAddEmail.value = ''
-  // Reload teams to reflect the new member count
   await loadTeams()
 }
 
@@ -137,8 +137,8 @@ onMounted(loadTeams)
   <div class="admin-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Gestion des équipes</h1>
-        <p class="page-subtitle">Gérez les équipes, leurs plans et leur statut</p>
+        <h1 class="page-title">{{ t('admin_teams_title') }}</h1>
+        <p class="page-subtitle">{{ t('admin_teams_subtitle') }}</p>
       </div>
     </div>
 
@@ -147,18 +147,18 @@ onMounted(loadTeams)
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
-        <input v-model="search" placeholder="Rechercher..." />
+        <input v-model="search" :placeholder="t('admin_filter_search')" />
       </div>
       <select v-model="planFilter" class="admin-filter-select">
-        <option value="">Tous les plans</option>
+        <option value="">{{ t('admin_all') }}</option>
         <option value="free">Free</option>
         <option value="pro">Pro</option>
         <option value="enterprise">Enterprise</option>
       </select>
       <select v-model="statusFilter" class="admin-filter-select">
-        <option value="">Tous les statuts</option>
-        <option value="true">Actif</option>
-        <option value="false">Suspendu</option>
+        <option value="">{{ t('admin_all') }}</option>
+        <option value="true">{{ t('admin_status_active') }}</option>
+        <option value="false">{{ t('admin_status_suspended') }}</option>
       </select>
     </div>
 
@@ -179,7 +179,7 @@ onMounted(loadTeams)
     <div class="admin-drawer" :class="{ open: drawerOpen }">
       <template v-if="selectedTeam">
         <div class="admin-drawer-header">
-          <h3>Détail équipe</h3>
+          <h3>{{ t('admin_team_detail') }}</h3>
           <button class="icon-btn" @click="closeDrawer">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -189,30 +189,30 @@ onMounted(loadTeams)
         <div class="admin-drawer-body">
           <!-- Team name + status -->
           <div class="admin-drawer-section">
-            <h4 class="admin-drawer-section-title">Métadonnées</h4>
+            <h4 class="admin-drawer-section-title">{{ t('admin_team_metadata') }}</h4>
             <div class="admin-drawer-meta">
               <div class="admin-meta-row">
-                <span class="admin-meta-label">Nom</span>
+                <span class="admin-meta-label">{{ t('admin_col_name') }}</span>
                 <span class="admin-meta-value">{{ selectedTeam.name }}</span>
               </div>
               <div class="admin-meta-row">
-                <span class="admin-meta-label">Code invitation</span>
+                <span class="admin-meta-label">{{ t('admin_col_code') }}</span>
                 <span class="admin-meta-value admin-meta-code">{{ selectedTeam.invite_code }}</span>
               </div>
               <div class="admin-meta-row">
-                <span class="admin-meta-label">Plan</span>
+                <span class="admin-meta-label">{{ t('admin_col_plan') }}</span>
                 <span class="badge" :class="selectedTeam.plan === 'pro' || selectedTeam.plan === 'enterprise' ? 'badge-blue' : 'badge-grey'">
                   {{ selectedTeam.plan || 'Free' }}
                 </span>
               </div>
               <div class="admin-meta-row">
-                <span class="admin-meta-label">Statut</span>
+                <span class="admin-meta-label">{{ t('admin_col_status') }}</span>
                 <span class="badge" :class="selectedTeam.is_active ? 'badge-green' : 'badge-red'">
-                  {{ selectedTeam.is_active ? 'Actif' : 'Suspendu' }}
+                  {{ selectedTeam.is_active ? t('admin_status_active') : t('admin_status_suspended') }}
                 </span>
               </div>
               <div class="admin-meta-row">
-                <span class="admin-meta-label">Créée le</span>
+                <span class="admin-meta-label">{{ t('created') }}</span>
                 <span class="admin-meta-value">{{ new Date(selectedTeam.created_at).toLocaleDateString() }}</span>
               </div>
             </div>
@@ -220,39 +220,53 @@ onMounted(loadTeams)
 
           <!-- Stats -->
           <div class="admin-drawer-section">
-            <h4 class="admin-drawer-section-title">Statistiques</h4>
+            <h4 class="admin-drawer-section-title">{{ t('admin_team_stats') }}</h4>
             <div class="admin-drawer-stats">
               <div class="admin-drawer-stat">
-                <span class="admin-drawer-stat-value">{{ selectedTeam.members_count }}</span>
-                <span class="admin-drawer-stat-label">Membres</span>
+                <span class="admin-drawer-stat-value">{{ selectedTeam.members_count ?? '—' }}</span>
+                <span class="admin-drawer-stat-label">{{ t('admin_col_members') }}</span>
               </div>
               <div class="admin-drawer-stat">
-                <span class="admin-drawer-stat-value">{{ selectedTeam.experiments_count }}</span>
-                <span class="admin-drawer-stat-label">Expériences</span>
+                <span class="admin-drawer-stat-value">{{ selectedTeam.experiments_count ?? '—' }}</span>
+                <span class="admin-drawer-stat-label">{{ t('admin_col_experiments') }}</span>
               </div>
               <div class="admin-drawer-stat">
-                <span class="admin-drawer-stat-value">{{ selectedTeam.storage_used }} {{ selectedTeam.storage_unit }}</span>
-                <span class="admin-drawer-stat-label">Stockage</span>
+                <span class="admin-drawer-stat-value">{{ (selectedTeam.storage_used ?? 0).toFixed(2) }} {{ selectedTeam.storage_unit || 'GB' }}</span>
+                <span class="admin-drawer-stat-label">{{ t('admin_col_storage') }}</span>
               </div>
             </div>
           </div>
 
           <!-- Force add user -->
           <div class="admin-drawer-section">
-            <h4 class="admin-drawer-section-title">Ajouter un utilisateur</h4>
+            <h4 class="admin-drawer-section-title">{{ t('admin_team_force_add') }}</h4>
             <div class="admin-force-add">
-              <input v-model="forceAddEmail" placeholder="Email de l'utilisateur" class="admin-force-input" />
+              <input v-model="forceAddEmail" :placeholder="t('admin_team_force_add_placeholder')" class="admin-force-input" type="email" />
               <button class="btn btn-blue btn-sm" :disabled="!forceAddEmail.trim()" @click="forceAddUser">
-                Ajouter
+                {{ t('admin_team_force_add_btn') }}
               </button>
             </div>
           </div>
 
           <!-- Danger Zone -->
           <div class="admin-drawer-section admin-danger-section">
-            <h4 class="admin-drawer-section-title admin-danger-title">Zone dangereuse</h4>
+            <h4 class="admin-drawer-section-title admin-danger-title">{{ t('admin_user_danger_zone') }}</h4>
             <div class="admin-danger-actions">
-              <button class="btn btn-red btn-sm" @click="confirmDeleteTeam(selectedTeam); closeDrawer()">Supprimer l'équipe</button>
+              <button class="btn btn-outline btn-sm" @click="confirmRegenerateCode(selectedTeam)">
+                {{ t('admin_action_regenerate_code') }}
+              </button>
+              <button class="btn btn-outline btn-sm" @click="confirmChangePlan(selectedTeam)">
+                {{ t('admin_action_change_plan') }}
+              </button>
+              <button v-if="selectedTeam.is_active" class="btn btn-red btn-sm" @click="confirmSuspendTeam(selectedTeam); closeDrawer()">
+                {{ t('admin_action_suspend') }}
+              </button>
+              <button v-else class="btn btn-outline btn-sm" style="border-color: #34d399; color: #34d399;" @click="confirmSuspendTeam(selectedTeam); closeDrawer()">
+                {{ t('admin_action_reactivate') }}
+              </button>
+              <button class="btn btn-red btn-sm" @click="confirmDeleteTeam(selectedTeam); closeDrawer()">
+                {{ t('admin_action_delete') }}
+              </button>
             </div>
           </div>
         </div>
@@ -260,12 +274,12 @@ onMounted(loadTeams)
     </div>
 
     <!-- Confirm Dialog -->
-    <AppModal :open="confirmOpen" title="Confirmer l'action" @close="confirmOpen = false">
+    <AppModal :open="confirmOpen" :title="t('admin_confirm_title')" @close="confirmOpen = false">
       <p style="color: var(--text); margin-bottom: 16px;">{{ confirmMessage }}</p>
       <template #footer>
-        <button class="btn btn-outline" @click="confirmOpen = false">Annuler</button>
+        <button class="btn btn-outline" @click="confirmOpen = false">{{ t('general_cancel') }}</button>
         <button class="btn btn-red" :disabled="confirmLoading" @click="executeConfirm">
-          {{ confirmLoading ? 'Patientez...' : 'Confirmer' }}
+          {{ confirmLoading ? t('admin_saving') : t('general_confirm') }}
         </button>
       </template>
     </AppModal>

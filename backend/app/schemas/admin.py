@@ -39,8 +39,14 @@ class AdminTeamUpdate(BaseModel):
 
 
 class AdminAddUserToTeam(BaseModel):
-    """POST /api/admin/teams/{id}/add-user."""
-    user_id: uuid.UUID
+    """POST /api/admin/teams/{id}/add-user — accepts user_id OR email."""
+    user_id: uuid.UUID | None = None
+    email: str | None = None
+
+    @field_validator('email')
+    @classmethod
+    def validate_email(cls, v: str | None) -> str | None:
+        return v.lower().strip() if v else None
 
 
 class AnnouncementCreate(BaseModel):
