@@ -29,11 +29,15 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # ── Application ───────────────────────────────────────────────────────────
-    FIRST_ADMIN_EMAIL: str = ""
     SENTRY_DSN: str = ""
     BACKEND_URL: str = "http://localhost:8000"
     FRONTEND_URL: str = "http://localhost:3000"
+    ADMIN_PANEL_URL: str = "http://localhost:3000"
     ENVIRONMENT: str = "development"
+
+    # ── Bootstrap admins (comma-separated, must have the same count) ──────────
+    ADMIN_EMAILS: str = ""
+    ADMIN_PASSWORDS: str = ""
 
     @computed_field
     @property

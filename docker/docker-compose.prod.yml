@@ -9,7 +9,7 @@
 #
 # Requisitos previos en el VPS:
 #   · docker network create web   (ya existe si Traefik está corriendo)
-#   · .env con valores de producción (DOMAIN, contraseñas seguras)
+#   · .env con valores de producción (APP_DOMAIN, API_DOMAIN, ADMIN_PANEL_DOMAIN, contraseñas)
 #
 # Usage:
 #   make prod          → levanta el stack
@@ -85,6 +85,10 @@ services:
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
+      ENVIRONMENT: production
+      BACKEND_URL: "https://${API_DOMAIN}"
+      FRONTEND_URL: "https://${APP_DOMAIN}"
+      ADMIN_PANEL_URL: "https://${ADMIN_PANEL_DOMAIN}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -97,19 +101,28 @@ services:
       - web       # Traefik enruta desde aquí
     labels:
       - "traefik.enable=true"
-      # Indicar a Traefik qué red usar cuando hay múltiples
       - "traefik.docker.network=web"
-      # API REST: /api/*
-      - "traefik.http.routers.notabene-api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
+
+      # ── HTTPS — API en su propio dominio ──────────────────────────────────
+      - "traefik.http.routers.notabene-api.rule=Host(`${API_DOMAIN}`)"
       - "traefik.http.routers.notabene-api.entrypoints=websecure"
       - "traefik.http.routers.notabene-api.tls.certresolver=le"
       - "traefik.http.routers.notabene-api.middlewares=notabene-headers@docker"
       - "traefik.http.services.notabene-api.loadbalancer.server.port=8000"
-      # WebSocket: /ws/*
-      - "traefik.http.routers.notabene-ws.rule=Host(`${DOMAIN}`) && PathPrefix(`/ws`)"
-      - "traefik.http.routers.notabene-ws.entrypoints=websecure"
-      - "traefik.http.routers.notabene-ws.tls.certresolver=le"
-      - "traefik.http.services.notabene-ws.loadbalancer.server.port=8000"
+
+      # ── HTTP → HTTPS redirect — API ───────────────────────────────────────
+      - "traefik.http.routers.notabene-api-http.rule=Host(`${API_DOMAIN}`)"
+      - "traefik.http.routers.notabene-api-http.entrypoints=web"
+      - "traefik.http.routers.notabene-api-http.middlewares=notabene-https-redirect@docker"
+
+      # ── Security headers ──────────────────────────────────────────────────
+      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.X-Frame-Options=DENY"
+      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
+      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.Referrer-Policy=strict-origin-when-cross-origin"
+
+      # ── HTTPS redirect middleware (definido aquí, reutilizado por frontend) ─
+      - "traefik.http.middlewares.notabene-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.notabene-https-redirect.redirectscheme.permanent=true"
 
   # ── Nuxt 3 Frontend ────────────────────────────────────────────────────────
   frontend:
@@ -122,28 +135,48 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
+      # SSR usa la red interna Docker para llamar al backend
+      NUXT_API_INTERNAL_URL: "http://backend:8000"
+      # El cliente (browser) llama al dominio público de la API
+      NUXT_PUBLIC_API_BASE: "https://${API_DOMAIN}"
     depends_on:
       - backend
     networks:
-      - internal  # habla con backend directamente si hace falta
-      - web       # Traefik enruta desde aquí
+      - internal
+      - web
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=web"
-      # HTTPS
-      - "traefik.http.routers.notabene-app.rule=Host(`${DOMAIN}`)"
+
+      # ── HTTPS — App principal ──────────────────────────────────────────────
+      - "traefik.http.routers.notabene-app.rule=Host(`${APP_DOMAIN}`)"
       - "traefik.http.routers.notabene-app.entrypoints=websecure"
       - "traefik.http.routers.notabene-app.tls.certresolver=le"
       - "traefik.http.routers.notabene-app.middlewares=notabene-headers@docker"
-      - "traefik.http.services.notabene-app.loadbalancer.server.port=3000"
-      # HTTP → HTTPS redirect
-      - "traefik.http.routers.notabene-http.rule=Host(`${DOMAIN}`)"
-      - "traefik.http.routers.notabene-http.entrypoints=web"
-      - "traefik.http.routers.notabene-http.middlewares=redirect-to-https@file"
-      # Security headers (Branch 14)
-      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.X-Frame-Options=DENY"
-      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
-      - "traefik.http.middlewares.notabene-headers.headers.customresponseheaders.Referrer-Policy=strict-origin-when-cross-origin"
+      - "traefik.http.routers.notabene-app.service=notabene-frontend"
+      - "traefik.http.services.notabene-frontend.loadbalancer.server.port=3000"
+
+      # ── HTTP → HTTPS redirect — App ───────────────────────────────────────
+      - "traefik.http.routers.notabene-app-http.rule=Host(`${APP_DOMAIN}`)"
+      - "traefik.http.routers.notabene-app-http.entrypoints=web"
+      - "traefik.http.routers.notabene-app-http.middlewares=notabene-https-redirect@docker"
+
+      # ── HTTPS — Admin panel (mismo contenedor, Nuxt enruta /admin) ─────────
+      - "traefik.http.routers.notabene-admin.rule=Host(`${ADMIN_PANEL_DOMAIN}`)"
+      - "traefik.http.routers.notabene-admin.entrypoints=websecure"
+      - "traefik.http.routers.notabene-admin.tls.certresolver=le"
+      - "traefik.http.routers.notabene-admin.middlewares=notabene-headers@docker,notabene-admin-root@docker"
+      - "traefik.http.routers.notabene-admin.service=notabene-frontend"
+
+      # ── HTTP → HTTPS redirect — Admin ─────────────────────────────────────
+      - "traefik.http.routers.notabene-admin-http.rule=Host(`${ADMIN_PANEL_DOMAIN}`)"
+      - "traefik.http.routers.notabene-admin-http.entrypoints=web"
+      - "traefik.http.routers.notabene-admin-http.middlewares=notabene-https-redirect@docker"
+
+      # ── Redirect admin.domain/ → admin.domain/admin ───────────────────────
+      - "traefik.http.middlewares.notabene-admin-root.redirectregex.regex=^https://[^/]+/?$$"
+      - "traefik.http.middlewares.notabene-admin-root.redirectregex.replacement=https://${ADMIN_PANEL_DOMAIN}/admin"
+      - "traefik.http.middlewares.notabene-admin-root.redirectregex.permanent=false"
 
 # ── Networks ─────────────────────────────────────────────────────────────────
 networks:
