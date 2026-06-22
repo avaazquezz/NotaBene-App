@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "chart.js": "^4.4.0",
-    "pinia": "^2.2.2"
+    "pinia": "^2.2.2",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@nuxtjs/i18n": "^9.0.0",

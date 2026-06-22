@@ -1,0 +1,25 @@
+{
+  "name": "NotaBene — Lab Notebook",
+  "short_name": "NotaBene",
+  "description": "Digital lab notebook for university research teams",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070f1a",
+  "theme_color": "#070f1a",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

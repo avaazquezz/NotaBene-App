@@ -98,19 +98,30 @@ async function handleSignup() {
     <div class="auth-card">
       <!-- Logo -->
       <div class="auth-logo">
-        <!-- Microscope SVG icon -->
-        <svg
-          width="44" height="44" viewBox="0 0 48 48" fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-        >
-          <circle cx="24" cy="24" r="22" stroke="var(--cyan)" stroke-width="1.5" opacity="0.4" />
-          <path d="M16 34 L32 34" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" />
-          <path d="M24 34 L24 14" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" />
-          <path d="M18 20 L30 20" stroke="var(--cyan)" stroke-width="1.5" stroke-linecap="round" />
-          <circle cx="24" cy="30" r="6" stroke="var(--cyan)" stroke-width="1.5" />
-          <path d="M14 16 L22 14" stroke="var(--cyan)" stroke-width="1.5" stroke-linecap="round" />
-          <circle cx="13" cy="16" r="1.5" fill="var(--cyan)" />
+        <svg class="auth-logo-img" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="auth-bg" cx="42%" cy="33%" r="75%">
+              <stop offset="0%" stop-color="#2478d0"/>
+              <stop offset="60%" stop-color="#0e3e96"/>
+              <stop offset="100%" stop-color="#040d2e"/>
+            </radialGradient>
+            <radialGradient id="auth-shine" cx="38%" cy="28%" r="45%">
+              <stop offset="0%" stop-color="rgba(255,255,255,0.22)"/>
+              <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+            </radialGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="url(#auth-bg)"/>
+          <circle cx="32" cy="32" r="30" fill="url(#auth-shine)"/>
+          <circle cx="32" cy="32" r="29.5" fill="none" stroke="#70baff" stroke-width="1.5" opacity="0.85"/>
+          <circle cx="32" cy="32" r="24.5" fill="none" stroke="rgba(100,175,255,0.2)" stroke-width="1"/>
+          <circle cx="12" cy="12" r="1.5" fill="rgba(100,175,255,0.4)"/>
+          <circle cx="52" cy="12" r="1.5" fill="rgba(100,175,255,0.4)"/>
+          <line x1="13.5" y1="12" x2="18" y2="12" stroke="rgba(100,175,255,0.3)" stroke-width="1"/>
+          <line x1="46" y1="12" x2="50.5" y2="12" stroke="rgba(100,175,255,0.3)" stroke-width="1"/>
+          <text x="32" y="42" text-anchor="middle"
+            font-family="'Arial Black','Helvetica Neue',Arial,sans-serif"
+            font-weight="900" font-size="26" fill="white"
+            filter="drop-shadow(0 1px 4px rgba(0,40,160,0.6))">NB</text>
         </svg>
         <span>NotaBene</span>
       </div>

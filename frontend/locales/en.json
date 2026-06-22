@@ -613,5 +613,6 @@
   "anim_sex_criteria": "Sex criteria",
   "anim_geno_criteria": "Genotype criteria",
   "general_deleted": "Deleted",
-  "general_delete_error": "Error deleting"
+  "general_delete_error": "Error deleting",
+  "nav_menu": "Menu"
 }
