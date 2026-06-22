@@ -33,45 +33,45 @@ function onEdit(p: Protocol) { editProtocol.value = p; showModal.value = true }
 function onOpen(p: Protocol) { previewProtocol.value = p; showPreview.value = true }
 
 async function onArchive(p: Protocol) {
-  const action = p.archived ? 'désarchiver' : 'archiver'
+  const label = p.archived ? t('prot_unarchive_action') : t('prot_archive_action')
   const ok = await confirmDialog({
-    title: action.charAt(0).toUpperCase() + action.slice(1),
-    message: `${action.charAt(0).toUpperCase() + action.slice(1)} « ${p.name} » ?`,
-    confirmLabel: action.charAt(0).toUpperCase() + action.slice(1),
-    cancelLabel: 'Annuler',
+    title: label,
+    message: `${label} « ${p.name} » ?`,
+    confirmLabel: label,
+    cancelLabel: t('general_cancel'),
   })
   if (!ok) return
   try {
     await store.toggleArchive(p.id)
-    toast.success(p.archived ? 'Protocole désarchivé' : 'Protocole archivé')
+    toast.success(p.archived ? t('prot_unarchive_msg') : t('prot_archive_msg'))
   } catch (err: any) {
-    toast.error(err?.data?.detail || 'Erreur lors de l\'archivage')
+    toast.error(err?.data?.detail || t('prot_archive_error'))
   }
 }
 
 async function onDuplicate(p: Protocol) {
   try {
     await store.duplicateProtocol(p.id)
-    toast.success(`« ${p.name} » dupliqué`)
+    toast.success(t('prot_dup_msg'))
   } catch (err: any) {
-    toast.error(err?.data?.detail || 'Erreur lors de la duplication')
+    toast.error(err?.data?.detail || t('prot_dup_error'))
   }
 }
 
 async function onDelete(p: Protocol) {
   const ok = await confirmDialog({
-    title: 'Supprimer le protocole',
-    message: `Supprimer définitivement « ${p.name} » ? Cette action est irréversible.`,
-    confirmLabel: 'Supprimer',
-    cancelLabel: 'Annuler',
+    title: t('prot_delete_title'),
+    message: t('prot_delete_msg', { name: p.name }),
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
     variant: 'danger',
   })
   if (!ok) return
   try {
     await store.deleteProtocol(p.id)
-    toast.success('Protocole supprimé')
+    toast.success(t('prot_deleted_msg'))
   } catch (err: any) {
-    toast.error(err?.data?.detail || 'Erreur lors de la suppression')
+    toast.error(err?.data?.detail || t('prot_delete_error'))
   }
 }
 
@@ -90,16 +90,16 @@ async function confirmLink() {
   try {
     await store.linkToExperiment(linkProtocol.value.id, selectedExpId.value)
     showLinkModal.value = false; showPreview.value = false
-    toast.success('Protocole lié à l\'expérience')
+    toast.success(t('prot_linked'))
   } catch (e: any) {
-    linkError.value = e?.data?.detail || 'Erreur lors de la liaison.'
+    linkError.value = e?.data?.detail || t('prot_link_error')
   } finally { linkLoading.value = false }
 }
 
 // ── Saved callback ────────────────────────────────────────────────────────────
 function onSaved() {
   showModal.value = false
-  toast.success(editProtocol.value ? 'Protocole mis à jour' : 'Protocole créé')
+  toast.success(editProtocol.value ? t('prot_saved') : t('prot_created'))
   store.fetchMeta()
 }
 
@@ -113,11 +113,11 @@ onMounted(async () => {
   <div class="page-header">
     <div>
       <div class="page-title">{{ t('nav_protocols') }}</div>
-      <div class="page-subtitle">{{ store.total }} protocole{{ store.total !== 1 ? 's' : '' }}</div>
+      <div class="page-subtitle">{{ t('prot_subtitle', { n: store.total, s: store.total !== 1 ? 's' : '' }) }}</div>
     </div>
     <div class="header-actions">
-      <button class="btn btn-ghost" @click="showImport = true">📥 Importer</button>
-      <button class="btn btn-blue" @click="onAdd">+ Nouveau protocole</button>
+      <button class="btn btn-ghost" @click="showImport = true">{{ t('prot_import') }}</button>
+      <button class="btn btn-blue" @click="onAdd">{{ t('prot_new') }}</button>
     </div>
   </div>
 
@@ -125,48 +125,48 @@ onMounted(async () => {
   <div class="filters-bar">
     <div class="search-wrap">
       <span class="search-icon">🔍</span>
-      <input v-model="store.filters.search" class="search-input" placeholder="Rechercher nom, description, étapes…" />
+      <input v-model="store.filters.search" class="search-input" :placeholder="t('prot_search_ph')" />
       <button v-if="store.filters.search" class="clear-btn" @click="store.filters.search = ''">×</button>
     </div>
 
     <select v-model="store.filters.category" class="filter-select">
-      <option value="">Toutes les catégories</option>
+      <option value="">{{ t('prot_all_cats') }}</option>
       <option v-for="cat in store.categories" :key="cat">{{ cat }}</option>
     </select>
 
     <div class="archive-toggle">
       <label class="toggle-label">
         <input v-model="store.filters.archived" type="checkbox" class="toggle-input" />
-        <span class="toggle-text">Archivés</span>
+        <span class="toggle-text">{{ t('prot_archived_lbl') }}</span>
       </label>
     </div>
 
     <div class="view-btns">
-      <button :class="['view-btn', { active: viewMode==='grid' }]" title="Vue grille" @click="viewMode='grid'">⊞</button>
-      <button :class="['view-btn', { active: viewMode==='list' }]" title="Vue liste" @click="viewMode='list'">☰</button>
+      <button :class="['view-btn', { active: viewMode==='grid' }]" :title="t('prot_view_grid')" @click="viewMode='grid'">⊞</button>
+      <button :class="['view-btn', { active: viewMode==='list' }]" :title="t('prot_view_list')" @click="viewMode='list'">☰</button>
     </div>
   </div>
 
   <!-- Tag filters -->
   <div v-if="store.availableTags.length" class="tags-filter-bar">
-    <span class="tags-label">Tags :</span>
+    <span class="tags-label">{{ t('prot_tags_label') }}</span>
     <button v-for="tag in store.availableTags" :key="tag"
       :class="['tag-filter', { active: store.filters.tags.includes(tag) }]"
       @click="store.toggleTagFilter(tag); store.fetchProtocols(1)">
       {{ tag }}
     </button>
     <button v-if="store.filters.tags.length" class="tag-clear" @click="store.filters.tags = []; store.fetchProtocols(1)">
-      ✕ Effacer
+      {{ t('prot_tags_clear') }}
     </button>
   </div>
 
   <!-- Loading / empty -->
-  <div v-if="store.loading" class="loading-state">Chargement…</div>
+  <div v-if="store.loading" class="loading-state">{{ t('prot_loading') }}</div>
 
   <AppEmptyState v-else-if="!store.protocols.length && !store.loading"
     icon="protocols"
-    :message="store.filters.search || store.filters.category ? 'Aucun résultat.' : 'Aucun protocole pour le moment.'"
-    :description="store.filters.archived ? '' : 'Créez votre premier protocole ou importez depuis JSON.'" />
+    :message="store.filters.search || store.filters.category ? t('prot_no_results') : t('prot_empty')"
+    :description="store.filters.archived ? '' : t('prot_empty_desc')" />
 
   <!-- Grid view -->
   <div v-else-if="viewMode === 'grid'" class="protocols-grid">
@@ -179,7 +179,7 @@ onMounted(async () => {
     <table class="table">
       <thead>
         <tr>
-          <th>Nom</th><th>Catégorie</th><th>Étapes</th><th>Utilisations</th><th>Tags</th><th>Modifié</th><th></th>
+          <th>{{ t('prot_col_name') }}</th><th>{{ t('prot_col_cat') }}</th><th>{{ t('prot_col_steps') }}</th><th>{{ t('prot_col_uses') }}</th><th>{{ t('prot_col_tags') }}</th><th>{{ t('prot_col_modified') }}</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -240,21 +240,18 @@ onMounted(async () => {
     @imported="() => { showImport = false; store.fetchProtocols(1); store.fetchMeta() }" />
 
   <!-- Link to experiment modal -->
-  <AppModal :open="showLinkModal" title="Lier à une expérience" width="480px" @close="showLinkModal = false">
+  <AppModal :open="showLinkModal" :title="t('prot_link_exp')" width="480px" @close="showLinkModal = false">
     <div v-if="linkProtocol">
-      <p class="link-hint">
-        Sélectionnez l'expérience à lier au protocole <strong>« {{ linkProtocol.name }} »</strong>.
-        Le compteur d'utilisation sera incrémenté.
-      </p>
+      <p class="link-hint">{{ t('prot_link_hint', { name: linkProtocol.name }) }}</p>
       <select v-model="selectedExpId" class="input" style="margin-top:8px">
-        <option value="">— Choisir une expérience —</option>
+        <option value="">{{ t('prot_link_choose') }}</option>
         <option v-for="e in experiments" :key="e.id" :value="e.id">{{ e.title }}</option>
       </select>
       <div v-if="linkError" class="form-error" style="margin-top:10px">{{ linkError }}</div>
       <div class="form-footer" style="margin-top:16px">
-        <button class="btn btn-ghost" @click="showLinkModal = false">Annuler</button>
+        <button class="btn btn-ghost" @click="showLinkModal = false">{{ t('general_cancel') }}</button>
         <button class="btn btn-blue" :disabled="!selectedExpId || linkLoading" @click="confirmLink">
-          {{ linkLoading ? '…' : 'Lier' }}
+          {{ linkLoading ? '…' : t('prot_link_btn') }}
         </button>
       </div>
     </div>
@@ -263,14 +260,15 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.filters-bar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap }
-.search-wrap { flex:1; min-width:220px; display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px 12px }
-.search-wrap:focus-within { border-color:var(--cyan) }
-.search-icon { color:var(--muted); font-size:14px }
+.filters-bar { display:flex; gap:10px; align-items:center; margin-bottom:16px; flex-wrap:wrap }
+.search-wrap { flex:1; min-width:240px; display:flex; align-items:center; gap:8px; background:var(--surface2); border:1.5px solid var(--border2); border-radius:8px; padding:8px 14px; transition:border-color .15s, box-shadow .15s }
+.search-wrap:focus-within { border-color:var(--cyan); box-shadow:0 0 0 3px var(--cyan-soft) }
+.search-icon { color:var(--muted); font-size:14px; flex-shrink:0 }
 .search-input { background:transparent; border:none; color:var(--text); width:100%; outline:none; font-size:13px; font-family:inherit }
 .search-input::placeholder { color:var(--muted) }
 .clear-btn { background:transparent; border:none; color:var(--muted); cursor:pointer; font-size:16px; line-height:1; padding:0 }
-.filter-select { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--text); font-size:13px; cursor:pointer }
+.filter-select { background:var(--surface2); border:1.5px solid var(--border2); border-radius:8px; padding:7px 12px; color:var(--text); font-size:13px; cursor:pointer; transition:border-color .15s }
+.filter-select:hover { border-color:var(--border3) }
 .archive-toggle { display:flex; align-items:center }
 .toggle-label { display:flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; color:var(--text2) }
 .toggle-input { accent-color:var(--cyan) }

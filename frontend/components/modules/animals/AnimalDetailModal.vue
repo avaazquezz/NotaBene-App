@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Animal } from '~/types'
+const { t, locale } = useI18n()
 const props = defineProps<{ open: boolean; animal: Animal | null }>()
 const emit = defineEmits<{ close: []; edit: [a: Animal]; updated: [a: Animal] }>()
 const store = useAnimalsStore()
-const { locale } = useI18n()
 
 type Tab = 'fiche' | 'notes' | 'historique'
 const activeTab = ref<Tab>('fiche')
@@ -50,6 +50,44 @@ function trackingVariant(s: string) {
   if (['À sevrer', 'À génotyper'].includes(s)) return 'yellow'
   return 'grey'
 }
+
+const STATUS_MAP = computed((): Record<string, string> => ({
+  'Vivant': t('anim_st_alive'),
+  'Euthanasié': t('anim_st_euthanised'),
+  'Décédé': t('anim_st_dead'),
+  'Transféré': t('anim_st_transferred'),
+  'Perdu': t('anim_st_lost'),
+  'Exclu': t('anim_st_excluded'),
+}))
+
+const TRACKING_MAP = computed((): Record<string, string> => ({
+  'Nouveau-né': t('anim_ts_newborn'),
+  'À sevrer': t('anim_ts_wean'),
+  'ID à attribuer': t('anim_ts_id_needed'),
+  'Sevré': t('anim_ts_weaned'),
+  'À génotyper': t('anim_ts_geno_needed'),
+  'Génotypage en cours': t('anim_ts_geno_progress'),
+  'Génotype confirmé': t('anim_ts_geno_confirmed'),
+  'Disponible': t('anim_ts_available'),
+  'Réservé': t('anim_ts_reserved'),
+  'En expérience': t('anim_ts_experiment'),
+  'Suivi terminé': t('anim_ts_done'),
+}))
+
+const SPECIES_MAP = computed((): Record<string, string> => ({
+  'Souris': t('anim_sp_souris'),
+  'Rat': t('anim_sp_rat'),
+  'Zebrafish': t('anim_sp_zebrafish'),
+  'Lapin': t('anim_sp_lapin'),
+  'Cobaye': t('anim_sp_cobaye'),
+  'Autre': t('anim_sp_other'),
+}))
+
+const SEX_MAP = computed((): Record<string, string> => ({
+  'Mâle': t('anim_sex_male'),
+  'Femelle': t('anim_sex_female'),
+  'Inconnu': t('anim_sex_unknown'),
+}))
 </script>
 
 <template>
@@ -57,80 +95,84 @@ function trackingVariant(s: string) {
   <div v-if="animal">
     <div class="detail-header">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <AppBadge :variant="statusVariant(animal.status)">{{ animal.status }}</AppBadge>
-        <AppBadge :variant="trackingVariant(animal.tracking_status)">{{ animal.tracking_status }}</AppBadge>
-        <AppBadge variant="blue">{{ animal.species }}</AppBadge>
-        <span v-if="animal.sex" class="text-muted text-sm">{{ animal.sex }}</span>
+        <AppBadge :variant="statusVariant(animal.status)">{{ STATUS_MAP[animal.status] ?? animal.status }}</AppBadge>
+        <AppBadge :variant="trackingVariant(animal.tracking_status)">{{ TRACKING_MAP[animal.tracking_status] ?? animal.tracking_status }}</AppBadge>
+        <AppBadge variant="blue">{{ SPECIES_MAP[animal.species] ?? animal.species }}</AppBadge>
+        <span v-if="animal.sex" class="text-muted text-sm">{{ SEX_MAP[animal.sex] ?? animal.sex }}</span>
       </div>
-      <button class="btn btn-sm btn-outline" @click="$emit('edit', animal)">✏️ Modifier</button>
+      <button class="btn btn-sm btn-outline" @click="$emit('edit', animal)">{{ t('anim_detail_edit_btn') }}</button>
     </div>
 
     <div class="tabs">
-      <button v-for="tab in (['fiche','notes','historique'] as Tab[])" :key="tab"
-        :class="['tab-btn', { active: activeTab===tab }]"
-        @click="activeTab=tab">
-        {{ tab === 'fiche' ? '🐾 Fiche' : tab === 'notes' ? `📝 Notes (${animal.team_notes?.length??0})` : '🕐 Historique' }}
+      <button :class="['tab-btn', { active: activeTab==='fiche' }]" @click="activeTab='fiche'">
+        {{ t('anim_tab_sheet') }}
+      </button>
+      <button :class="['tab-btn', { active: activeTab==='notes' }]" @click="activeTab='notes'">
+        {{ t('anim_tab_notes_count', { n: animal.team_notes?.length ?? 0 }) }}
+      </button>
+      <button :class="['tab-btn', { active: activeTab==='historique' }]" @click="activeTab='historique'">
+        {{ t('anim_tab_history') }}
       </button>
     </div>
 
-    <!-- Fiche -->
+    <!-- Sheet -->
     <div v-if="activeTab==='fiche'" class="tab-content">
       <div class="info-grid">
-        <div class="info-item"><label>ID animal</label><span>{{ animal.animal_id || '—' }}</span></div>
-        <div class="info-item"><label>ID temporaire</label><span>{{ animal.tmp_id || '—' }}</span></div>
-        <div class="info-item"><label>Génotype</label><code v-if="animal.genotype" class="geno-code">{{ animal.genotype }}</code><span v-else>—</span></div>
-        <div class="info-item"><label>Lignée</label><span>{{ animal.lineage || '—' }}</span></div>
-        <div class="info-item"><label>Colonie</label><span>{{ animal.colony || '—' }}</span></div>
-        <div class="info-item"><label>Génération</label><span>{{ animal.generation || '—' }}</span></div>
-        <div class="info-item"><label>Cage</label><code v-if="animal.cage" class="cage-code">{{ animal.cage }}</code><span v-else>—</span></div>
-        <div class="info-item"><label>Projet</label><span>{{ animal.project || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_id') }}</label><span>{{ animal.animal_id || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_tmp_id') }}</label><span>{{ animal.tmp_id || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_genotype') }}</label><code v-if="animal.genotype" class="geno-code">{{ animal.genotype }}</code><span v-else>—</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_lineage') }}</label><span>{{ animal.lineage || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_colony') }}</label><span>{{ animal.colony || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_generation') }}</label><span>{{ animal.generation || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_cage') }}</label><code v-if="animal.cage" class="cage-code">{{ animal.cage }}</code><span v-else>—</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_project') }}</label><span>{{ animal.project || '—' }}</span></div>
         <div class="info-item">
-          <label>Naissance</label>
+          <label>{{ t('anim_detail_birth') }}</label>
           <span>{{ formatDate(animal.birth_date) }}<span v-if="animal.dob_approx" class="approx"> ~approx</span></span>
         </div>
-        <div class="info-item"><label>Entrée</label><span>{{ formatDate(animal.entry_date) }}</span></div>
-        <div class="info-item"><label>Père</label><span>{{ animal.father || '—' }}</span></div>
-        <div class="info-item"><label>Mère</label><span>{{ animal.mother || '—' }}</span></div>
-        <div class="info-item"><label>Usage</label><span>{{ animal.usage || '—' }}</span></div>
-        <div class="info-item"><label>Créé le</label><span class="text-sm">{{ formatDatetime(animal.created_at) }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_entry') }}</label><span>{{ formatDate(animal.entry_date) }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_father') }}</label><span>{{ animal.father || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_mother') }}</label><span>{{ animal.mother || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_usage') }}</label><span>{{ animal.usage || '—' }}</span></div>
+        <div class="info-item"><label>{{ t('anim_detail_created_on') }}</label><span class="text-sm">{{ formatDatetime(animal.created_at) }}</span></div>
       </div>
       <div v-if="animal.notes" class="notes-block">
-        <label>Notes générales</label>
+        <label>{{ t('anim_detail_general_notes') }}</label>
         <p>{{ animal.notes }}</p>
       </div>
     </div>
 
-    <!-- Notes d'équipe -->
+    <!-- Team notes -->
     <div v-if="activeTab==='notes'" class="tab-content">
       <div class="note-form">
-        <textarea v-model="noteText" class="input textarea" rows="2" placeholder="Ajouter une note d'équipe…" />
+        <textarea v-model="noteText" class="input textarea" rows="2" :placeholder="t('anim_detail_add_note_ph')" />
         <div class="note-form-row">
           <select v-model="noteLevel" class="input input-sm">
-            <option value="info">ℹ️ Info</option>
-            <option value="warning">⚠️ Avertissement</option>
-            <option value="critique">🔴 Critique</option>
+            <option value="info">{{ t('anim_note_info') }}</option>
+            <option value="warning">{{ t('anim_note_warning') }}</option>
+            <option value="critique">{{ t('anim_note_critical') }}</option>
           </select>
           <button class="btn btn-sm btn-blue" :disabled="savingNote||!noteText.trim()" @click="addNote">
-            {{ savingNote ? '…' : 'Ajouter' }}
+            {{ savingNote ? '…' : t('anim_detail_add_btn') }}
           </button>
         </div>
       </div>
-      <div v-if="!animal.team_notes?.length" class="empty-inline">Aucune note d'équipe.</div>
+      <div v-if="!animal.team_notes?.length" class="empty-inline">{{ t('anim_detail_no_notes') }}</div>
       <div v-else class="notes-list">
         <div v-for="n in [...animal.team_notes].reverse()" :key="n.time" :class="['note-item', n.status==='resolved'?'note-resolved':'']">
           <div class="note-header">
             <AppBadge :variant="levelVariant(n.level)">{{ n.level }}</AppBadge>
             <span class="text-muted text-sm">{{ n.author }} · {{ formatDatetime(n.time) }}</span>
-            <button v-if="n.status!=='resolved'" class="btn-micro" @click="resolveNote(n.time)">✓ Résolu</button>
+            <button v-if="n.status!=='resolved'" class="btn-micro" @click="resolveNote(n.time)">{{ t('anim_detail_resolved_btn') }}</button>
           </div>
           <p class="note-text">{{ n.text }}</p>
         </div>
       </div>
     </div>
 
-    <!-- Historique -->
+    <!-- History -->
     <div v-if="activeTab==='historique'" class="tab-content">
-      <div v-if="!animal.history?.length" class="empty-inline">Aucun événement enregistré.</div>
+      <div v-if="!animal.history?.length" class="empty-inline">{{ t('anim_detail_no_history') }}</div>
       <div v-else class="history-list">
         <div v-for="(h, i) in [...animal.history].reverse()" :key="i" class="history-item">
           <div class="history-dot"></div>

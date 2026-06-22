@@ -126,50 +126,45 @@ const tabs = computed(() => [
 
 async function confirmResolve(id: string) {
   const ok = await confirmDialog({
-    title: 'Résoudre l\'alerte',
+    title: t('alert_resolve'),
     message: t('alert_confirm_resolve'),
-    confirmLabel: 'Résoudre',
-    cancelLabel: 'Annuler',
+    confirmLabel: t('alert_resolve_label'),
+    cancelLabel: t('general_cancel'),
   })
   if (!ok) return
   try {
     await store.resolveAlert(id)
-    toast.success('Alerte résolue')
+    toast.success(t('alert_resolved_msg'))
   } catch {
-    toast.error('Erreur lors de la résolution')
+    toast.error(t('alert_resolve_error'))
   }
 }
 
 async function confirmDelete(id: string) {
   const ok = await confirmDialog({
-    title: 'Supprimer l\'alerte',
+    title: t('alert_delete'),
     message: t('alert_confirm_delete'),
-    confirmLabel: 'Supprimer',
-    cancelLabel: 'Annuler',
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
     variant: 'danger',
   })
   if (!ok) return
   try {
     await store.deleteAlert(id)
-    toast.success('Alerte supprimée')
+    toast.success(t('alert_deleted_msg'))
   } catch {
-    toast.error('Erreur lors de la suppression')
+    toast.error(t('alert_delete_error_msg'))
   }
 }
 
 function onAlertCreated() {
-  toast.success('Alerte créée')
+  toast.success(t('alert_created_msg'))
   store.fetchStats()
 }
 
-// Initial load + WS connect (Branch 13)
+// WS is managed globally by the layout — only fetch data here
 onMounted(async () => {
   await Promise.all([store.fetchStats(), store.fetchAlerts()])
-  store.connectWs()
-})
-
-onUnmounted(() => {
-  store.disconnectWs()
 })
 </script>
 

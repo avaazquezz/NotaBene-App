@@ -40,6 +40,20 @@ const initials = computed(() => {
   if (!auth.user?.name) return '?'
   return auth.user.name.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase()
 })
+
+const roleLabel = computed(() => {
+  const map: Record<string, string> = {
+    'Chercheur':  t('role_chercheur'),
+    'Technicien': t('role_technicien'),
+    'PhD':        t('role_phd'),
+    'Postdoc':    t('role_postdoc'),
+    'PI':         t('role_pi'),
+    'Étudiant':   t('role_etudiant'),
+    'Etudiant':   t('role_etudiant'),
+  }
+  const role = auth?.user?.role || ''
+  return map[role] ?? role
+})
 </script>
 
 <template>
@@ -75,9 +89,13 @@ const initials = computed(() => {
       </button>
     </div>
 
-    <!-- Desktop greeting -->
-    <div class="nav-user">
-      {{ t('hello') }},&nbsp;<strong>{{ auth?.user?.name?.split(' ')[0] || '…' }}</strong>
+    <!-- Desktop user card -->
+    <div class="nav-user-card">
+      <div class="nav-user-avatar">{{ initials }}</div>
+      <div class="nav-user-info">
+        <strong class="nav-user-name">{{ auth?.user?.name?.split(' ')[0] || '…' }}</strong>
+        <span class="nav-user-role">{{ roleLabel }}</span>
+      </div>
     </div>
 
     <!-- Main navigation — vertical list -->
@@ -165,7 +183,7 @@ const initials = computed(() => {
         <div class="avatar">{{ initials }}</div>
         <div class="sidebar-user-name">
           <strong>{{ auth?.user?.name || '…' }}</strong>
-          <span>{{ auth?.user?.role || '' }}</span>
+          <span>{{ roleLabel }}</span>
         </div>
       </div>
     </div>

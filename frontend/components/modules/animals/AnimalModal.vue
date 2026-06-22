@@ -1,13 +1,41 @@
 <script setup lang="ts">
 import type { Animal } from '~/types'
+const { t } = useI18n()
 const props = defineProps<{ open: boolean; editAnimal: Animal | null }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const store = useAnimalsStore()
 
-const species = ['Souris', 'Rat', 'Zebrafish', 'Lapin', 'Cobaye', 'Autre']
-const statuses = ['Vivant', 'Euthanasié', 'Décédé', 'Transféré', 'Perdu', 'Exclu']
-const trackings = ['Nouveau-né', 'À sevrer', 'ID à attribuer', 'Sevré', 'À génotyper',
-  'Génotypage en cours', 'Génotype confirmé', 'Disponible', 'Réservé', 'En expérience', 'Suivi terminé']
+const speciesOptions = computed(() => [
+  { value: 'Souris', label: t('anim_sp_souris') },
+  { value: 'Rat', label: t('anim_sp_rat') },
+  { value: 'Zebrafish', label: t('anim_sp_zebrafish') },
+  { value: 'Lapin', label: t('anim_sp_lapin') },
+  { value: 'Cobaye', label: t('anim_sp_cobaye') },
+  { value: 'Autre', label: t('anim_sp_other') },
+])
+
+const statusOptions = computed(() => [
+  { value: 'Vivant', label: t('anim_st_alive') },
+  { value: 'Euthanasié', label: t('anim_st_euthanised') },
+  { value: 'Décédé', label: t('anim_st_dead') },
+  { value: 'Transféré', label: t('anim_st_transferred') },
+  { value: 'Perdu', label: t('anim_st_lost') },
+  { value: 'Exclu', label: t('anim_st_excluded') },
+])
+
+const trackingOptions = computed(() => [
+  { value: 'Nouveau-né', label: t('anim_ts_newborn') },
+  { value: 'À sevrer', label: t('anim_ts_wean') },
+  { value: 'ID à attribuer', label: t('anim_ts_id_needed') },
+  { value: 'Sevré', label: t('anim_ts_weaned') },
+  { value: 'À génotyper', label: t('anim_ts_geno_needed') },
+  { value: 'Génotypage en cours', label: t('anim_ts_geno_progress') },
+  { value: 'Génotype confirmé', label: t('anim_ts_geno_confirmed') },
+  { value: 'Disponible', label: t('anim_ts_available') },
+  { value: 'Réservé', label: t('anim_ts_reserved') },
+  { value: 'En expérience', label: t('anim_ts_experiment') },
+  { value: 'Suivi terminé', label: t('anim_ts_done') },
+])
 
 const form = reactive({
   animal_id: '', tmp_id: '', species: 'Souris', sex: '', genotype: '', lineage: '',
@@ -53,101 +81,103 @@ async function save() {
     else await store.createAnimal(payload)
     emit('saved')
   } catch (e: any) {
-    error.value = e?.data?.detail || e?.message || 'Erreur'
+    error.value = e?.data?.detail || e?.message || t('general_error')
   } finally { saving.value = false }
 }
 </script>
 
 <template>
-<AppModal :open="open" :title="editAnimal ? 'Modifier l\'animal' : 'Nouvel animal'" width="680px" @close="$emit('close')">
+<AppModal :open="open" :title="editAnimal ? t('anim_modal_edit') : t('anim_modal_new')" width="680px" @close="$emit('close')">
   <form @submit.prevent="save">
     <div class="form-grid-2">
       <div class="field">
-        <label>ID animal</label>
+        <label>{{ t('anim_field_id') }}</label>
         <input v-model="form.animal_id" class="input" placeholder="ex: 2024-001" />
       </div>
       <div class="field">
-        <label>ID temporaire</label>
+        <label>{{ t('anim_field_tmp_id') }}</label>
         <input v-model="form.tmp_id" class="input" placeholder="ex: T-001" />
       </div>
       <div class="field">
-        <label>Espèce</label>
+        <label>{{ t('anim_field_species') }}</label>
         <select v-model="form.species" class="input">
-          <option v-for="s in species" :key="s">{{ s }}</option>
+          <option v-for="sp in speciesOptions" :key="sp.value" :value="sp.value">{{ sp.label }}</option>
         </select>
       </div>
       <div class="field">
-        <label>Sexe</label>
+        <label>{{ t('anim_field_sex') }}</label>
         <select v-model="form.sex" class="input">
           <option value="">—</option>
-          <option>Mâle</option><option>Femelle</option><option>Inconnu</option>
+          <option value="Mâle">{{ t('anim_sex_male') }}</option>
+          <option value="Femelle">{{ t('anim_sex_female') }}</option>
+          <option value="Inconnu">{{ t('anim_sex_unknown') }}</option>
         </select>
       </div>
       <div class="field field-full">
-        <label>Génotype</label>
+        <label>{{ t('anim_field_genotype') }}</label>
         <input v-model="form.genotype" class="input" placeholder="ex: Cre+/- Rosa26-lsl-YFP+/+" />
       </div>
       <div class="field">
-        <label>Lignée</label>
+        <label>{{ t('anim_field_lineage') }}</label>
         <input v-model="form.lineage" class="input" placeholder="ex: C57BL/6J" />
       </div>
       <div class="field">
-        <label>Colonie</label>
+        <label>{{ t('anim_field_colony') }}</label>
         <input v-model="form.colony" class="input" />
       </div>
       <div class="field">
-        <label>Génération</label>
+        <label>{{ t('anim_field_generation') }}</label>
         <input v-model="form.generation" class="input" placeholder="ex: F2" />
       </div>
       <div class="field">
-        <label>Cage</label>
+        <label>{{ t('anim_field_cage') }}</label>
         <input v-model="form.cage" class="input" />
       </div>
       <div class="field">
-        <label>Date de naissance</label>
+        <label>{{ t('anim_field_dob') }}</label>
         <div style="display:flex;align-items:center;gap:8px">
           <input v-model="form.birth_date" type="date" class="input" style="flex:1" />
           <label class="checkbox-label"><input v-model="form.dob_approx" type="checkbox" /> ~approx</label>
         </div>
       </div>
       <div class="field">
-        <label>Père (ID)</label>
+        <label>{{ t('anim_field_father') }}</label>
         <input v-model="form.father" class="input" />
       </div>
       <div class="field">
-        <label>Mère (ID)</label>
+        <label>{{ t('anim_field_mother') }}</label>
         <input v-model="form.mother" class="input" />
       </div>
       <div class="field">
-        <label>Statut</label>
+        <label>{{ t('anim_field_status') }}</label>
         <select v-model="form.status" class="input">
-          <option v-for="s in statuses" :key="s">{{ s }}</option>
+          <option v-for="s in statusOptions" :key="s.value" :value="s.value">{{ s.label }}</option>
         </select>
       </div>
       <div class="field">
-        <label>Suivi</label>
+        <label>{{ t('anim_field_tracking') }}</label>
         <select v-model="form.tracking_status" class="input">
-          <option v-for="t in trackings" :key="t">{{ t }}</option>
+          <option v-for="ts in trackingOptions" :key="ts.value" :value="ts.value">{{ ts.label }}</option>
         </select>
       </div>
       <div class="field">
-        <label>Projet</label>
+        <label>{{ t('anim_field_project') }}</label>
         <input v-model="form.project" class="input" />
       </div>
       <div class="field">
-        <label>Usage</label>
-        <input v-model="form.usage" class="input" placeholder="ex: Expérience IHC" />
+        <label>{{ t('anim_field_usage') }}</label>
+        <input v-model="form.usage" class="input" />
       </div>
       <div class="field field-full">
-        <label>Notes</label>
+        <label>{{ t('anim_field_notes') }}</label>
         <textarea v-model="form.notes" class="input textarea" rows="3" />
       </div>
     </div>
     <div v-if="error" class="form-error">{{ error }}</div>
     <div class="form-footer">
-      <button type="button" class="btn btn-ghost" @click="$emit('close')">Annuler</button>
+      <button type="button" class="btn btn-ghost" @click="$emit('close')">{{ t('general_cancel') }}</button>
       <button type="submit" class="btn btn-blue" :disabled="saving">
-        {{ saving ? 'Enregistrement…' : (editAnimal ? 'Modifier' : 'Créer') }}
+        {{ saving ? t('anim_saving') : (editAnimal ? t('general_edit') : t('general_create')) }}
       </button>
     </div>
   </form>

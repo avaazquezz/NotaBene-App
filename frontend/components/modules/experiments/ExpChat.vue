@@ -12,7 +12,7 @@
         <div class="chat-text" v-html="renderMentions(c.text)"></div>
       </div>
       <div v-if="!comments.length" class="empty" style="padding:24px">
-        <p>Aucun commentaire. Démarrez la discussion !</p>
+        <p>{{ t('exp_no_comments') }}</p>
       </div>
     </div>
 
@@ -31,13 +31,13 @@
       <textarea
         v-model="message"
         rows="2"
-        placeholder="Écrivez un commentaire… (@nom pour mentionner)"
+        :placeholder="t('exp_chat_ph')"
         @input="onTyping"
         @keydown.enter.exact.prevent="doSend"
         @keydown.shift.enter.exact="newline"
       ></textarea>
       <button class="btn btn-blue btn-sm" :disabled="!message.trim()" @click="doSend">
-        Envoyer
+        {{ t('exp_send') }}
       </button>
     </div>
   </div>
@@ -45,6 +45,7 @@
 
 <script setup lang="ts">
 import type { Comment } from '~/types'
+const { t } = useI18n()
 
 const props = defineProps<{
   comments: Comment[]
@@ -136,7 +137,7 @@ function renderMentions(text: string) {
 }
 
 function formatTime(d: string) {
-  return new Date(d).toLocaleString('fr-FR')
+  return new Date(d).toLocaleString()
 }
 </script>
 

@@ -120,7 +120,7 @@ export const useAlertsStore = defineStore('alerts', () => {
   let _wsDisconnect: (() => void) | null = null
 
   function connectWs() {
-    // Lazy import to avoid circular dependency
+    if (_wsDisconnect) return // already connected — don't create a duplicate
     import('~/composables/useWebSocket').then(({ useWebSocket }) => {
       const config = useRuntimeConfig()
       const wsBase = config.public.apiBase.replace(/^http/, 'ws')
@@ -136,6 +136,7 @@ export const useAlertsStore = defineStore('alerts', () => {
 
   function disconnectWs() {
     _wsDisconnect?.()
+    _wsDisconnect = null
     _wsDisconnect = null
   }
 

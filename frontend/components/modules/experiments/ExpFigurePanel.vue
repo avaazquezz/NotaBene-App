@@ -6,7 +6,7 @@
     <h3 style="font-size:14px;font-weight:700;color:var(--cyan);margin-bottom:12px">Figures</h3>
 
     <div v-if="!figures.length && !showModal" class="empty" style="padding:16px">
-      <p>Aucune figure créée.</p>
+      <p>{{ t('exp_no_figures') }}</p>
     </div>
 
     <!-- Figure cards -->
@@ -21,30 +21,30 @@
             <span class="figure-img-key">{{ truncate(img.minio_key) }}</span>
           </div>
         </div>
-        <button class="btn btn-outline btn-sm" @click="editFigure(i)">Modifier</button>
-        <button class="btn btn-red btn-sm" @click="removeFigure(i)">Supprimer</button>
+        <button class="btn btn-outline btn-sm" @click="editFigure(i)">{{ t('general_edit') }}</button>
+        <button class="btn btn-red btn-sm" @click="removeFigure(i)">{{ t('general_delete') }}</button>
       </div>
     </div>
 
     <!-- Create figure button -->
     <button v-if="!showModal" class="btn btn-outline btn-sm" @click="openCreateFigure">
-      + Créer une figure
+      {{ t('exp_figure_create_btn') }}
     </button>
 
     <!-- Figure modal -->
     <div v-if="showModal" class="modal-backdrop" @click.self="closeFigureModal">
       <div class="modal" style="width:500px">
-        <h2>{{ editingIdx >= 0 ? 'Modifier la figure' : 'Créer une figure' }}</h2>
+        <h2>{{ editingIdx >= 0 ? t('exp_figure_edit') : t('exp_figure_new') }}</h2>
         <div class="form-group">
-          <label>Titre</label>
-          <input v-model="figureForm.title" placeholder="Titre de la figure" />
+          <label>{{ t('exp_figure_title_label') }}</label>
+          <input v-model="figureForm.title" :placeholder="t('exp_figure_title_label')" />
         </div>
         <div class="form-group">
-          <label>Légende</label>
-          <textarea v-model="figureForm.legend" rows="3" placeholder="Légende…"></textarea>
+          <label>{{ t('exp_figure_legend_label') }}</label>
+          <textarea v-model="figureForm.legend" rows="3" :placeholder="t('exp_figure_legend_label') + '…'"></textarea>
         </div>
         <div class="form-group">
-          <label>Layout</label>
+          <label>{{ t('exp_figure_layout_label') }}</label>
           <select v-model="figureForm.layout">
             <option value="1x1">1×1</option>
             <option value="1x2">1×2</option>
@@ -64,8 +64,8 @@
           <button class="btn btn-outline btn-sm" @click="figureForm.images.push({ minio_key: '', label: '' })">+ Image</button>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-outline" @click="closeFigureModal">Annuler</button>
-          <button class="btn btn-blue" @click="saveFigure">Enregistrer</button>
+          <button class="btn btn-outline" @click="closeFigureModal">{{ t('general_cancel') }}</button>
+          <button class="btn btn-blue" @click="saveFigure">{{ t('general_save') }}</button>
         </div>
       </div>
     </div>
@@ -74,6 +74,7 @@
 
 <script setup lang="ts">
 import type { Figure, FigureImage } from '~/types'
+const { t } = useI18n()
 
 const props = defineProps<{
   figures: Figure[]

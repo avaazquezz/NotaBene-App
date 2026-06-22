@@ -51,6 +51,48 @@ function matingStatusVariant(s: string) {
   return s === 'Actif' ? 'green' : s === 'Portée obtenue' ? 'blue' : s === 'Terminé' ? 'grey' : 'orange'
 }
 
+const SPECIES_MAP = computed(() => ({
+  'Souris': t('anim_sp_souris'),
+  'Rat': t('anim_sp_rat'),
+  'Zebrafish': t('anim_sp_zebrafish'),
+  'Lapin': t('anim_sp_lapin'),
+} as Record<string, string>))
+
+const TRACKING_MAP = computed(() => ({
+  'Nouveau-né': t('anim_ts_newborn'),
+  'À sevrer': t('anim_ts_wean'),
+  'ID à attribuer': t('anim_ts_id_needed'),
+  'Sevré': t('anim_ts_weaned'),
+  'À génotyper': t('anim_ts_geno_needed'),
+  'Génotypage en cours': t('anim_ts_geno_progress'),
+  'Génotype confirmé': t('anim_ts_geno_confirmed'),
+  'Disponible': t('anim_ts_available'),
+  'Réservé': t('anim_ts_reserved'),
+  'En expérience': t('anim_ts_experiment'),
+  'Suivi terminé': t('anim_ts_done'),
+} as Record<string, string>))
+
+const speciesOptions = computed(() => [
+  { value: 'Souris', label: t('anim_sp_souris') },
+  { value: 'Rat', label: t('anim_sp_rat') },
+  { value: 'Zebrafish', label: t('anim_sp_zebrafish') },
+  { value: 'Lapin', label: t('anim_sp_lapin') },
+])
+
+const trackingOptions = computed(() => [
+  { value: 'Nouveau-né',           label: t('anim_ts_newborn') },
+  { value: 'À sevrer',             label: t('anim_ts_wean') },
+  { value: 'ID à attribuer',       label: t('anim_ts_id_needed') },
+  { value: 'Sevré',                label: t('anim_ts_weaned') },
+  { value: 'À génotyper',          label: t('anim_ts_geno_needed') },
+  { value: 'Génotypage en cours',  label: t('anim_ts_geno_progress') },
+  { value: 'Génotype confirmé',    label: t('anim_ts_geno_confirmed') },
+  { value: 'Disponible',           label: t('anim_ts_available') },
+  { value: 'Réservé',              label: t('anim_ts_reserved') },
+  { value: 'En expérience',        label: t('anim_ts_experiment') },
+  { value: 'Suivi terminé',        label: t('anim_ts_done') },
+])
+
 function onRowClick(a: Animal) { detailAnimal.value = a; showDetailModal.value = true }
 function onAddAnimal() { editAnimal.value = null; showAnimalModal.value = true }
 function onEditAnimal(a: Animal) { editAnimal.value = a; showAnimalModal.value = true }
@@ -181,12 +223,11 @@ onMounted(() => loadView('registre'))
       </div>
       <select v-model="store.filters.species" class="filter-select">
         <option value="">{{ t('anim_all_species') }}</option>
-        <option>Souris</option><option>Rat</option><option>Zebrafish</option><option>Lapin</option>
+        <option v-for="sp in speciesOptions" :key="sp.value" :value="sp.value">{{ sp.label }}</option>
       </select>
       <select v-model="store.filters.tracking_status" class="filter-select">
         <option value="">{{ t('anim_all_tracking') }}</option>
-        <option v-for="s in ['Nouveau-né','À sevrer','ID à attribuer','Sevré','À génotyper',
-          'Génotypage en cours','Génotype confirmé','Disponible','Réservé','En expérience','Suivi terminé']" :key="s">{{ s }}</option>
+        <option v-for="ts in trackingOptions" :key="ts.value" :value="ts.value">{{ ts.label }}</option>
       </select>
     </div>
     <div v-if="store.loading" class="loading-state">{{ t('general_loading') }}</div>
@@ -213,7 +254,7 @@ onMounted(() => loadView('registre'))
               <div class="cell-id">{{ a.animal_id || a.tmp_id || '—' }}</div>
               <div v-if="a.animal_id && a.tmp_id" class="cell-sub text-muted">tmp: {{ a.tmp_id }}</div>
             </td>
-            <td><AppBadge variant="blue">{{ a.species }}</AppBadge></td>
+            <td><AppBadge variant="blue">{{ SPECIES_MAP[a.species] ?? a.species }}</AppBadge></td>
             <td class="text-muted">{{ a.sex || '—' }}</td>
             <td><code v-if="a.genotype" class="geno-code">{{ a.genotype }}</code><span v-else class="text-muted">—</span></td>
             <td class="text-muted">{{ a.lineage || '—' }}</td>
@@ -224,7 +265,7 @@ onMounted(() => loadView('registre'))
             </td>
             <td><AppBadge :variant="statusVariant(a.status)">{{ a.status }}</AppBadge></td>
             <td>
-              <AppBadge :variant="trackingVariant(a.tracking_status)">{{ a.tracking_status }}</AppBadge>
+              <AppBadge :variant="trackingVariant(a.tracking_status)">{{ TRACKING_MAP[a.tracking_status] ?? a.tracking_status }}</AppBadge>
               <div v-if="store.isWeaningOverdue(a)" class="wean-alert">
                 ⚠️ {{ t('anim_to_wean') }}
                 <button class="btn-micro" @click.stop="onWean(a)">{{ t('anim_wean_btn') }}</button>
@@ -370,7 +411,7 @@ onMounted(() => loadView('registre'))
             <td>{{ a.animal_id || '—' }}</td>
             <td>{{ a.sex || '—' }}</td>
             <td><code v-if="a.genotype" class="geno-code">{{ a.genotype }}</code><span v-else>—</span></td>
-            <td><AppBadge :variant="trackingVariant(a.tracking_status)">{{ a.tracking_status }}</AppBadge></td>
+            <td><AppBadge :variant="trackingVariant(a.tracking_status)">{{ TRACKING_MAP[a.tracking_status] ?? a.tracking_status }}</AppBadge></td>
           </tr>
         </tbody>
       </table>
@@ -408,7 +449,7 @@ onMounted(() => loadView('registre'))
         <tbody>
           <tr v-for="a in activeCohort.animals" :key="a.id">
             <td>{{ a.animal_id || a.tmp_id || '—' }}</td>
-            <td><AppBadge variant="blue">{{ a.species }}</AppBadge></td>
+            <td><AppBadge variant="blue">{{ SPECIES_MAP[a.species] ?? a.species }}</AppBadge></td>
             <td>{{ a.sex || '—' }}</td>
             <td><code v-if="a.genotype" class="geno-code">{{ a.genotype }}</code><span v-else>—</span></td>
             <td><AppBadge :variant="statusVariant(a.status)">{{ a.status }}</AppBadge></td>
@@ -437,15 +478,17 @@ onMounted(() => loadView('registre'))
 </template>
 
 <style scoped>
-.sub-nav { display:flex; gap:4px; margin-bottom:20px; background:var(--surface); border-radius:8px; padding:4px; flex-wrap:wrap }
-.sub-nav-btn { flex:1; min-width:90px; background:transparent; border:none; color:var(--text2); padding:10px 12px; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; transition:all .15s; font-family:inherit; white-space:nowrap }
+.sub-nav { display:flex; gap:0; margin-bottom:20px; border-bottom:2px solid var(--border); flex-wrap:wrap; overflow-x:auto }
+.sub-nav-btn { flex:none; background:transparent; border:none; border-bottom:2px solid transparent; margin-bottom:-2px; color:var(--text2); padding:10px 16px; font-size:13.5px; font-weight:600; cursor:pointer; transition:color .15s,border-color .15s; font-family:inherit; white-space:nowrap }
 .sub-nav-btn:hover { color:var(--text) }
-.sub-nav-btn.active { background:var(--surface3); color:var(--cyan) }
-.filters-row { display:flex; gap:10px; align-items:center; margin-bottom:16px; flex-wrap:wrap }
-.search-box { flex:1; min-width:200px; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px 12px }
+.sub-nav-btn.active { color:var(--cyan); border-bottom-color:var(--cyan) }
+.filters-row { display:flex; gap:10px; align-items:center; margin-bottom:18px; flex-wrap:wrap }
+.search-box { flex:1; min-width:220px; background:var(--surface2); border:1.5px solid var(--border2); border-radius:8px; padding:8px 14px; transition:border-color .15s, box-shadow .15s }
+.search-box:focus-within { border-color:var(--cyan); box-shadow:0 0 0 3px var(--cyan-soft) }
 .search-input { background:transparent; border:none; color:var(--text); width:100%; outline:none; font-size:13px; font-family:inherit }
 .search-input::placeholder { color:var(--muted) }
-.filter-select { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--text); font-size:13px; cursor:pointer }
+.filter-select { background:var(--surface2); border:1.5px solid var(--border2); border-radius:8px; padding:7px 12px; color:var(--text); font-size:13px; cursor:pointer; font-family:inherit; transition:border-color .15s }
+.filter-select:hover { border-color:var(--border3) }
 .table-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden }
 .clickable-row { cursor:pointer }
 .clickable-row:hover td { background:var(--surface2) }

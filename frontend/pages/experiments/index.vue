@@ -440,28 +440,43 @@ function formatDate(dateStr: string | undefined) {
   font-size: 16px; font-weight: 700; color: var(--cyan);
 }
 .project-scroll {
-  display: flex; gap: 12px; overflow-x: auto; padding: 4px 0;
+  display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.project-scroll::-webkit-scrollbar { display: none; }
 .project-card {
-  min-width: 180px; padding: 14px;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; cursor: pointer; transition: .15s;
-  flex-shrink: 0;
+  min-width: 200px; max-width: 240px; padding: 14px 16px;
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%);
+  border: 1px solid var(--border2);
+  border-radius: 12px; cursor: pointer; transition: all .2s;
+  flex-shrink: 0; position: relative; overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0,0,0,.3);
 }
-.project-card:hover { border-color: var(--border2); box-shadow: 0 0 12px rgba(0,212,255,.08); }
-.project-card.active { border-color: var(--cyan); background: var(--cyan-dim); }
-.project-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.project-name { font-weight: 700; font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
-.project-card-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+.project-card::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--cyan); opacity: 0.35;
+  transition: opacity .2s;
+}
+.project-card:hover { border-color: var(--border3); box-shadow: 0 4px 20px rgba(0,212,255,.12); transform: translateY(-2px); }
+.project-card:hover::before { opacity: 0.8; }
+.project-card.active { border-color: var(--cyan); background: linear-gradient(135deg, rgba(0,212,255,.1) 0%, var(--surface2) 100%); }
+.project-card.active::before { opacity: 1; }
+.project-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px; }
+.project-name { font-weight: 700; font-size: 13.5px; color: #fff; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; flex: 1; }
+.project-card-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text2); }
 .exp-title { font-weight: 600; color: #fff; }
 .exp-tags { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
 .progress-mini { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
 .status-clickable { cursor: pointer; border: none; font-family: inherit; }
 .filter-select {
-  background: rgba(0,0,0,.3); border: 1.5px solid var(--border); border-radius: 8px;
-  color: var(--text); padding: 6px 10px; font-size: 12px;
+  background: var(--surface2); border: 1.5px solid var(--border2); border-radius: 8px;
+  color: var(--text); padding: 7px 12px; font-size: 13px; cursor: pointer;
+  transition: border-color .15s;
 }
+.filter-select:hover { border-color: var(--border3); }
+.filter-select:focus { outline: none; border-color: var(--cyan); }
 .pagination {
   display: flex; align-items: center; justify-content: center; gap: 16px;
   padding: 20px 0;

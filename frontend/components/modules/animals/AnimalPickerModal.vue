@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Animal } from '~/types'
+const { t } = useI18n()
 defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; selected: [ids: string[]] }>()
 
@@ -48,13 +49,13 @@ function trackingVariant(s: string) {
 </script>
 
 <template>
-<AppModal :open="open" title="Ajouter des animaux à la cohorte" width="580px" @close="onClose">
+<AppModal :open="open" :title="t('picker_title')" width="580px" @close="onClose">
   <div class="picker-search">
-    <input v-model="search" class="input" placeholder="Rechercher par ID, génotype, cage…" autofocus />
+    <input v-model="search" class="input" :placeholder="t('anim_search_ph')" autofocus />
   </div>
-  <div v-if="loading" class="loading-state">Recherche…</div>
-  <div v-else-if="search && !results.length" class="empty-inline">Aucun résultat.</div>
-  <div v-else-if="!search" class="empty-inline">Tapez pour rechercher des animaux.</div>
+  <div v-if="loading" class="loading-state">{{ t('picker_searching') }}</div>
+  <div v-else-if="search && !results.length" class="empty-inline">{{ t('general_no_results') }}</div>
+  <div v-else-if="!search" class="empty-inline">{{ t('picker_hint') }}</div>
   <div v-else class="results-list">
     <div v-for="a in results" :key="a.id"
       :class="['result-item', { selected: selected.has(a.id) }]"
@@ -76,11 +77,11 @@ function trackingVariant(s: string) {
     </div>
   </div>
   <div v-if="selected.size > 0" class="selection-footer">
-    <span class="text-muted text-sm">{{ selected.size }} animal(s) sélectionné(s)</span>
-    <button class="btn btn-blue btn-sm" @click="confirm">Ajouter à la cohorte</button>
+    <span class="text-muted text-sm">{{ t('picker_selected', { n: selected.size }) }}</span>
+    <button class="btn btn-blue btn-sm" @click="confirm">{{ t('picker_add_btn') }}</button>
   </div>
   <template #footer>
-    <button class="btn btn-ghost" @click="onClose">Fermer</button>
+    <button class="btn btn-ghost" @click="onClose">{{ t('general_close') }}</button>
   </template>
 </AppModal>
 </template>

@@ -11,7 +11,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useProtocolsStore()
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-US', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -34,12 +34,12 @@ function categoryColor(cat: string | null): string {
     <div class="card-head">
       <div class="card-title">{{ protocol.name }}</div>
       <div class="card-actions" @click.stop>
-        <button class="icon-btn" title="Modifier" @click="$emit('edit', protocol)">✏️</button>
-        <button class="icon-btn" title="Dupliquer" @click="$emit('duplicate', protocol)">📋</button>
-        <button class="icon-btn" :title="protocol.archived ? 'Désarchiver' : 'Archiver'" @click="$emit('archive', protocol)">
+        <button class="icon-btn" :title="t('general_edit')" @click="$emit('edit', protocol)">✏️</button>
+        <button class="icon-btn" :title="t('prot_card_duplicate')" @click="$emit('duplicate', protocol)">📋</button>
+        <button class="icon-btn" :title="protocol.archived ? t('prot_card_unarchive') : t('prot_card_archive')" @click="$emit('archive', protocol)">
           {{ protocol.archived ? '📂' : '🗄' }}
         </button>
-        <button class="icon-btn icon-danger" title="Supprimer" @click="$emit('delete', protocol)">🗑</button>
+        <button class="icon-btn icon-danger" :title="t('general_delete')" @click="$emit('delete', protocol)">🗑</button>
       </div>
     </div>
 
@@ -51,9 +51,9 @@ function categoryColor(cat: string | null): string {
     <p v-if="protocol.description" class="card-desc">{{ protocol.description }}</p>
 
     <div class="card-meta">
-      <span v-if="protocol.step_count" class="meta-item">📝 {{ protocol.step_count }} étape{{ protocol.step_count > 1 ? 's' : '' }}</span>
-      <span v-if="protocol.usage_count" class="meta-item usage">🔗 {{ protocol.usage_count }} utilisation{{ protocol.usage_count > 1 ? 's' : '' }}</span>
-      <span v-if="protocol.has_reagents" class="meta-item">🧪 Réactifs</span>
+      <span v-if="protocol.step_count" class="meta-item">{{ t('prot_prev_steps_stat', { n: protocol.step_count }) }}</span>
+      <span v-if="protocol.usage_count" class="meta-item usage">{{ t('prot_prev_uses_stat', { n: protocol.usage_count }) }}</span>
+      <span v-if="protocol.has_reagents" class="meta-item">{{ t('prot_has_reagents') }}</span>
     </div>
 
     <div v-if="protocol.tags?.length" class="card-tags">

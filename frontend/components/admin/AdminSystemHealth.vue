@@ -6,6 +6,7 @@
 -->
 <script setup lang="ts">
 import type { SystemHealth } from '~/types'
+const { t } = useI18n()
 
 defineProps<{
   health: SystemHealth | null
@@ -28,8 +29,8 @@ function statusDot(status: string): string {
 function statusLabel(status: string): string {
   const map: Record<string, string> = {
     healthy: 'OK',
-    degraded: 'Dégradé',
-    down: 'HS',
+    degraded: t('admin_health_degraded'),
+    down: t('admin_health_down'),
   }
   return map[status] || status
 }
@@ -47,7 +48,7 @@ function levelBadge(level: string): string {
 </script>
 
 <template>
-  <div v-if="loading" class="admin-loading">Chargement…</div>
+  <div v-if="loading" class="admin-loading">{{ t('general_loading') }}</div>
 
   <div v-else-if="health" class="admin-system">
     <!-- Services -->
@@ -98,26 +99,26 @@ function levelBadge(level: string): string {
     <!-- Alert Engine + WebSocket row -->
     <div class="admin-engine-row">
       <div class="admin-section admin-section-half">
-        <h3 class="admin-section-title">Moteur d'alertes</h3>
+        <h3 class="admin-section-title">{{ t('admin_alert_engine_title') }}</h3>
         <div class="admin-engine-card">
           <div class="admin-engine-info">
             <div class="admin-engine-stat">
-              <span class="admin-engine-label">Dernière exécution</span>
-              <span class="admin-engine-value">{{ health.alert_engine.last_run ? new Date(health.alert_engine.last_run).toLocaleString() : 'Jamais' }}</span>
+              <span class="admin-engine-label">{{ t('admin_last_run') }}</span>
+              <span class="admin-engine-value">{{ health.alert_engine.last_run ? new Date(health.alert_engine.last_run).toLocaleString() : t('admin_never') }}</span>
             </div>
             <div class="admin-engine-stat">
-              <span class="admin-engine-label">Prochaine exécution</span>
+              <span class="admin-engine-label">{{ t('admin_next_run') }}</span>
               <span class="admin-engine-value">{{ health.alert_engine.next_run ? new Date(health.alert_engine.next_run).toLocaleString() : '—' }}</span>
             </div>
             <div class="admin-engine-stat">
-              <span class="admin-engine-label">Statut</span>
+              <span class="admin-engine-label">{{ t('admin_col_status') }}</span>
               <span class="badge" :class="health.alert_engine.status === 'running' ? 'badge-green' : 'badge-grey'">
-                {{ health.alert_engine.status === 'running' ? 'Actif' : 'En attente' }}
+                {{ health.alert_engine.status === 'running' ? t('admin_engine_running') : t('admin_engine_waiting') }}
               </span>
             </div>
           </div>
           <button class="btn btn-orange" @click="emit('triggerAlertEngine')" style="margin-top: 12px;">
-            Exécuter maintenant
+            {{ t('admin_run_now') }}
           </button>
         </div>
       </div>
@@ -127,7 +128,7 @@ function levelBadge(level: string): string {
         <div class="admin-ws-card">
           <div class="admin-ws-stat">
             <span class="admin-ws-count">{{ health.websocket.active_connections }}</span>
-            <span class="admin-ws-label">Connexions actives</span>
+            <span class="admin-ws-label">{{ t('admin_ws_connections') }}</span>
           </div>
         </div>
       </div>
@@ -135,15 +136,15 @@ function levelBadge(level: string): string {
 
     <!-- Storage Breakdown -->
     <div class="admin-section">
-      <h3 class="admin-section-title">Stockage par équipe</h3>
+      <h3 class="admin-section-title">{{ t('admin_storage_by_team') }}</h3>
       <div class="table-card">
         <table v-if="health.storage_breakdown.length > 0">
           <thead>
             <tr>
-              <th>Équipe</th>
-              <th>Expériences</th>
-              <th>Fichiers</th>
-              <th>Taille (Mo)</th>
+              <th>{{ t('admin_col_name') }}</th>
+              <th>{{ t('admin_col_experiments') }}</th>
+              <th>{{ t('exp_file_col_name') }}</th>
+              <th>{{ t('admin_col_storage') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -155,13 +156,13 @@ function levelBadge(level: string): string {
             </tr>
           </tbody>
         </table>
-        <div v-else class="admin-td-muted" style="padding: 20px; text-align: center;">Aucune donnée</div>
+        <div v-else class="admin-td-muted" style="padding: 20px; text-align: center;">{{ t('admin_no_data') }}</div>
       </div>
     </div>
 
     <!-- Sentry errors -->
     <div class="admin-section">
-      <h3 class="admin-section-title">Erreurs récentes (Sentry)</h3>
+      <h3 class="admin-section-title">{{ t('admin_sentry_errors_title') }}</h3>
       <div v-if="health.sentry_errors && health.sentry_errors.length > 0" class="admin-sentry-list">
         <div v-for="err in health.sentry_errors" :key="err.id" class="admin-sentry-item">
           <span class="badge" :class="levelBadge(err.level)">{{ err.level }}</span>
@@ -171,7 +172,7 @@ function levelBadge(level: string): string {
         </div>
       </div>
       <div v-else class="admin-td-muted" style="padding: 16px 0;">
-        Aucune erreur récente ou Sentry non configuré.
+        {{ t('admin_system_sentry_none') }}
       </div>
     </div>
   </div>

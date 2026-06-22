@@ -8,7 +8,7 @@ import { useAuthStore } from '~/stores/auth'
 import { wsGlobalStatus } from '~/composables/useWebSocket'
 import type { Announcement } from '~/types'
 
-const { t, locale, setLocale } = useI18n()
+const { t } = useI18n()
 const auth = useAuthStore()
 
 // ── Announcement banner ───────────────────────────────────────────────────
@@ -49,12 +49,6 @@ onUnmounted(() => {
 
 const emit = defineEmits<{ toggleSidebar: [] }>()
 
-async function toggleLang() {
-  const newLang = locale.value === 'fr' ? 'en' : 'fr'
-  await setLocale(newLang)
-  if (import.meta.client) localStorage.setItem('notabene_lang', newLang)
-}
-
 async function handleLogout() {
   await auth.logout()
 }
@@ -63,8 +57,6 @@ const initials = computed(() => {
   if (!auth.user?.name) return '?'
   return auth.user.name.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase()
 })
-
-const langLabel = computed(() => (locale.value === 'fr' ? 'EN' : 'FR'))
 
 // ── WS status dot ─────────────────────────────────────────────────────────
 const wsDotClass = computed(() => {
@@ -135,11 +127,6 @@ const wsDotTitle = computed(() => {
     <div class="topbar-right">
       <!-- WS indicator -->
       <span class="ws-dot" :class="wsDotClass" :title="wsDotTitle" />
-
-      <!-- Language toggle -->
-      <button class="btn-lang" @click="toggleLang" :title="t('language')">
-        {{ langLabel }}
-      </button>
 
       <!-- User name (hidden on mobile via CSS) -->
       <span class="topbar-name">{{ auth.user?.name || '…' }}</span>

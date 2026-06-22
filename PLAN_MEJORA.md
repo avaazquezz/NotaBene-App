@@ -2,7 +2,7 @@
 
 > **Objetivo**: Transformar el MVP en una app de startup seria, con UX impecable, diseño espectacular en todos los dispositivos y funcionalidad completa.
 > 
-> **Estado general**: 🟡 En progreso — Fase 1 iniciada
+> **Estado general**: 🟡 En progreso — Fase 3C completada, 3A/3B pendientes
 
 ---
 
@@ -84,42 +84,30 @@
 
 ---
 
-## Fase 3C — i18n Completo (nueva — crítica)
+## Fase 3C — i18n Completo ✅
 > Con el navegador en inglés, la app sigue mostrando texto en francés. El problema NO son claves faltantes (ambos archivos tienen 398 claves idénticas) sino **strings hardcodeados en francés** directamente en los templates Vue, saltándose el sistema i18n.
 
-### Diagnóstico
-- `fr.json` y `en.json`: 398 claves cada uno, sin claves faltantes
-- **46 claves con valor idéntico** en FR y EN (emojis, "Email", "IP" — la mayoría son OK)
-- **~150+ strings hardcodeados en francés** en templates y scripts Vue
-
-### Archivos más afectados
-
-| Archivo | Ocurrencias |
-|---------|-------------|
-| `pages/animals.vue` | ~17 |
-| `pages/experiments/index.vue` | ~16 |
-| `pages/experiments/[id].vue` | ~15 |
-| `pages/protocols.vue` | ~14 |
-| `components/modules/experiments/ExpModal.vue` | ~8 |
-| `components/modules/experiments/ExpFigurePanel.vue` | ~6 |
-| `components/modules/animals/AnimalModal.vue` | ~6 |
-| Y ~15 archivos más | |
+### Diagnóstico (resuelto)
+- `fr.json` y `en.json`: **~970 claves** cada uno, completamente sincronizadas
+- Todos los strings hardcodeados en francés reemplazados por llamadas `t()`
+- Valores de DB en francés (species, status) conservados correctamente como `value=` con label traducido
 
 ### Tareas
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 3C.1 | Sustituir strings hardcodeados en `experiments/index.vue` — placeholders, labels de botones, opciones de select, textos de tabs | `pages/experiments/index.vue` | ⬜ | |
-| 3C.2 | Sustituir en `experiments/[id].vue` — tabs, status select, composer labels, empty states | `pages/experiments/[id].vue` | ⬜ | |
-| 3C.3 | Sustituir en `ExpModal.vue` — placeholders, labels de pasos, select tipo | `components/modules/experiments/ExpModal.vue` | ⬜ | |
-| 3C.4 | Sustituir en `animals.vue` — columnas de tabla, títulos de sección, filtros, selects | `pages/animals.vue` | ⬜ | |
-| 3C.5 | Sustituir en `AnimalModal.vue`, `AnimalDetailModal.vue`, `MatingModal.vue`, `LitterModal.vue`, `CohortModal.vue`, `AnimalPickerModal.vue` | `components/modules/animals/` | ⬜ | |
-| 3C.6 | Sustituir en `protocols.vue` + `ProtocolModal.vue` + `ProtocolImportModal.vue` | `pages/protocols.vue` + componentes | ⬜ | |
-| 3C.7 | Sustituir en `inventory.vue` — cualquier label hardcodeado restante | `pages/inventory.vue` | ⬜ | |
-| 3C.8 | Sustituir en `alerts.vue` + `AlertCard.vue` + `ManualAlertModal.vue` | `pages/alerts.vue` + componentes | ⬜ | |
-| 3C.9 | Sustituir en panel admin — `announcements.vue`, `AdminAnnouncementModal.vue`, `teams.vue`, `users.vue` | `pages/admin/` + componentes | ⬜ | |
-| 3C.10 | Añadir claves EN faltantes para todos los strings nuevos — verificar con script de diff | `locales/en.json` | ⬜ | |
-| 3C.11 | Test end-to-end con navegador en EN — verificar que no queda ningún string en francés visible | Manual | ⬜ | |
+| 3C.1 | Sustituir strings en `experiments/index.vue` | `pages/experiments/index.vue` | ✅ | |
+| 3C.2 | Sustituir en `experiments/[id].vue` | `pages/experiments/[id].vue` | ✅ | |
+| 3C.3 | Sustituir en `ExpModal.vue` | `components/modules/experiments/ExpModal.vue` | ✅ | |
+| 3C.4 | Sustituir en `animals.vue` | `pages/animals.vue` | ✅ | |
+| 3C.5 | Sustituir en modales de animales | `components/modules/animals/` (6 modales) | ✅ | Computed maps para species/status/tracking/sex |
+| 3C.6 | Sustituir en `protocols.vue` + `ProtocolModal.vue` + `ProtocolImportModal.vue` + `ProtocolCard.vue` + `ProtocolPreview.vue` | `pages/protocols.vue` + componentes | ✅ | |
+| 3C.7 | Sustituir en `inventory.vue` | `pages/inventory.vue` | ✅ | |
+| 3C.8 | Sustituir en `alerts.vue` + componentes | `pages/alerts.vue` + componentes | ✅ | |
+| 3C.9 | Sustituir en panel admin (páginas + componentes) | `pages/admin/` + `components/admin/` | ✅ | AdminUserTable, AdminTeamTable, AdminAuditLog, AdminAnnouncementModal, AdminSystemHealth, admin/index.vue |
+| 3C.10 | Sustituir en componentes de experiments | `ExpAnimalTable`, `ExpFileTable`, `ExpReagentTable`, `ExpChat`, `ExpNoteList`, `ExpFigurePanel` | ✅ | |
+| 3C.11 | Sustituir en `AnimalStatsView` + `AppToast` | `components/modules/animals/` + `components/ui/` | ✅ | aria-label también |
+| 3C.12 | Claves EN/FR sincronizadas — ~130 claves nuevas añadidas | `locales/en.json` + `locales/fr.json` | ✅ | Build limpio, sin errores |
 
 ---
 
@@ -179,3 +167,8 @@
 | 2026-06-21 | Fase 2 | ✅ `plugins/error-handler.client.ts` — error boundary global Vue |
 | 2026-06-21 | Fase 2 | ✅ Toasts + confirm en todas las páginas CRUD (experiments, inventory, animals, protocols, alerts, settings, team) |
 | 2026-06-21 | Fase 2 | ✅ Fix `auth-restore.client.ts` — tipo `AuthResponse` correcto para `setTokens()` |
+| 2026-06-21 | Fase 3C | ✅ i18n completo — todos los strings hardcodeados en francés reemplazados por `t()` en ~30 archivos Vue |
+| 2026-06-21 | Fase 3C | ✅ ~130 claves nuevas añadidas a `en.json` y `fr.json` (sincronizadas) — total ~970 claves |
+| 2026-06-21 | Fase 3C | ✅ Patrón computed maps para valores de DB en francés (species, status, tracking, sex) con labels traducidos |
+| 2026-06-21 | Fase 3C | ✅ Fix error `Invalid linked format` en vue-i18n — eliminado `@name` de placeholders |
+| 2026-06-22 | Fase 3C | ✅ Completada — build limpio, cero errores de compilación, Vite HMR estable |

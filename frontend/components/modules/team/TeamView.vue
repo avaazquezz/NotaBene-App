@@ -88,17 +88,31 @@ function getInitials(name: string): string {
   return name.slice(0, 2).toUpperCase()
 }
 
+const ROLE_MAP: Record<string, string> = {
+  'Chercheur':  'role_chercheur',
+  'Technicien': 'role_technicien',
+  'PhD':        'role_phd',
+  'Postdoc':    'role_postdoc',
+  'PI':         'role_pi',
+  'Étudiant':   'role_etudiant',
+  'Etudiant':   'role_etudiant',
+}
+
+function getRoleLabel(role: string): string {
+  const key = ROLE_MAP[role]
+  return key ? t(key) : role
+}
+
 function getRoleBadge(role: string): string {
   const map: Record<string, string> = {
-    PI: 'green',
-    Postdoc: 'purple',
-    PhD: 'blue',
-    Chercheur: 'blue',
-    Technicien: 'orange',
-    'Étudiant': 'yellow',
+    PI: 'green', Postdoc: 'purple', PhD: 'blue',
+    Chercheur: 'blue', Technicien: 'orange', 'Étudiant': 'yellow', 'Etudiant': 'yellow',
   }
   return map[role] || 'grey'
 }
+
+// Can't leave if you're the only member — must disband instead
+const canLeave = computed(() => teamStore.memberCount > 1)
 
 // Check if the current user can see another member's notebook
 function canViewNotebook(memberId: string): boolean {
@@ -160,7 +174,7 @@ function openConfirm(action: 'leave' | 'disband') {
               <div class="tv-member-email">{{ member.email }}</div>
             </div>
             <AppBadge :variant="getRoleBadge(member.role)">
-              {{ member.role }}
+              {{ getRoleLabel(member.role) }}
             </AppBadge>
           </div>
 
@@ -200,6 +214,7 @@ function openConfirm(action: 'leave' | 'disband') {
       <h3 class="tv-section-title danger-title">{{ t('team_danger_zone') }}</h3>
       <div class="danger-actions">
         <button
+          v-if="canLeave"
           class="btn btn-red"
           :disabled="leaving"
           @click="openConfirm('leave')"
@@ -424,5 +439,13 @@ function openConfirm(action: 'leave' | 'disband') {
 .danger-actions {
   display: flex;
   gap: var(--spacing-sm, 10px);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.danger-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
 }
 </style>

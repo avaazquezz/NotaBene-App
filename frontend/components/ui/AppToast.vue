@@ -24,7 +24,7 @@ const ICONS: Record<string, string> = {
         >
           <span class="toast-icon">{{ ICONS[t.type] }}</span>
           <span class="toast-msg">{{ t.message }}</span>
-          <button class="toast-close" aria-label="Fermer" @click="remove(t.id)">✕</button>
+          <button class="toast-close" :aria-label="$t('general_close')" @click="remove(t.id)">✕</button>
         </div>
       </TransitionGroup>
     </div>
