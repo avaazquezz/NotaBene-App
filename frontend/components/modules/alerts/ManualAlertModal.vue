@@ -1,5 +1,5 @@
 <template>
-  <AppModal :title="t('alert_create_title')" @close="$emit('close')">
+  <AppModal :open="true" :title="t('alert_create_title')" @close="$emit('close')">
     <form class="alert-form" @submit.prevent="submit">
       <!-- Title -->
       <div class="form-field">
