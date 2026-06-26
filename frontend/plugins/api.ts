@@ -8,9 +8,14 @@
 
 export default defineNuxtPlugin((nuxtApp) => {
   const config = useRuntimeConfig()
+  const isLocalhost = !import.meta.server &&
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   const baseURL = import.meta.server
     ? config.apiInternalUrl
-    : config.public.apiBase
+    : isLocalhost
+      ? 'http://localhost:8000'   // Dev: browser → local backend directly (avoids CORS with prod API)
+      : config.public.apiBase
   const router = useRouter()
 
   const api = $fetch.create({

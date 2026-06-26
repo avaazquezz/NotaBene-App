@@ -114,10 +114,18 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# CORS — allowed origins: app + admin panel domains
+# CORS — allowed origins: app + admin panel domains + local dev
 _origins = [settings.FRONTEND_URL, settings.ADMIN_PANEL_URL]
 if settings.ENVIRONMENT == "development":
-    _origins.append("http://localhost:3000")
+    _origins.extend([
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:3000",
+    ])
+# Always allow localhost for docker dev (CORS is browser-only, localhost ≠ public)
+for _local in ["http://localhost:3000", "http://localhost:8000", "http://127.0.0.1:3000"]:
+    if _local not in _origins:
+        _origins.append(_local)
 
 app.add_middleware(
     CORSMiddleware,

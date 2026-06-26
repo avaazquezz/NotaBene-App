@@ -129,6 +129,7 @@ services:
       - frontend_nuxt_cache:/app/.nuxt
     ports:
       - "3000:3000"
+      - "24678:24678"   # Vite HMR WebSocket
     depends_on:
       - backend
     networks:

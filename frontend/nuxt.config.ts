@@ -43,6 +43,14 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    server: {
+      hmr: {
+        protocol: 'ws',
+        host: 'localhost',
+        port: 24678,
+        clientPort: 24678,
+      },
+    },
     build: {
       rollupOptions: {
         output: {

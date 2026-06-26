@@ -2,7 +2,7 @@
 
 > **Objetivo**: Transformar el MVP en una app de startup seria, con UX impecable, diseño espectacular en todos los dispositivos y funcionalidad completa.
 > 
-> **Estado general**: 🟡 Fases 1–5 completadas (~95% del plan original). Las Especificaciones funcionales consolidadas (26-jun-2026) añaden Fases 6–12 con funcionalidad sustancial pendiente: i18n español, mejoras de experimentos, inventario por lotes, menciones @, animalario avanzado y export científico profesional.
+> **Estado general**: 🟡 Fases 1–6 completadas. Las Especificaciones funcionales consolidadas (26-jun-2026) añaden Fases 7–12 con funcionalidad sustancial pendiente: mejoras de experimentos, inventario por lotes, menciones @, animalario avanzado y export científico profesional.
 
 ---
 
@@ -205,6 +205,12 @@
 | 2026-06-26 | Types | ✅ Fix TS — `Experiment` añadidos `notes?: ExpNote[]` + `files?: ExpFile[]`; `Comment` añadido `id?: string`; `plugins/api.ts` cast `options as any` en retry 401 |
 | 2026-06-26 | i18n | ✅ Claves nuevas: `general_actions`, `prot_dup_action` en EN/FR |
 | 2026-06-26 | Fase 6 | ✅ i18n Español — `locales/es.json` (~970 claves), `nuxt.config.ts` registro `es`, `settings.vue` botón 🇪🇸, `i18n-locale.client.ts` detección automática de navegador en español |
+| 2026-06-26 | Fase 6 | ✅ Fechas localizadas 3 idiomas — `composables/useI18nDate.ts` (nuevo): BCP-47 mapping + `fmtDate`/`fmtDateTime`/`fmtDateShort`/`voiceLang`. Aplicado en 13 archivos (pages + components) |
+| 2026-06-26 | Fase 6 | ✅ Badges de estado (inventario + pedidos) traducidos — `statusLabel()`, `orderStatusLabel()`, `cohortStatusLabel()` con claves i18n. Filtros conservan valores DB en FR |
+| 2026-06-26 | Fase 6 | ✅ Toggle idioma admin.vue cicla FR→EN→ES con `setLocale()` + localStorage |
+| 2026-06-26 | Fix | ✅ CORS dev — `backend/app/main.py` añade `http://localhost:3000` siempre (no solo en ENVIRONMENT=development) |
+| 2026-06-26 | Fix | ✅ Auth "Failed to fetch" — `plugins/api.ts` detecta `hostname === 'localhost'` y usa `http://localhost:8000` como baseURL (evita CORS con API de producción) |
+| 2026-06-26 | Fix | ✅ Vite HMR WebSocket en Docker — `nuxt.config.ts` configura `hmr.port: 24678`, `docker-compose.yml` expone `24678:24678` |
 
 ---
 
@@ -223,7 +229,11 @@
 | 6.1 | Crear `locales/es.json` con todas las ~970 claves traducidas al español | `locales/es.json` (nuevo) | ✅ | ~970 claves, terminología científica española |
 | 6.2 | Registrar `es` en `nuxt.config.ts` i18n locales | `nuxt.config.ts` | ✅ | `{ code: 'es', file: 'es.json', name: 'Español' }` |
 | 6.3 | Añadir opción "Español" al selector de idioma en Settings | `pages/settings.vue` | ✅ | Botón 🇪🇸 + detección automática de navegador en ES |
-| 6.4 | Guardar preferencia de idioma por usuario en backend (campo `preferred_language` en User) | `stores/auth.ts` + backend | ⬜ | Restaurar al reconectar — requiere cambio en backend |
+| 6.4 | Guardar preferencia de idioma por usuario en backend (campo `preferred_language` en User) | `stores/auth.ts` + backend | ⬜ | Restaurar al reconectar — requiere cambio en backend (diferido) |
+| 6.5 | Fechas localizadas en los 3 idiomas (composable `useI18nDate`) — fix dashboard, alertas, animales, inventario, protocolos, experimentos, componentes | `composables/useI18nDate.ts` (nuevo) + 13 archivos | ✅ | BCP-47: fr→fr-FR, es→es-ES, en→en-GB |
+| 6.6 | Toggle de idioma en admin.vue cicla FR→EN→ES con `setLocale()` | `layouts/admin.vue` | ✅ | Persistido en localStorage |
+| 6.7 | Badges de estado inventario y pedidos traducidos (valores DB en FR conservados, labels i18n) | `pages/inventory.vue` + `OrderModal.vue` | ✅ | `statusLabel()` + `orderStatusLabel()` + 9 claves nuevas en EN/FR/ES |
+| 6.8 | Reconocimiento de voz adaptado al idioma activo (`voiceLang` en `useI18nDate`) | `pages/experiments/[id].vue` | ✅ | fr-FR / es-ES / en-US según locale |
 
 ---
 
