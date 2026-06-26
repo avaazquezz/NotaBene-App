@@ -114,6 +114,7 @@ async def _check_inventory(db: AsyncSession) -> int:
                 category="stock_bas",
                 source=str(item.id),
                 alert_key=_make_key(item.team_id, "stock_bas", item.id),
+                source_type="inventory",
             )
             created += 1
 
@@ -133,6 +134,7 @@ async def _check_inventory(db: AsyncSession) -> int:
                 category="peremption",
                 source=str(item.id),
                 alert_key=_make_key(item.team_id, "peremption", item.id),
+                source_type="inventory",
             )
             created += 1
 
@@ -151,8 +153,67 @@ async def _check_inventory(db: AsyncSession) -> int:
                 category="expire",
                 source=str(item.id),
                 alert_key=_make_key(item.team_id, "expire", item.id),
+                source_type="inventory",
             )
             created += 1
+
+    # Batch-level expiry checks (Ola 3 introduced inventory_batches)
+    try:
+        from app.models.inventory_batch import InventoryBatch
+        from app.models.inventory import Inventory
+        batch_result = await db.execute(
+            select(InventoryBatch).where(
+                InventoryBatch.status != "Agotado",
+                InventoryBatch.date_expiry.isnot(None),
+            )
+        )
+        batches = list(batch_result.scalars().all())
+
+        for batch in batches:
+            inv_result = await db.execute(
+                select(Inventory).where(Inventory.id == batch.inventory_id)
+            )
+            parent = inv_result.scalar_one_or_none()
+            if not parent:
+                continue
+
+            if batch.date_expiry < today:
+                await _upsert_alert(
+                    db,
+                    team_id=parent.team_id,
+                    title=f"Lot expiré : {parent.name}",
+                    message=(
+                        f"Le lot {batch.lot_number or 'N/A'} de « {parent.name} » "
+                        f"a expiré le {batch.date_expiry.isoformat()}."
+                    ),
+                    level="critical",
+                    priority="high",
+                    category="expire",
+                    source=str(parent.id),
+                    alert_key=_make_key(parent.team_id, f"batch_expire", batch.id),
+                    source_type="inventory",
+                )
+                created += 1
+            elif batch.date_expiry <= near_expiry_limit:
+                days_left = (batch.date_expiry - today).days
+                await _upsert_alert(
+                    db,
+                    team_id=parent.team_id,
+                    title=f"Lot proche péremption : {parent.name}",
+                    message=(
+                        f"Le lot {batch.lot_number or 'N/A'} de « {parent.name} » "
+                        f"expire dans {days_left} jour(s) ({batch.date_expiry.isoformat()})."
+                    ),
+                    level="warning",
+                    priority="medium",
+                    category="peremption",
+                    source=str(parent.id),
+                    alert_key=_make_key(parent.team_id, "batch_peremption", batch.id),
+                    source_type="inventory",
+                )
+                created += 1
+    except Exception as e:
+        logger.warning("Batch expiry check failed: %s", e)
 
     return created
 
@@ -191,6 +252,7 @@ async def _check_orders(db: AsyncSession) -> None:
                 category="commande_retard",
                 source=str(order.id),
                 alert_key=_make_key(order.team_id, "commande_retard", order.id),
+                source_type="order",
             )
             created += 1
 
@@ -234,6 +296,7 @@ async def _check_animals(db: AsyncSession) -> int:
             category="sevrage",
             source=str(animal.id),
             alert_key=_make_key(animal.team_id, "sevrage", animal.id),
+            source_type="animal",
         )
         created += 1
 
@@ -258,6 +321,7 @@ async def _upsert_alert(
     category: str,
     source: str,
     alert_key: str,
+    source_type: str | None = None,
 ) -> None:
     """Create a new auto-alert or update the message of an existing open one."""
     from app.models.alert import Alert
@@ -286,6 +350,7 @@ async def _upsert_alert(
             priority=priority,
             category=category,
             source=source,
+            source_type=source_type,
             type="auto",
             alert_key=alert_key,
             destinations=[],

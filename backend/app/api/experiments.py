@@ -594,11 +594,13 @@ async def add_comment(
     mentions = await _parse_and_resolve_mentions(db, user.team_id, body.text)
 
     comment = {
+        "cid": str(uuid.uuid4()),
         "text": body.text,
         "author": user.name,
         "uid": str(user.id),
         "time": datetime.now(timezone.utc).isoformat(),
         "mentions": mentions,
+        "read_by": [str(user.id)],
     }
 
     comments = list(exp.comments or [])
@@ -625,6 +627,28 @@ async def delete_comment(
     comments = [c for c in comments if c.get("uid") != comment_uid]
     await repo.update(exp, {"comments": comments})
     return Response(status_code=204)
+
+
+@experiment_router.post("/{exp_id}/comments/read-all", status_code=200)
+async def mark_all_comments_read(
+    exp_id: uuid.UUID,
+    repo: ExperimentRepository = Depends(get_experiment_repo),
+    user: User = Depends(get_team_member),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Mark all comments in an experiment as read by the current user."""
+    exp = await _get_experiment_for_team(exp_id, user.team_id, repo)
+    uid = str(user.id)
+    updated = False
+    comments = list(exp.comments or [])
+    for c in comments:
+        if uid not in c.get("read_by", []):
+            c.setdefault("read_by", []).append(uid)
+            updated = True
+    if updated:
+        await repo.update(exp, {"comments": comments})
+        await db.commit()
+    return {"ok": True}
 
 
 # === NOTE DELETE ===

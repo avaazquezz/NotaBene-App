@@ -52,10 +52,10 @@ function statusVariant(s: string) {
 }
 
 function trackingVariant(s: string) {
-  if (['Disponible', 'Génotype confirmé'].includes(s)) return 'green'
-  if (['En expérience', 'Réservé'].includes(s)) return 'blue'
-  if (['À sevrer', 'À génotyper', 'Génotypage en cours'].includes(s)) return 'yellow'
-  if (['Nouveau-né', 'ID à attribuer'].includes(s)) return 'orange'
+  if (['Disponible', 'Genotype confirme'].includes(s)) return 'green'
+  if (['En experience', 'Reserve'].includes(s)) return 'blue'
+  if (['A sevrer', 'A genotyper', 'Genotypage en cours'].includes(s)) return 'yellow'
+  if (['Nouveau-ne', 'ID a attribuer'].includes(s)) return 'orange'
   return 'grey'
 }
 
@@ -89,17 +89,17 @@ const MATING_MAP = computed<Record<string, string>>(() => ({
 }))
 
 const TRACKING_MAP = computed(() => ({
-  'Nouveau-né': t('anim_ts_newborn'),
-  'À sevrer': t('anim_ts_wean'),
-  'ID à attribuer': t('anim_ts_id_needed'),
-  'Sevré': t('anim_ts_weaned'),
-  'À génotyper': t('anim_ts_geno_needed'),
-  'Génotypage en cours': t('anim_ts_geno_progress'),
-  'Génotype confirmé': t('anim_ts_geno_confirmed'),
+  'Nouveau-ne': t('anim_ts_newborn'),
+  'A sevrer': t('anim_ts_wean'),
+  'ID a attribuer': t('anim_ts_id_needed'),
+  'Sevre': t('anim_ts_weaned'),
+  'A genotyper': t('anim_ts_geno_needed'),
+  'Genotypage en cours': t('anim_ts_geno_progress'),
+  'Genotype confirme': t('anim_ts_geno_confirmed'),
   'Disponible': t('anim_ts_available'),
-  'Réservé': t('anim_ts_reserved'),
-  'En expérience': t('anim_ts_experiment'),
-  'Suivi terminé': t('anim_ts_done'),
+  'Reserve': t('anim_ts_reserved'),
+  'En experience': t('anim_ts_experiment'),
+  'Suivi termine': t('anim_ts_done'),
 } as Record<string, string>))
 
 const speciesOptions = computed(() => [
@@ -110,17 +110,17 @@ const speciesOptions = computed(() => [
 ])
 
 const trackingOptions = computed(() => [
-  { value: 'Nouveau-né',           label: t('anim_ts_newborn') },
-  { value: 'À sevrer',             label: t('anim_ts_wean') },
-  { value: 'ID à attribuer',       label: t('anim_ts_id_needed') },
-  { value: 'Sevré',                label: t('anim_ts_weaned') },
-  { value: 'À génotyper',          label: t('anim_ts_geno_needed') },
-  { value: 'Génotypage en cours',  label: t('anim_ts_geno_progress') },
-  { value: 'Génotype confirmé',    label: t('anim_ts_geno_confirmed') },
+  { value: 'Nouveau-ne',           label: t('anim_ts_newborn') },
+  { value: 'A sevrer',             label: t('anim_ts_wean') },
+  { value: 'ID a attribuer',       label: t('anim_ts_id_needed') },
+  { value: 'Sevre',                label: t('anim_ts_weaned') },
+  { value: 'A genotyper',          label: t('anim_ts_geno_needed') },
+  { value: 'Genotypage en cours',  label: t('anim_ts_geno_progress') },
+  { value: 'Genotype confirme',    label: t('anim_ts_geno_confirmed') },
   { value: 'Disponible',           label: t('anim_ts_available') },
-  { value: 'Réservé',              label: t('anim_ts_reserved') },
-  { value: 'En expérience',        label: t('anim_ts_experiment') },
-  { value: 'Suivi terminé',        label: t('anim_ts_done') },
+  { value: 'Reserve',              label: t('anim_ts_reserved') },
+  { value: 'En experience',        label: t('anim_ts_experiment') },
+  { value: 'Suivi termine',        label: t('anim_ts_done') },
 ])
 
 function onRowClick(a: Animal) { detailAnimal.value = a; showDetailModal.value = true }
@@ -145,18 +145,29 @@ async function onDeleteAnimal(a: Animal) {
   }
 }
 
-async function onWean(a: Animal) {
-  const ok = await confirmDialog({
-    title: t('anim_wean_title'),
-    message: t('anim_wean_msg'),
-    confirmLabel: t('anim_wean_btn'),
-    cancelLabel: t('general_cancel'),
-  })
-  if (!ok) return
-  await store.weanAnimal(a.id)
+const showImportWizard = ref(false)
+
+async function onImportDone(count: number) {
+  showImportWizard.value = false
+  if (count > 0) await store.fetchAnimals(1)
+}
+
+// Estado para el modal de destete (10C)
+const showWeanModal = ref(false)
+const weanAnimal = ref<Animal | null>(null)
+
+function onWean(a: Animal) {
+  weanAnimal.value = a
+  showWeanModal.value = true
 }
 
 function onAddMating() { editMating.value = null; showMatingModal.value = true }
+function onDeclareLitter(mating: Mating) {
+  showMatingModal.value = false
+  editLitter.value = null
+  showLitterModal.value = true
+  // TODO: prerellenar mating_id cuando LitterModal lo soporte
+}
 function onEditMating(m: Mating) { editMating.value = m; showMatingModal.value = true }
 async function onDeleteMating(m: Mating) {
   const ok = await confirmDialog({
@@ -171,6 +182,7 @@ async function onDeleteMating(m: Mating) {
 }
 
 function onAddLitter() { editLitter.value = null; showLitterModal.value = true }
+function onEditLitter(l: Litter) { editLitter.value = l; showLitterModal.value = true; showLitterDetail.value = false }
 async function onDeleteLitter(l: Litter) {
   const ok = await confirmDialog({
     title: t('anim_litter_delete_title'),
@@ -212,13 +224,13 @@ async function loadView(v: SubView) {
   else if (v === 'stats') await store.fetchStats()
 }
 
-const subViews = computed(() => [
-  { key: 'registre' as SubView,       label: t('anim_view_registre') },
-  { key: 'accouplements' as SubView,  label: t('anim_view_matings') },
-  { key: 'portees' as SubView,        label: t('anim_view_litters') },
-  { key: 'cohortes' as SubView,       label: t('anim_view_cohorts') },
-  { key: 'stats' as SubView,          label: t('anim_view_stats') },
-  { key: 'archives' as SubView,       label: t('anim_view_archives') },
+const subViewsWithCounts = computed(() => [
+  { key: 'registre' as SubView,      icon: '🐭', label: t('anim_view_registre'),      count: store.total },
+  { key: 'accouplements' as SubView, icon: '💑', label: t('anim_view_matings'),       count: store.matingTotal },
+  { key: 'portees' as SubView,       icon: '🪺', label: t('anim_view_litters'),       count: store.litterTotal },
+  { key: 'cohortes' as SubView,      icon: '🔬', label: t('anim_view_cohorts'),       count: store.cohortTotal },
+  { key: 'stats' as SubView,         icon: '📊', label: t('anim_view_stats'),         count: null },
+  { key: 'archives' as SubView,      icon: '📁', label: t('anim_view_archives'),      count: null },
 ])
 
 onMounted(() => loadView('registre'))
@@ -232,6 +244,9 @@ onMounted(() => loadView('registre'))
       <div class="page-subtitle">{{ t('anim_subtitle') }}</div>
     </div>
     <div class="header-actions">
+      <button v-if="activeView==='registre'" class="btn btn-ghost" @click="showImportWizard = true">
+        📥 {{ t('anim_import_btn') }}
+      </button>
       <button v-if="activeView==='registre'||activeView==='archives'" class="btn btn-blue" @click="onAddAnimal">{{ t('anim_add_animal') }}</button>
       <button v-if="activeView==='accouplements'" class="btn btn-blue" @click="onAddMating">{{ t('anim_add_mating') }}</button>
       <button v-if="activeView==='portees'" class="btn btn-blue" @click="onAddLitter">{{ t('anim_add_litter') }}</button>
@@ -239,10 +254,18 @@ onMounted(() => loadView('registre'))
     </div>
   </div>
 
-  <div class="sub-nav">
-    <button v-for="sv in subViews" :key="sv.key"
-      :class="['sub-nav-btn', { active: activeView === sv.key }]"
-      @click="loadView(sv.key)">{{ sv.label }}</button>
+  <!-- 10A — Section folder cards -->
+  <div class="anim-section-cards">
+    <button
+      v-for="sv in subViewsWithCounts"
+      :key="sv.key"
+      :class="['anim-section-card', { 'anim-section-card--active': activeView === sv.key }]"
+      @click="loadView(sv.key)"
+    >
+      <span class="asc-icon">{{ sv.icon }}</span>
+      <span class="asc-label">{{ sv.label }}</span>
+      <span v-if="sv.count !== null" class="asc-count">{{ sv.count }}</span>
+    </button>
   </div>
 
   <!-- Register / Archives -->
@@ -397,6 +420,7 @@ onMounted(() => loadView('registre'))
           <span v-if="l.cage"> · <code>{{ l.cage }}</code></span>
         </div>
         <div class="card-actions" @click.stop>
+          <button class="action-btn" @click="onEditLitter(l)">✏️</button>
           <button class="action-btn action-danger" @click="onDeleteLitter(l)">🗑</button>
         </div>
       </div>
@@ -429,7 +453,12 @@ onMounted(() => loadView('registre'))
   </div>
 
   <!-- Statistics -->
-  <AnimalStatsView v-if="activeView==='stats'" :stats="store.stats" :loading="store.loadingStats" />
+  <AnimalStatsView
+    v-if="activeView==='stats'"
+    :stats="store.stats"
+    :loading="store.loadingStats"
+    @refresh="store.fetchStats()"
+  />
 
   <!-- Modals -->
   <AnimalModal :open="showAnimalModal" :edit-animal="editAnimal"
@@ -443,7 +472,8 @@ onMounted(() => loadView('registre'))
 
   <MatingModal :open="showMatingModal" :edit-mating="editMating"
     @close="showMatingModal=false"
-    @saved="showMatingModal=false; store.fetchMatings(1)" />
+    @saved="showMatingModal=false; store.fetchMatings(1)"
+    @declare-litter="onDeclareLitter" />
 
   <LitterModal :open="showLitterModal" :edit-litter="editLitter"
     @close="showLitterModal=false"
@@ -541,14 +571,69 @@ onMounted(() => loadView('registre'))
         showPickerForCohort = null
       }
     }" />
+
+  <!-- Modal destete 10C -->
+  <AnimalWeanModal
+    v-if="showWeanModal && weanAnimal"
+    :animal="weanAnimal"
+    @close="showWeanModal = false; weanAnimal = null"
+    @saved="showWeanModal = false; weanAnimal = null; store.fetchAnimals(1)"
+  />
+
+  <!-- Import Wizard -->
+  <AnimalImportWizard
+    v-if="showImportWizard"
+    @close="showImportWizard = false"
+    @imported="onImportDone"
+  />
 </div>
 </template>
 
 <style scoped>
-.sub-nav { display:flex; gap:0; margin-bottom:20px; border-bottom:2px solid var(--border); flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none }
-.sub-nav-btn { flex:none; background:transparent; border:none; border-bottom:2px solid transparent; margin-bottom:-2px; color:var(--text2); padding:10px 16px; font-size:13.5px; font-weight:600; cursor:pointer; transition:color .15s,border-color .15s; font-family:inherit; white-space:nowrap }
-.sub-nav-btn:hover { color:var(--text) }
-.sub-nav-btn.active { color:var(--cyan); border-bottom-color:var(--cyan) }
+/* 10A — Section cards (remplace .sub-nav) */
+.anim-section-cards {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.anim-section-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: all 0.15s;
+  min-width: 90px;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.anim-section-card:hover {
+  border-color: var(--border2);
+  background: var(--surface2);
+}
+
+.anim-section-card--active {
+  border-color: var(--cyan);
+  background: rgba(6, 182, 212, 0.07);
+  color: var(--cyan);
+}
+
+.asc-icon { font-size: 22px; line-height: 1; }
+.asc-label { font-weight: 600; font-size: 11px; text-align: center; }
+.asc-count {
+  font-size: 11px;
+  color: var(--text2);
+  font-weight: 400;
+}
+.anim-section-card--active .asc-count { color: var(--cyan); }
 .filters-row { display:flex; gap:10px; align-items:center; margin-bottom:18px; flex-wrap:wrap }
 .search-box { flex:1; min-width:220px; background:var(--surface2); border:1.5px solid var(--border2); border-radius:8px; padding:8px 14px; transition:border-color .15s, box-shadow .15s }
 .search-box:focus-within { border-color:var(--cyan); box-shadow:0 0 0 3px var(--cyan-soft) }

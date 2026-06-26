@@ -68,6 +68,8 @@
           :alert="alert"
           @resolve="confirmResolve(alert.id)"
           @delete="confirmDelete(alert.id)"
+          @view-item="onViewInventoryItem"
+          @create-order="onCreateOrderFromAlert"
         />
       </template>
     </div>
@@ -162,6 +164,14 @@ async function confirmDelete(id: string) {
 function onAlertCreated() {
   toast.success(t('alert_created_msg'))
   store.fetchStats()
+}
+
+function onViewInventoryItem(_sourceId: string | null) {
+  navigateTo('/inventory')
+}
+
+function onCreateOrderFromAlert(_sourceId: string | null) {
+  navigateTo('/inventory')
 }
 
 // WS is managed globally by the layout — only fetch data here

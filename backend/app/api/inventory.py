@@ -164,6 +164,7 @@ async def create_inventory(
     data["status"] = compute_status(body.date_expiry, body.date_ouverture)
 
     item = await repo.create(data)
+    await repo.db.refresh(item, attribute_names=["batches"])
     return InventoryOut.model_validate(item)
 
 
@@ -269,6 +270,7 @@ async def update_inventory(
     data["status"] = compute_status(effective_expiry, effective_ouverture)
 
     updated = await repo.update(item.id, data)
+    await repo.db.refresh(updated, attribute_names=["batches"])
     return InventoryOut.model_validate(updated)
 
 
@@ -376,6 +378,7 @@ async def add_lot(
         "status": item.status,
     }
     updated = await repo.update(item.id, updates)
+    await repo.db.refresh(updated, attribute_names=["batches"])
     return InventoryOut.model_validate(updated)
 
 

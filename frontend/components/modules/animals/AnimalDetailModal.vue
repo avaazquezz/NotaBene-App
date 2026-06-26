@@ -6,9 +6,21 @@ const props = defineProps<{ open: boolean; animal: Animal | null }>()
 const emit = defineEmits<{ close: []; edit: [a: Animal]; updated: [a: Animal] }>()
 const store = useAnimalsStore()
 
-type Tab = 'fiche' | 'notes' | 'historique'
+type Tab = 'fiche' | 'notes' | 'historique' | 'messages'
 const activeTab = ref<Tab>('fiche')
 const noteText = ref(''); const noteLevel = ref('info'); const savingNote = ref(false)
+
+interface AnimalComment {
+  id: string; animal_id: string; text: string
+  created_by: string | null; created_at: string; read_by: string[]
+}
+const comments = ref<AnimalComment[]>([])
+const loadingComments = ref(false)
+const commentText = ref('')
+const savingComment = ref(false)
+
+const authStore = useAuthStore()
+const currentUserId = computed(() => authStore.user?.id || '')
 
 watch(() => props.open, v => { if (v) activeTab.value = 'fiche' })
 
@@ -44,9 +56,9 @@ function statusVariant(s: string) {
   return m[s] || 'grey'
 }
 function trackingVariant(s: string) {
-  if (['Disponible', 'Génotype confirmé'].includes(s)) return 'green'
-  if (['En expérience', 'Réservé'].includes(s)) return 'blue'
-  if (['À sevrer', 'À génotyper'].includes(s)) return 'yellow'
+  if (['Disponible', 'Genotype confirme'].includes(s)) return 'green'
+  if (['En experience', 'Reserve'].includes(s)) return 'blue'
+  if (['A sevrer', 'A genotyper'].includes(s)) return 'yellow'
   return 'grey'
 }
 
@@ -60,17 +72,17 @@ const STATUS_MAP = computed((): Record<string, string> => ({
 }))
 
 const TRACKING_MAP = computed((): Record<string, string> => ({
-  'Nouveau-né': t('anim_ts_newborn'),
-  'À sevrer': t('anim_ts_wean'),
-  'ID à attribuer': t('anim_ts_id_needed'),
-  'Sevré': t('anim_ts_weaned'),
-  'À génotyper': t('anim_ts_geno_needed'),
-  'Génotypage en cours': t('anim_ts_geno_progress'),
-  'Génotype confirmé': t('anim_ts_geno_confirmed'),
+  'Nouveau-ne': t('anim_ts_newborn'),
+  'A sevrer': t('anim_ts_wean'),
+  'ID a attribuer': t('anim_ts_id_needed'),
+  'Sevre': t('anim_ts_weaned'),
+  'A genotyper': t('anim_ts_geno_needed'),
+  'Genotypage en cours': t('anim_ts_geno_progress'),
+  'Genotype confirme': t('anim_ts_geno_confirmed'),
   'Disponible': t('anim_ts_available'),
-  'Réservé': t('anim_ts_reserved'),
-  'En expérience': t('anim_ts_experiment'),
-  'Suivi terminé': t('anim_ts_done'),
+  'Reserve': t('anim_ts_reserved'),
+  'En experience': t('anim_ts_experiment'),
+  'Suivi termine': t('anim_ts_done'),
 }))
 
 const SPECIES_MAP = computed((): Record<string, string> => ({
@@ -87,6 +99,82 @@ const SEX_MAP = computed((): Record<string, string> => ({
   'Femelle': t('anim_sex_female'),
   'Inconnu': t('anim_sex_unknown'),
 }))
+
+async function loadComments() {
+  if (!props.animal) return
+  loadingComments.value = true
+  try {
+    comments.value = await store.fetchAnimalComments(props.animal.id)
+  } finally {
+    loadingComments.value = false
+  }
+}
+
+async function sendComment() {
+  if (!commentText.value.trim() || !props.animal) return
+  savingComment.value = true
+  try {
+    const c = await store.addAnimalComment(props.animal.id, commentText.value.trim())
+    comments.value.push(c)
+    commentText.value = ''
+  } finally {
+    savingComment.value = false
+  }
+}
+
+async function removeComment(cid: string) {
+  if (!props.animal) return
+  await store.deleteAnimalComment(props.animal.id, cid)
+  comments.value = comments.value.filter(c => c.id !== cid)
+}
+
+watch(activeTab, (tab) => {
+  if (tab === 'messages') loadComments()
+})
+
+function historyIcon(event: string): string {
+  const m: Record<string, string> = {
+    created: '🐭', weaned: '✂️', status_change: '🔄',
+    genotype_update: '🧬', cage_change: '🏠', note_added: '📝',
+    experiment_linked: '🔬', manual_note: '📋',
+    animal_id_updated: '🏷️', tracking_status_updated: '📊',
+    sex_updated: '⚧', colony_updated: '🏛️',
+  }
+  return m[event] || '📌'
+}
+
+function historyLabel(event: string): string {
+  const m: Record<string, string> = {
+    created: t('anim_hist_created'),
+    weaned: t('anim_hist_weaned'),
+    status_change: t('anim_hist_status'),
+    genotype_update: t('anim_hist_genotype'),
+    cage_change: t('anim_hist_cage'),
+    note_added: t('anim_hist_note'),
+    experiment_linked: t('anim_hist_exp'),
+    manual_note: t('anim_hist_manual'),
+  }
+  return m[event] || event
+}
+
+function genotypeStatusVariant(gs: string | undefined): string {
+  const m: Record<string, string> = {
+    conforme: 'green', non_conforme: 'red',
+    en_cours: 'yellow', a_determiner: 'orange', non_indique: 'grey'
+  }
+  return m[gs || 'non_indique'] || 'grey'
+}
+
+function genotypeStatusLabel(gs: string | undefined): string {
+  const m: Record<string, string> = {
+    non_indique: t('anim_gs_not_indicated'),
+    a_determiner: t('anim_gs_to_determine'),
+    en_cours: t('anim_gs_in_progress'),
+    conforme: t('anim_gs_confirmed'),
+    non_conforme: t('anim_gs_rejected'),
+  }
+  return m[gs || 'non_indique'] || gs || '—'
+}
 </script>
 
 <template>
@@ -112,6 +200,10 @@ const SEX_MAP = computed((): Record<string, string> => ({
       <button :class="['tab-btn', { active: activeTab==='historique' }]" @click="activeTab='historique'">
         {{ t('anim_tab_history') }}
       </button>
+      <button :class="['tab-btn', { active: activeTab==='messages' }]" @click="activeTab='messages'">
+        💬 {{ t('anim_tab_messages') }}
+        <span v-if="comments.length" class="tab-count">{{ comments.length }}</span>
+      </button>
     </div>
 
     <!-- Sheet -->
@@ -120,6 +212,12 @@ const SEX_MAP = computed((): Record<string, string> => ({
         <div class="info-item"><label>{{ t('anim_detail_id') }}</label><span>{{ animal.animal_id || '—' }}</span></div>
         <div class="info-item"><label>{{ t('anim_detail_tmp_id') }}</label><span>{{ animal.tmp_id || '—' }}</span></div>
         <div class="info-item"><label>{{ t('anim_detail_genotype') }}</label><code v-if="animal.genotype" class="geno-code">{{ animal.genotype }}</code><span v-else>—</span></div>
+        <div class="info-item">
+          <label>{{ t('anim_genotype_status') }}</label>
+          <span>
+            <AppBadge :variant="genotypeStatusVariant(animal.genotype_status)">{{ genotypeStatusLabel(animal.genotype_status) }}</AppBadge>
+          </span>
+        </div>
         <div class="info-item"><label>{{ t('anim_detail_lineage') }}</label><span>{{ animal.lineage || '—' }}</span></div>
         <div class="info-item"><label>{{ t('anim_detail_colony') }}</label><span>{{ animal.colony || '—' }}</span></div>
         <div class="info-item"><label>{{ t('anim_detail_generation') }}</label><span>{{ animal.generation || '—' }}</span></div>
@@ -127,7 +225,10 @@ const SEX_MAP = computed((): Record<string, string> => ({
         <div class="info-item"><label>{{ t('anim_detail_project') }}</label><span>{{ animal.project || '—' }}</span></div>
         <div class="info-item">
           <label>{{ t('anim_detail_birth') }}</label>
-          <span>{{ formatDate(animal.birth_date) }}<span v-if="animal.dob_approx" class="approx"> ~approx</span></span>
+          <span>
+            <template v-if="animal.date_unknown">{{ t('anim_date_unknown') }}</template>
+            <template v-else>{{ formatDate(animal.birth_date) }}<span v-if="animal.dob_approx" class="approx"> ~approx</span></template>
+          </span>
         </div>
         <div class="info-item"><label>{{ t('anim_detail_entry') }}</label><span>{{ formatDate(animal.entry_date) }}</span></div>
         <div class="info-item"><label>{{ t('anim_detail_father') }}</label><span>{{ animal.father || '—' }}</span></div>
@@ -176,12 +277,36 @@ const SEX_MAP = computed((): Record<string, string> => ({
         <div v-for="(h, i) in [...animal.history].reverse()" :key="i" class="history-item">
           <div class="history-dot"></div>
           <div>
-            <div class="history-event">{{ h.event }}</div>
-            <div class="text-muted text-sm">{{ h.author }} · {{ formatDatetime(h.date) }}</div>
+            <div class="history-event">{{ historyIcon(h.event) }} {{ historyLabel(h.event) }}</div>
+            <div class="text-muted text-sm">{{ h.author }} · {{ formatDatetime(h.time || h.date) }}</div>
             <div v-if="h.comment" class="text-muted text-sm">{{ h.comment }}</div>
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Messages -->
+    <div v-if="activeTab==='messages'" class="tab-content">
+      <div v-if="loadingComments" class="empty-inline">{{ t('general_loading') }}</div>
+      <template v-else>
+        <div v-if="!comments.length" class="empty-inline">{{ t('anim_no_comments') }}</div>
+        <div v-else class="comments-list">
+          <div v-for="c in comments" :key="c.id" :class="['comment-item', { 'comment-own': c.created_by === currentUserId }]">
+            <div class="comment-header">
+              <span class="comment-author">{{ c.created_by === currentUserId ? t('anim_comment_you') : (c.created_by?.slice(0, 8) || '?') }}</span>
+              <span class="comment-time text-muted text-sm">{{ formatDatetime(c.created_at) }}</span>
+              <button v-if="c.created_by === currentUserId" class="btn-micro btn-danger-micro" @click="removeComment(c.id)">🗑</button>
+            </div>
+            <p class="comment-text">{{ c.text }}</p>
+          </div>
+        </div>
+        <div class="comment-form">
+          <textarea v-model="commentText" class="input textarea" rows="2" :placeholder="t('anim_comment_placeholder')" @keydown.ctrl.enter.prevent="sendComment" />
+          <button class="btn btn-sm btn-blue" :disabled="savingComment || !commentText.trim()" @click="sendComment">
+            {{ savingComment ? '…' : t('anim_comment_send') }}
+          </button>
+        </div>
+      </template>
     </div>
   </div>
 </AppModal>
@@ -224,4 +349,15 @@ const SEX_MAP = computed((): Record<string, string> => ({
 .text-sm { font-size:12px }
 .empty-inline { text-align:center; color:var(--muted); padding:32px; font-size:13px }
 .btn-micro { background:transparent; border:1px solid var(--green); color:var(--green); padding:2px 8px; border-radius:4px; cursor:pointer; font-size:11px; font-family:inherit; margin-left:auto }
+.tab-count { background: var(--cyan-dim, rgba(6,182,212,0.15)); color: var(--cyan); font-size: 10px; padding: 1px 5px; border-radius: 999px; margin-left: 4px; }
+.comments-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-height: 280px; overflow-y: auto; }
+.comment-item { background: var(--surface2); border-radius: 8px; padding: 8px 10px; }
+.comment-own { background: rgba(6,182,212,0.07); border: 1px solid rgba(6,182,212,0.2); }
+.comment-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.comment-author { font-size: 12px; font-weight: 600; color: var(--text); }
+.comment-time { margin-left: auto; }
+.comment-text { margin: 0; font-size: 13px; color: var(--text); white-space: pre-wrap; }
+.comment-form { display: flex; gap: 8px; align-items: flex-start; }
+.comment-form .input { flex: 1; }
+.btn-danger-micro { border-color: var(--red) !important; color: var(--red) !important; }
 </style>

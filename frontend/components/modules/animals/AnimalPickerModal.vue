@@ -42,8 +42,8 @@ function onClose() {
 }
 
 function trackingVariant(s: string) {
-  if (['Disponible', 'Génotype confirmé'].includes(s)) return 'green'
-  if (['En expérience', 'Réservé'].includes(s)) return 'blue'
+  if (['Disponible', 'Genotype confirme'].includes(s)) return 'green'
+  if (['En experience', 'Reserve'].includes(s)) return 'blue'
   return 'grey'
 }
 
@@ -63,17 +63,17 @@ const SEX_MAP = computed<Record<string, string>>(() => ({
 }))
 
 const TRACKING_MAP = computed<Record<string, string>>(() => ({
-  'Nouveau-né':          t('anim_ts_newborn'),
-  'À sevrer':            t('anim_ts_wean'),
-  'ID à attribuer':      t('anim_ts_id_needed'),
-  'Sevré':               t('anim_ts_weaned'),
-  'À génotyper':         t('anim_ts_geno_needed'),
-  'Génotypage en cours': t('anim_ts_geno_progress'),
-  'Génotype confirmé':   t('anim_ts_geno_confirmed'),
+  'Nouveau-ne':          t('anim_ts_newborn'),
+  'A sevrer':            t('anim_ts_wean'),
+  'ID a attribuer':      t('anim_ts_id_needed'),
+  'Sevre':               t('anim_ts_weaned'),
+  'A genotyper':         t('anim_ts_geno_needed'),
+  'Genotypage en cours': t('anim_ts_geno_progress'),
+  'Genotype confirme':   t('anim_ts_geno_confirmed'),
   'Disponible':          t('anim_ts_available'),
-  'Réservé':             t('anim_ts_reserved'),
-  'En expérience':       t('anim_ts_experiment'),
-  'Suivi terminé':       t('anim_ts_done'),
+  'Reserve':             t('anim_ts_reserved'),
+  'En experience':       t('anim_ts_experiment'),
+  'Suivi termine':       t('anim_ts_done'),
 }))
 </script>
 

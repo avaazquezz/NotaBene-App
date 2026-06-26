@@ -2,7 +2,7 @@
 
 > **Objetivo**: Transformar el MVP en una app de startup seria, con UX impecable, diseño espectacular en todos los dispositivos y funcionalidad completa.
 > 
-> **Estado general**: 🟡 Fases 1–6 + Olas 1 y 2 completadas (26-jun-2026). Pendientes: Ola 3 (inventario por lotes, trazabilidad cruzada, proyectos Google Drive), Ola 4 (menciones @, alertas separadas), Ola 5 (animalario completo).
+> **Estado general**: ✅ Fases 1–6 + Olas 1–5 completadas (27-jun-2026). Ola 4: @menciones + alertas inteligentes + read/unread comentarios. Ola 5: animalario completo (folder cards, destete modal, mensajes animales, import CSV, stats completas, cruces compatibilidad, camadas, cohortes export).
 
 ---
 
@@ -531,11 +531,13 @@
 ✅ OLA 3 (completa)    ▶  8B+8C ─ 8D ─ 7A
                            Inventario lotes + trazabilidad cruzada + proyectos Drive
 
-⬜ OLA 4 (pendiente)   ▶  7D ─ 9
-                           Sistema @ una vez → alertas + experimentos
+✅ OLA 4 (completa)    ▶  7D ─ 9 ─ 8D.3
+                           @menciones+All+read/unread · alertas source_type · badges inventario
 
-⬜ OLA 5 (pendiente)   ▶  10A ─ 10B-D ─ 10G.5 ─ 10E-F ─ 10G.6-8
-                           Animalario completo de dentro hacia afuera
+✅ OLA 5 (completa)    ▶  10A ─ 10B-D ─ 10G.5 ─ 10E-F ─ 10G.6-8
+                           Folder cards · ficha animal · AnimalWeanModal · mensajes animales
+                           Import CSV wizard · stats+KPIs · cruces compatibilidad
+                           camadas+crías · cohortes export · AnimalImportWizard
 ```
 
 > **Regla de decisión**: si hay capacidad para trabajar en paralelo, combinar siempre tareas de **distinto módulo** de la misma ola (ej. 8B+8C en inventario mientras se hace 7A en experimentos). Nunca empezar una ola siguiente sin tener los prerrequisitos de la anterior estables.

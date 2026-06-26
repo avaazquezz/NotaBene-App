@@ -118,6 +118,8 @@ class AnimalResponse(BaseModel):
     notes: str | None = None
     team_notes: list = []
     history: list = []
+    date_unknown: bool = False
+    genotype_status: str = "non_indique"
     created_by: uuid.UUID | None = None
     created_at: datetime
 
@@ -316,3 +318,22 @@ class CohortListResponse(BaseModel):
     page: int
     pages: int
     limit: int
+
+
+# ── Animal Comments ────────────────────────────────────────────────────────────
+
+class AnimalCommentCreate(BaseModel):
+    text: str
+    mentions: list[str] = []
+
+
+class AnimalCommentOut(BaseModel):
+    id: uuid.UUID
+    animal_id: uuid.UUID
+    text: str
+    created_by: uuid.UUID | None
+    created_at: datetime
+    read_by: list[str]
+    mentions: list[str] = []
+
+    model_config = ConfigDict(from_attributes=True)

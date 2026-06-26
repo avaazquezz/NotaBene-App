@@ -132,7 +132,10 @@
               @dragend="onExpDragEnd"
             >
               <td>
-                <div class="exp-title">{{ exp.title }}</div>
+                <div class="exp-title">
+                  {{ exp.title }}
+                  <span v-if="hasUnreadComments(exp)" class="unread-comments-badge" :title="t('exp_new_comment_badge')">💬</span>
+                </div>
                 <div v-if="exp.tags?.length" class="exp-tags">
                   <span v-for="tag in exp.tags" :key="tag" class="tag">{{ tag }}</span>
                 </div>
@@ -312,8 +315,16 @@ definePageMeta({})
 const { t } = useI18n()
 const { fmtDate } = useI18nDate()
 const store = useExperimentsStore()
+const authStore = useAuthStore()
 
 useHead({ title: () => `${t('nav_experiments')} — NotaBene` })
+
+function hasUnreadComments(exp: Experiment): boolean {
+  if (!exp.comments?.length) return false
+  const uid = authStore.user?.id
+  if (!uid) return false
+  return exp.comments.some(c => c.uid !== uid && !c.read_by?.includes(uid))
+}
 const toast = useToast()
 const { confirm: confirmDialog } = useConfirm()
 
@@ -780,6 +791,10 @@ function formatDate(dateStr: string | undefined) {
 
 /* ── Experiment table ───────────────────────────────────────────────── */
 .exp-title { font-weight: 600; color: #fff; }
+.unread-comments-badge {
+  font-size: 12px;
+  margin-left: 6px;
+}
 .exp-tags { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
 .progress-mini { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
 .status-clickable { cursor: pointer; border: none; font-family: inherit; }

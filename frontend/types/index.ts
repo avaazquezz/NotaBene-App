@@ -224,11 +224,13 @@ export interface FigureImage {
 
 export interface Comment {
   id?: string
+  cid?: string      // unique comment ID (added in Ola 4)
   text: string
   author: string
   uid: string
   time: string
   mentions: string[]
+  read_by?: string[] // IDs of users who have read this comment
 }
 
 export interface HistoryEntry {
@@ -329,6 +331,8 @@ export interface Animal {
   notes: string | null
   team_notes: AnimalNote[]
   history: HistoryEntry[]
+  genotype_status?: string
+  date_unknown?: boolean
   created_by: string | null
   created_at: string
   updated_at: string
@@ -396,6 +400,8 @@ export interface Alert {
   deadline: string | null
   created_by: string | null
   created_at: string
+  source_type?: string | null
+  inventory_item_id?: string | null
 }
 
 export interface AlertStats {

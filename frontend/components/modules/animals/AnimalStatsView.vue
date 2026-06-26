@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { AnimalStats } from '~/stores/animals'
 const { t } = useI18n()
-defineProps<{ stats: AnimalStats | null; loading: boolean }>()
+const props = defineProps<{ stats: AnimalStats | null; loading: boolean }>()
+defineEmits<{ refresh: [] }>()
 
 function pct(n: number, total: number) {
   if (!total) return 0
@@ -20,30 +21,70 @@ const STAT_STATUS_MAP = computed<Record<string, string>>(() => ({
 }))
 
 const STAT_TRACKING_MAP = computed<Record<string, string>>(() => ({
-  'Nouveau-né':           t('anim_ts_newborn'),
-  'À sevrer':             t('anim_ts_wean'),
-  'ID à attribuer':       t('anim_ts_id_needed'),
-  'Sevré':                t('anim_ts_weaned'),
-  'À génotyper':          t('anim_ts_geno_needed'),
-  'Génotypage en cours':  t('anim_ts_geno_progress'),
-  'Génotype confirmé':    t('anim_ts_geno_confirmed'),
+  'Nouveau-ne':           t('anim_ts_newborn'),
+  'A sevrer':             t('anim_ts_wean'),
+  'ID a attribuer':       t('anim_ts_id_needed'),
+  'Sevre':                t('anim_ts_weaned'),
+  'A genotyper':          t('anim_ts_geno_needed'),
+  'Genotypage en cours':  t('anim_ts_geno_progress'),
+  'Genotype confirme':    t('anim_ts_geno_confirmed'),
   'Disponible':           t('anim_ts_available'),
-  'Réservé':              t('anim_ts_reserved'),
-  'En expérience':        t('anim_ts_experiment'),
-  'Suivi terminé':        t('anim_ts_done'),
+  'Reserve':              t('anim_ts_reserved'),
+  'En experience':        t('anim_ts_experiment'),
+  'Suivi termine':        t('anim_ts_done'),
 }))
 
 function barColor(label: string) {
   const m: Record<string, string> = {
     'Vivant': 'var(--green)', 'Euthanasié': 'var(--red)', 'Décédé': 'var(--grey)',
-    'Transféré': 'var(--cyan)', 'Disponible': 'var(--green)', 'En expérience': 'var(--cyan)',
-    'À sevrer': 'var(--yellow)', 'À génotyper': 'var(--orange)'
+    'Transféré': 'var(--cyan)', 'Disponible': 'var(--green)', 'En experience': 'var(--cyan)',
+    'A sevrer': 'var(--yellow)', 'A genotyper': 'var(--orange)'
   }
   return m[label] || 'var(--border2)'
+}
+
+const SPECIES_MAP = computed<Record<string, string>>(() => ({
+  'Souris': t('anim_sp_souris'),
+  'Rat': t('anim_sp_rat'),
+  'Zebrafish': t('anim_sp_zebrafish'),
+  'Lapin': t('anim_sp_lapin'),
+  'Cobaye': t('anim_sp_cobaye'),
+  'Autre': t('anim_sp_other'),
+}))
+
+function exportStatsCSV() {
+  if (!props.stats) return
+  const rows: (string | number)[][] = [
+    ['Métrique', 'Valeur'],
+    ['Total', props.stats.total],
+    ['Vivants', props.stats.vivants],
+    ['Euthanasiés', props.stats.euthanasies],
+    ['Décédés', props.stats.decedes],
+    ['Transférés', props.stats.transferes],
+    ['En experience', props.stats.en_experience],
+    ['A sevrer', props.stats.a_sevrer],
+    ['A genotyper', props.stats.a_genotyper],
+    ['Notes critiques actives', props.stats.notes_critiques_actives],
+    ['Accouplements actifs', props.stats.active_matings],
+    ['Cohortes actives', props.stats.active_cohorts],
+    ...Object.entries(props.stats.by_species || {}).map(([k, v]) => [`Espèce: ${k}`, v]),
+  ]
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `animaux_stats_${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
 }
 </script>
 
 <template>
+<div class="stats-toolbar">
+  <button class="btn btn-sm btn-ghost" @click="$emit('refresh')">🔄 {{ t('anim_stats_refresh') }}</button>
+  <button class="btn btn-sm btn-ghost" :disabled="!props.stats" @click="exportStatsCSV">📊 {{ t('anim_stats_export_csv') }}</button>
+</div>
 <div class="stats-view">
   <div v-if="loading" class="loading-state">{{ t('anim_stats_loading') }}</div>
   <div v-else-if="!stats" class="empty-inline">{{ t('anim_stats_empty') }}</div>
@@ -77,6 +118,18 @@ function barColor(label: string) {
       <div class="kpi-card">
         <div class="kpi-value">{{ stats.active_matings }}</div>
         <div class="kpi-label">{{ t('anim_stats_matings') }}</div>
+      </div>
+      <div class="kpi-card kpi-red">
+        <div class="kpi-value">{{ stats.euthanasies }}</div>
+        <div class="kpi-label">{{ t('anim_stats_euthanised') }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">{{ stats.decedes }}</div>
+        <div class="kpi-label">{{ t('anim_stats_dead') }}</div>
+      </div>
+      <div class="kpi-card kpi-cyan">
+        <div class="kpi-value">{{ stats.active_cohorts }}</div>
+        <div class="kpi-label">{{ t('anim_stats_cohorts') }}</div>
       </div>
     </div>
 
@@ -133,6 +186,19 @@ function barColor(label: string) {
           </div>
         </div>
       </div>
+
+      <div v-if="stats.by_species && Object.keys(stats.by_species).length" class="chart-card">
+        <div class="chart-title">{{ t('anim_stats_by_species') }}</div>
+        <div class="bars">
+          <div v-for="[k, v] in Object.entries(stats.by_species)" :key="k" class="bar-row">
+            <div class="bar-label">{{ SPECIES_MAP[k] ?? k }}</div>
+            <div class="bar-track">
+              <div class="bar-fill" :style="{ width: pct(v, stats.total)+'%' }"></div>
+            </div>
+            <div class="bar-count">{{ v }}</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -159,4 +225,5 @@ function barColor(label: string) {
 .bar-track { background:var(--surface2); border-radius:4px; height:8px; overflow:hidden }
 .bar-fill { height:100%; border-radius:4px; background:var(--cyan); transition:width .5s ease }
 .bar-count { font-size:12px; color:var(--text2); text-align:right }
+.stats-toolbar { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 16px; }
 </style>

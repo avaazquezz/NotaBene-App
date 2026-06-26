@@ -44,6 +44,20 @@ export const useExperimentsStore = defineStore('experiments', () => {
 
   async function addComment(eid: string, text: string) { const c = await getApi()<Comment>(`/api/experiments/${eid}/comments`,{method:'POST',body:{text}}); if(activeExperiment.value?.id===eid) { if(!activeExperiment.value.comments) activeExperiment.value.comments=[]; activeExperiment.value.comments.push(c) } return c }
   async function deleteComment(eid: string, cid: string) { await getApi()(`/api/experiments/${eid}/comments/${cid}`,{method:'DELETE'}); if(activeExperiment.value?.id===eid && activeExperiment.value.comments) activeExperiment.value.comments=activeExperiment.value.comments.filter(c=>c.id!==cid) }
+  async function markAllCommentsRead(expId: string): Promise<void> {
+    const api = getApi()
+    await api(`/api/experiments/${expId}/comments/read-all`, { method: 'POST' })
+    // Update local state: add currentUserId to read_by of all comments
+    if (activeExperiment.value?.id === expId && activeExperiment.value.comments) {
+      const userId = useAuthStore().user?.id
+      if (userId) {
+        activeExperiment.value.comments = activeExperiment.value.comments.map(c => ({
+          ...c,
+          read_by: c.read_by ? (c.read_by.includes(userId) ? c.read_by : [...c.read_by, userId]) : [userId]
+        }))
+      }
+    }
+  }
 
   async function updateProducts(eid: string, products: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/products`,{method:'PUT',body:{products}}); if(activeExperiment.value?.id===eid) activeExperiment.value.products_used=r.products_used }
   async function updateAnimalsUsed(eid: string, animals: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/animals`,{method:'PUT',body:{animals}}); if(activeExperiment.value?.id===eid) activeExperiment.value.animals_used=r.animals_used }
@@ -116,7 +130,7 @@ export const useExperimentsStore = defineStore('experiments', () => {
     fetchExperiments, createExperiment, updateExperiment, deleteExperiment, changeStatus,
     fetchExperiment, addStep, toggleStep, deleteStep, updateStep,
     fetchNotes, addNote, deleteNote, updateNote,
-    addComment, deleteComment, updateProducts, updateAnimalsUsed, updateFigures,
+    addComment, deleteComment, markAllCommentsRead, updateProducts, updateAnimalsUsed, updateFigures,
     uploadFile, deleteFile,
     handleWsEvent, clearActiveExperiment,
     moveExperiment,

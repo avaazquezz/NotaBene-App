@@ -1,14 +1,16 @@
 <!-- ─────────────────────────────────────────────────────────────────────────────
-  ExpChat — Real-time discussion (comments with @mentions)
+  ExpChat — Real-time discussion (comments with @mentions + read/unread)
+  Ola 4: team members from store, @All mention, read/unread indicators
 ────────────────────────────────────────────────────────────────────────────── -->
 <template>
   <div class="chat-container">
     <div class="chat-messages" ref="chatContainer">
-      <div v-for="(c, i) in comments" :key="i" class="chat-msg">
+      <div v-for="(c, i) in comments.filter(Boolean)" :key="c.cid || i" class="chat-msg" :class="{ 'chat-msg--unread': isUnread(c) }">
         <div class="chat-msg-header">
           <span class="chat-author">{{ c.author }}</span>
+          <span v-if="isUnread(c)" class="unread-dot" :title="t('exp_chat_unread')">●</span>
           <span class="chat-time">{{ formatTime(c.time) }}</span>
-          <button class="chat-delete" @click="emit('delete', c.id)" :title="t('general_delete')">✕</button>
+          <button class="chat-delete" @click="emit('delete', c.cid || c.id || '')" :title="t('general_delete')">✕</button>
         </div>
         <div class="chat-text" v-html="renderMentions(c.text)"></div>
       </div>
@@ -19,7 +21,10 @@
 
     <div class="chat-input-area">
       <!-- @mention dropdown -->
-      <div v-if="mentionOpen" class="mention-dropdown">
+      <div v-if="mentionOpen && (filteredMembers.length > 0 || showAllOption)" class="mention-dropdown">
+        <div v-if="showAllOption" class="mention-item mention-item--all" @click="insertMention('All')">
+          @All — {{ t('exp_chat_all') }}
+        </div>
         <div
           v-for="m in filteredMembers"
           :key="m.id"
@@ -46,6 +51,7 @@
 
 <script setup lang="ts">
 import type { Comment } from '~/types'
+
 const { t } = useI18n()
 
 const props = defineProps<{
@@ -63,8 +69,12 @@ const mentionOpen = ref(false)
 const mentionSearch = ref('')
 const chatContainer = ref<HTMLElement | null>(null)
 
-// In a real app, fetch team members from a team store
-const teamMembers = ref<{ id: string; name: string }[]>([])
+const teamStore = useTeamStore()
+const authStore = useAuthStore()
+const store = useExperimentsStore()
+const currentUserId = computed(() => authStore.user?.id || '')
+
+const teamMembers = computed(() => teamStore.members.map(m => ({ id: m.id, name: m.name })))
 
 const filteredMembers = computed(() => {
   if (!mentionSearch.value) return teamMembers.value
@@ -73,6 +83,14 @@ const filteredMembers = computed(() => {
   )
 })
 
+const showAllOption = computed(() =>
+  !mentionSearch.value || 'all'.includes(mentionSearch.value.toLowerCase())
+)
+
+function isUnread(c: Comment): boolean {
+  return !!c.uid && c.uid !== currentUserId.value && !c.read_by?.includes(currentUserId.value)
+}
+
 // ── Auto-scroll ──────────────────────────────────────────────────────────────
 watch(() => props.comments.length, () => {
   nextTick(() => {
@@ -80,12 +98,22 @@ watch(() => props.comments.length, () => {
       chatContainer.value.scrollTop = chatContainer.value.scrollHeight
     }
   })
+}, { immediate: false })
+
+onMounted(() => {
+  if (props.comments.length > 0) {
+    store.markAllCommentsRead(props.expId).catch(() => {})
+  }
+  nextTick(() => {
+    if (chatContainer.value) chatContainer.value.scrollTop = chatContainer.value.scrollHeight
+  })
 })
 
 // ── @mention handling ────────────────────────────────────────────────────────
 function onTyping() {
   const text = message.value
-  const cursorPos = (document.querySelector('.chat-input-area textarea') as HTMLTextAreaElement)?.selectionStart || text.length
+  const textarea = document.querySelector('.chat-input-area textarea') as HTMLTextAreaElement
+  const cursorPos = textarea?.selectionStart || text.length
 
   // Find @ before cursor
   const beforeCursor = text.substring(0, cursorPos)
@@ -132,10 +160,9 @@ function newline() {
 
 // ── Render mentions ──────────────────────────────────────────────────────────
 function renderMentions(text: string) {
-  return text.replace(
-    /@(\w+)/g,
-    '<span style="color:var(--cyan);font-weight:600">@$1</span>'
-  )
+  return text
+    .replace(/@All\b/g, '<span class="mention-all">@All</span>')
+    .replace(/@(\w+)/g, '<span class="mention-user">@$1</span>')
 }
 
 function formatTime(d: string) {
@@ -156,9 +183,18 @@ function formatTime(d: string) {
 .chat-msg {
   padding: 8px 12px; background: rgba(0,0,0,.2); border-radius: 8px;
 }
+.chat-msg--unread {
+  border-left: 3px solid var(--cyan);
+  padding-left: 9px;
+}
 .chat-msg-header { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .chat-author { font-weight: 700; font-size: 12px; }
 .chat-time { font-size: 10px; color: var(--muted); }
+.unread-dot {
+  color: var(--cyan);
+  font-size: 8px;
+  line-height: 1;
+}
 .chat-delete {
   margin-left: auto; background: none; border: none; cursor: pointer;
   color: var(--muted); font-size: 10px; padding: 1px 4px; border-radius: 3px;
@@ -186,4 +222,17 @@ function formatTime(d: string) {
   padding: 8px 14px; cursor: pointer; font-size: 13px; color: var(--text);
 }
 .mention-item:hover { background: var(--cyan-dim); }
+.mention-item--all {
+  color: var(--orange, #f97316);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.mention-all {
+  color: var(--orange, #f97316);
+  font-weight: 700;
+}
+.mention-user {
+  color: var(--cyan);
+  font-weight: 600;
+}
 </style>

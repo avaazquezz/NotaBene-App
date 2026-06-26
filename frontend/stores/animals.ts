@@ -216,9 +216,28 @@ export const useAnimalsStore = defineStore('animals', () => {
     await getApi()(`/api/cohorts/${cohortId}/animals/${animalId}`, { method: 'DELETE' })
   }
 
+  // ── Animal Comments ────────────────────────────────────────────────────────
+  async function fetchAnimalComments(animalId: string) {
+    return await getApi()<Array<{
+      id: string; animal_id: string; text: string
+      created_by: string | null; created_at: string; read_by: string[]
+    }>>(`/api/animals/${animalId}/comments`)
+  }
+
+  async function addAnimalComment(animalId: string, text: string) {
+    return await getApi()<{
+      id: string; animal_id: string; text: string
+      created_by: string | null; created_at: string; read_by: string[]
+    }>(`/api/animals/${animalId}/comments`, { method: 'POST', body: { text } })
+  }
+
+  async function deleteAnimalComment(animalId: string, commentId: string) {
+    await getApi()(`/api/animals/${animalId}/comments/${commentId}`, { method: 'DELETE' })
+  }
+
   function isWeaningOverdue(a: Animal): boolean {
     if (!a.birth_date || a.status !== 'Vivant') return false
-    if (['Sevré', 'Disponible', 'Suivi terminé'].includes(a.tracking_status)) return false
+    if (['Sevre', 'Disponible', 'Suivi termine'].includes(a.tracking_status)) return false
     const days = Math.floor((Date.now() - new Date(a.birth_date).getTime()) / 86400000)
     return days >= 21
   }
@@ -234,6 +253,7 @@ export const useAnimalsStore = defineStore('animals', () => {
     fetchMatings, createMating, updateMating, deleteMating,
     fetchLitters, createLitter, updateLitter, deleteLitter, fetchLitter,
     fetchCohorts, createCohort, updateCohort, deleteCohort, fetchCohort,
-    addAnimalsToCohort, removeAnimalFromCohort, isWeaningOverdue
+    addAnimalsToCohort, removeAnimalFromCohort, isWeaningOverdue,
+    fetchAnimalComments, addAnimalComment, deleteAnimalComment,
   }
 })
