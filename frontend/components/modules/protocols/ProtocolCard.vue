@@ -11,10 +11,11 @@ const emit = defineEmits<{
 }>()
 
 const store = useProtocolsStore()
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { fmtDate } = useI18nDate()
 
 function formatDate(d: string) {
-  return new Date(d).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-US', { day: '2-digit', month: 'short', year: 'numeric' })
+  return fmtDate(d)
 }
 
 function categoryColor(cat: string | null): string {

@@ -480,4 +480,21 @@ function openConfirm(action: 'leave' | 'disband') {
   color: var(--muted);
   margin: 0;
 }
+
+@media (max-width: 640px) {
+  .tv-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tv-actions { width: 100%; }
+  .code-box { min-width: unset; width: 100%; }
+  .code-value-row { flex-direction: column; gap: 8px; }
+  .code-value-row code { font-size: 18px; letter-spacing: 0.15em; }
+  .code-copy-btn { width: 100%; justify-content: center; }
+  .tv-grid { grid-template-columns: 1fr; }
+  .tv-card-actions { flex-direction: column; }
+  .tv-card-actions .btn { width: 100%; justify-content: center; }
+  .danger-actions { flex-direction: column; }
+  .danger-actions .btn { width: 100%; }
+}
 </style>

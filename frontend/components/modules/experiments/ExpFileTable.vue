@@ -3,10 +3,17 @@
 ────────────────────────────────────────────────────────────────────────────── -->
 <template>
   <div>
-    <!-- Upload zone -->
-    <label class="upload-zone">
+    <!-- Upload zone with drag & drop -->
+    <label
+      class="upload-zone"
+      :class="{ 'upload-zone--drag': isDragging }"
+      @dragover.prevent="isDragging = true"
+      @dragenter.prevent="isDragging = true"
+      @dragleave.prevent="isDragging = false"
+      @drop.prevent="onDrop"
+    >
       <input type="file" multiple hidden @change="onFilesSelected" />
-      <span>{{ t('exp_upload_hint') }}</span>
+      <span>{{ isDragging ? t('exp_drop_now') : t('exp_upload_hint') }}</span>
       <small style="color:var(--muted)">xlsx, xls, docx, doc, pdf, png, jpg, jpeg, csv, txt</small>
     </label>
 
@@ -84,11 +91,22 @@ const CATEGORIES = [
 ]
 
 const previewFile = ref<ExpFile | null>(null)
+const isDragging = ref(false)
 
 function onFilesSelected(e: Event) {
   const input = e.target as HTMLInputElement
   if (input.files) {
     for (const file of Array.from(input.files)) {
+      emit('upload', file)
+    }
+  }
+}
+
+function onDrop(e: DragEvent) {
+  isDragging.value = false
+  const files = e.dataTransfer?.files
+  if (files) {
+    for (const file of Array.from(files)) {
       emit('upload', file)
     }
   }
@@ -130,6 +148,10 @@ function formatDate(d: string | undefined) {
   cursor: pointer; color: var(--muted); transition: .15s; margin-bottom: 16px; gap: 6px;
 }
 .upload-zone:hover { border-color: var(--cyan); color: var(--cyan); }
+.upload-zone--drag {
+  border-color: var(--cyan); color: var(--cyan);
+  background: var(--cyan-dim); transform: scale(1.01);
+}
 
 .inline-select {
   padding: 4px 6px; border: 1.5px solid var(--border); border-radius: 4px;

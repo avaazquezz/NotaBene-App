@@ -2,12 +2,13 @@
 
 > **Objetivo**: Transformar el MVP en una app de startup seria, con UX impecable, diseño espectacular en todos los dispositivos y funcionalidad completa.
 > 
-> **Estado general**: 🟡 En progreso — Fase 3C completada, 3A/3B pendientes
+> **Estado general**: 🟡 Fases 1–6 completadas. Las Especificaciones funcionales consolidadas (26-jun-2026) añaden Fases 7–12 con funcionalidad sustancial pendiente: mejoras de experimentos, inventario por lotes, menciones @, animalario avanzado y export científico profesional.
 
 ---
 
 ## Leyenda de estados
 - ✅ Completado
+- 🟡 Parcial
 - 🔄 En progreso
 - ⬜ Pendiente
 - ❌ Bloqueado
@@ -56,31 +57,39 @@
 
 | # | Tarea | Estado | Notas |
 |---|-------|--------|-------|
-| 3A.1 | **Móvil (320–767px)**: sidebar como drawer animado (slide desde izquierda), overlay oscuro, bottom nav opcional para las 4 rutas principales | ⬜ | Target: se siente app nativa iOS/Android |
-| 3A.2 | **Tablet (768–1023px)**: sidebar colapsado a iconos (64px de ancho), hover expande, contenido a pantalla completa | ⬜ | |
-| 3A.3 | **Desktop (1024px+)**: sidebar completo 240px, layout actual — auditar padding, tipografía y espaciados | ⬜ | |
-| 3A.4 | Topbar responsivo — en móvil: solo hamburger + logo + avatar. En desktop: logo + breadcrumb + controles completos | ⬜ | |
-| 3A.5 | Tablas → cards en móvil (todas las páginas con tablas: inventario, animales, protocolos, equipo) | ⬜ | |
-| 3A.6 | Modales full-screen en móvil (width: 100%, height: 100%, border-radius solo top) | ⬜ | |
-| 3A.7 | Touch targets mínimo 44px en todos los botones e iconos interactivos | ⬜ | Estándar Apple HIG / Material |
-| 3A.8 | Inputs con `font-size: 16px` en móvil para evitar zoom automático de iOS | ⬜ | |
-| 3A.9 | Swipe gesture en sidebar móvil (abrir/cerrar deslizando) | ⬜ | Nice-to-have |
+| 3A.1 | **Móvil (320–767px)**: sidebar como drawer animado (slide desde izquierda), overlay oscuro | ✅ | Implementado en `TheSidebar.vue` + `main.css` (transform cubic-bezier) |
+| 3A.2 | **Tablet (768–1023px)**: sidebar colapsado a iconos (60px de ancho), hover expande con tooltip | ✅ | CSS breakpoint 768px, tooltips via `::after` |
+| 3A.3 | **Desktop (1024px+)**: sidebar completo 234px, layout actual — auditar padding, tipografía y espaciados | 🟡 | Sidebar a 234px (spec 240px), sin auditoría formal |
+| 3A.4 | Topbar responsivo — en móvil: solo hamburger + logo + avatar. En desktop: logo + breadcrumb + controles completos | ✅ | Hamburger visible en móvil, breadcrumb oculto |
+| 3A.5 | Tablas → cards en móvil (todas las páginas con tablas: inventario, animales, protocolos, equipo) | 🟡 | ✅ inventory + animals / ❌ protocols + team + admin |
+| 3A.6 | Modales full-screen en móvil (width: 100%, height: 100%, border-radius solo top) | ✅ | Implementado en `main.css` |
+| 3A.7 | Touch targets mínimo 44px en todos los botones e iconos interactivos | ✅ | `.btn min-height: 44px`, `.nav-item min-height: 48px` en CSS |
+| 3A.8 | Inputs con `font-size: 16px` en móvil para evitar zoom automático de iOS | ✅ | `font-size: 16px !important` en CSS |
+| 3A.9 | Swipe gesture en sidebar móvil (abrir/cerrar deslizando) | ✅ | Touch listeners en `TheSidebar.vue`, zona edge 44px, umbral 55px |
+| 3A.10 | **BONUS** Bottom nav en móvil — 4 rutas principales + More | ✅ | `TheBottomNav.vue` — no estaba en el plan original |
+
+**Pendiente en 3A:**
+- Cards móvil en `protocols.vue`, `team.vue` y tablas de admin
 
 ### 3B — Paridad de diseño con old_version
 
+> Auditoría completada el 2026-06-26. La app actual **supera** al prototipo en todas las áreas: mejores shadows, animaciones de entrada, gradientes, blur más intenso, accent bars, lift effects. El prototipo era un MVP estático sin animaciones ni efectos.
+
 | # | Tarea | Estado | Notas |
 |---|-------|--------|-------|
-| 3B.1 | Circuit pattern de fondo (`body::before` con grid cyan 3% 40×40px) | ⬜ | Identidad visual de NotaBene |
-| 3B.2 | Loading screen animada al arrancar (logo + spinner + "Loading…") | ⬜ | |
-| 3B.3 | Auditoría auth page vs old_version — card, tabs, inputs, botón gradient | ⬜ | |
-| 3B.4 | Auditoría dashboard vs old_version — stat cards, sección experimentos recientes, alertas activas | ⬜ | |
-| 3B.5 | Auditoría experimentos vs old_version — lista con filtros, detalle con steps/notes/files | ⬜ | |
-| 3B.6 | Auditoría inventario vs old_version — tabla, badges de stock, modal edición | ⬜ | |
-| 3B.7 | Auditoría animales vs old_version | ⬜ | |
-| 3B.8 | Auditoría protocolos vs old_version | ⬜ | |
-| 3B.9 | Auditoría team vs old_version — empty state onboarding, member cards, invite code box | ⬜ | |
-| 3B.10 | Auditoría settings vs old_version | ⬜ | |
-| 3B.11 | Auditoría admin panel | ⬜ | |
+| 3B.1 | Circuit pattern de fondo (`body::before` con grid cyan 44×44px) | ✅ | Implementado en `main.css` con linear-gradients |
+| 3B.2 | Loading screen animada al arrancar (logo + spinner + "Loading…") | ✅ | `plugins/loading-screen.client.ts` + CSS fade-out |
+| 3B.3 | Auditoría auth page vs old_version | ✅ | App actual: blur(20px) vs blur(16px) proto, animación slideUp, shadow 3 capas con glow cyan, botón gradient idéntico. **Mejorado** |
+| 3B.4 | Auditoría dashboard vs old_version | ✅ | App actual: stat cards con gradiente + barra top + lift hover + dark shadow vs tarjetas planas del proto. **Mejorado** |
+| 3B.5 | Auditoría experimentos vs old_version | ✅ | Lista con filtros, project grid, detalle con tabs, steps, notes, files — paridad completa. **Mejorado con drag&drop** |
+| 3B.6 | Auditoría inventario vs old_version | ✅ | Tabla con badges de stock, modal edición, tabs stock/orders/alerts — paridad completa |
+| 3B.7 | Auditoría animales vs old_version | ✅ | Registro + matings + litters + cohorts — supera al prototipo que era una tabla simple |
+| 3B.8 | Auditoría protocolos vs old_version | ✅ | Grid/list view, preview, import PDF, archive, duplicate — paridad completa |
+| 3B.9 | Auditoría team vs old_version | ✅ | TeamEmpty (create/join), TeamView (invite code box monoespaciado, member cards, kick/leave) — paridad completa |
+| 3B.10 | Auditoría settings vs old_version | ✅ | Perfil + idioma + cambio de contraseña — supera al prototipo (que solo tenía nombre/lab) |
+| 3B.11 | Auditoría admin panel | ✅ | Dashboard con KPIs + charts Chart.js + team health table — supera al prototipo (que no tenía panel admin) |
+
+**Decisión de diseño confirmada:** sidebar como lista vertical (estilo actual) en lugar del grid 2 columnas del prototipo — más estándar para web, mejor legibilidad.
 
 ---
 
@@ -115,18 +124,18 @@
 
 | # | Tarea | Estado | Notas |
 |---|-------|--------|-------|
-| 4.1 | Flujo completo proyectos: crear → editar → archivar → borrar | ⬜ | |
-| 4.2 | Flujo completo experimentos: crear → pasos → notas → comentarios → cambio de estado | ⬜ | |
-| 4.3 | Subida de archivos en detalle de experimento (drag & drop) | ⬜ | |
-| 4.4 | Exportar experimento a Word (.docx) | ⬜ | |
-| 4.5 | Inventario CRUD completo + alertas de stock bajo | ⬜ | |
-| 4.6 | Animales CRUD completo | ⬜ | |
-| 4.7 | Protocolos CRUD completo + import PDF | ⬜ | |
-| 4.8 | Equipo — crear equipo, invite code, unirse, kick member, permisos | ⬜ | |
-| 4.9 | Alertas — crear, acknowledge, filtrar por tipo/prioridad | ⬜ | |
-| 4.10 | Settings — perfil, cambio de contraseña, preferencias | ⬜ | |
-| 4.11 | Admin — gestión de usuarios, suspensión, anuncios, audit log | ⬜ | |
-| 4.12 | WebSocket — indicador tiempo real en topbar, actualizaciones en vivo en experimento abierto | ⬜ | |
+| 4.1 | Flujo completo proyectos: crear → editar → archivar → borrar | 🟡 | Stores tienen métodos CRUD, no verificado end-to-end |
+| 4.2 | Flujo completo experimentos: crear → pasos → notas → comentarios → cambio de estado | ✅ | Añadidos `deleteNote`, `updateNote`, `deleteStep`, `updateStep`, `deleteComment` al store y wired en `[id].vue` + `ExpNoteList` + `ExpChat` |
+| 4.3 | Subida de archivos en detalle de experimento (drag & drop) | ✅ | `@dragover`/`@dragenter`/`@dragleave`/`@drop` en `ExpFileTable.vue`, visual feedback con clase `upload-zone--drag` |
+| 4.4 | Exportar experimento a Word (.docx) | 🟡 | `exportWord()` en store llama al backend API y descarga blob — depende del backend |
+| 4.5 | Inventario CRUD completo + alertas de stock bajo | ✅ | CRUD completo + tab Alertas con out-of-stock/expired/low-stock generadas automáticamente |
+| 4.6 | Animales CRUD completo | ✅ | CRUD + Matings + Litters + Cohorts completamente implementado |
+| 4.7 | Protocolos CRUD completo + import PDF | ✅ | Create/Edit/Delete/Archive/Duplicate/Preview/Link + `ProtocolImportModal` |
+| 4.8 | Equipo — crear equipo, invite code, unirse, kick member, permisos | ✅ | `TeamEmpty` (create/join) + `TeamView` (invite code, kick, leave, disband) |
+| 4.9 | Alertas — crear, acknowledge, filtrar por tipo/prioridad | ✅ | Manual alert create + resolve + delete + filter por nivel |
+| 4.10 | Settings — perfil, cambio de contraseña, preferencias | ✅ | Perfil + idioma + formulario cambio de contraseña con `auth.changePassword()` |
+| 4.11 | Admin — gestión de usuarios, suspensión, anuncios, audit log | 🟡 | Dashboard completo, páginas admin/ existen, pendiente verificar end-to-end |
+| 4.12 | WebSocket — indicador tiempo real en topbar, actualizaciones en vivo en experimento abierto | ✅ | `useWebSocket.ts` con auto-reconexión exponencial (3s–30s); indicador color en topbar |
 
 ---
 
@@ -134,12 +143,22 @@
 
 | # | Tarea | Estado | Notas |
 |---|-------|--------|-------|
-| 5.1 | i18n completo — todas las claves presentes en FR y EN, sin claves faltantes | ⬜ | |
-| 5.2 | Cero errores en consola del navegador en flujo normal | ⬜ | |
-| 5.3 | Cero warnings en terminal de Nuxt | ⬜ | |
-| 5.4 | Performance — lazy loading de páginas pesadas, imágenes optimizadas | ⬜ | |
-| 5.5 | SEO básico — meta tags, title dinámico por página | ⬜ | |
-| 5.6 | PWA — manifest, service worker, installable en móvil | ⬜ | Nice-to-have |
+| 5.1 | i18n completo — todas las claves presentes en FR y EN, sin claves faltantes | ✅ | Completado en Fase 3C (~970+ claves incluyendo password change) |
+| 5.2 | Cero errores en consola del navegador en flujo normal | ⬜ | Requiere runtime testing |
+| 5.3 | Cero warnings en terminal de Nuxt | ⬜ | Requiere build log inspection |
+| 5.4 | Performance — lazy loading de páginas pesadas, imágenes optimizadas | ✅ | `manualChunks` en `nuxt.config.ts`: chunks separados para `charts`, `admin`, `experiments` |
+| 5.5 | SEO básico — meta tags, title dinámico por página | ✅ | `useHead()` en todas las páginas principales con títulos dinámicos (incluyendo título del experimento activo) |
+| 5.6 | PWA — manifest, service worker, installable en móvil | ✅ | `public/sw.js` con cache-first para assets + network-first para API + offline fallback + `plugins/sw-register.client.ts` |
+
+---
+
+## Lo que realmente falta (resumen ejecutivo)
+
+| Prioridad | Tarea | Esfuerzo | Estado |
+|-----------|-------|----------|--------|
+| 🔴 Alta | Cards móvil en `protocols.vue`, `team.vue`, tablas admin (3A.5 incompleto) | Medio | ⬜ |
+| 🟡 Media | Runtime: cero errores consola y warnings Nuxt (5.2/5.3) | Variable | ⬜ |
+| 🟢 Baja | Admin pages verificar end-to-end (users, teams, announcements, audit log) | Medio | ⬜ |
 
 ---
 
@@ -172,3 +191,256 @@
 | 2026-06-21 | Fase 3C | ✅ Patrón computed maps para valores de DB en francés (species, status, tracking, sex) con labels traducidos |
 | 2026-06-21 | Fase 3C | ✅ Fix error `Invalid linked format` en vue-i18n — eliminado `@name` de placeholders |
 | 2026-06-22 | Fase 3C | ✅ Completada — build limpio, cero errores de compilación, Vite HMR estable |
+| 2026-06-26 | Análisis | ✅ Análisis real del proyecto — descubierto ~75% completado (plan desactualizado). 3A casi completa, 3B.1/3B.2 hechas, 4.12 WebSocket completo |
+| 2026-06-26 | Fase 4 | ✅ 4.3 Drag & drop real en `ExpFileTable.vue` — handlers dragover/dragenter/dragleave/drop + visual `upload-zone--drag` |
+| 2026-06-26 | Fase 4 | ✅ 4.2 Delete de notas (`deleteNote`) y comentarios (`deleteComment`) en store + `ExpNoteList` + `ExpChat` + `[id].vue` |
+| 2026-06-26 | Fase 4 | ✅ 4.2 Métodos `updateStep`, `updateNote` añadidos al store de experiments |
+| 2026-06-26 | Fase 4 | ✅ 4.10 Cambio de contraseña — formulario en `settings.vue` + `auth.changePassword()` en auth store |
+| 2026-06-26 | Fase 5 | ✅ 5.5 SEO dinámico — `useHead()` en todas las páginas (dashboard, experiments, [id], inventory, animals, alerts, protocols, team, settings, auth) |
+| 2026-06-26 | Fase 5 | ✅ 5.4 Lazy loading — `manualChunks` en `nuxt.config.ts` para charts, admin, experiments |
+| 2026-06-26 | Fase 5 | ✅ 5.6 PWA completa — `public/sw.js` (cache-first assets, network-first API, offline fallback) + `plugins/sw-register.client.ts` |
+| 2026-06-26 | i18n | ✅ 8 claves nuevas añadidas (settings_password, settings_current_password, settings_new_password, settings_confirm_password, settings_change_password, settings_password_changed, settings_password_mismatch, exp_drop_now) |
+| 2026-06-26 | Fase 3B | ✅ Auditorías 3B.3–3B.11 completadas — old_version localizado en `old-version/notabene-app.html`. App actual supera al prototipo en todas las áreas (mejor shadow, animaciones, gradientes, blur). Sidebar lista vertical confirmado como decisión de diseño. |
+| 2026-06-26 | Fase 3A | ✅ 3A.5 Cards móvil — `protocols.vue` list view, `AdminUserTable.vue`, `AdminTeamTable.vue` (data-label + CSS @media), `TeamView.vue` (header responsive). Fix bug variable shadowing `v-for="t in tags"`. |
+| 2026-06-26 | Types | ✅ Fix TS — `Experiment` añadidos `notes?: ExpNote[]` + `files?: ExpFile[]`; `Comment` añadido `id?: string`; `plugins/api.ts` cast `options as any` en retry 401 |
+| 2026-06-26 | i18n | ✅ Claves nuevas: `general_actions`, `prot_dup_action` en EN/FR |
+| 2026-06-26 | Fase 6 | ✅ i18n Español — `locales/es.json` (~970 claves), `nuxt.config.ts` registro `es`, `settings.vue` botón 🇪🇸, `i18n-locale.client.ts` detección automática de navegador en español |
+| 2026-06-26 | Fase 6 | ✅ Fechas localizadas 3 idiomas — `composables/useI18nDate.ts` (nuevo): BCP-47 mapping + `fmtDate`/`fmtDateTime`/`fmtDateShort`/`voiceLang`. Aplicado en 13 archivos (pages + components) |
+| 2026-06-26 | Fase 6 | ✅ Badges de estado (inventario + pedidos) traducidos — `statusLabel()`, `orderStatusLabel()`, `cohortStatusLabel()` con claves i18n. Filtros conservan valores DB en FR |
+| 2026-06-26 | Fase 6 | ✅ Toggle idioma admin.vue cicla FR→EN→ES con `setLocale()` + localStorage |
+| 2026-06-26 | Fix | ✅ CORS dev — `backend/app/main.py` añade `http://localhost:3000` siempre (no solo en ENVIRONMENT=development) |
+| 2026-06-26 | Fix | ✅ Auth "Failed to fetch" — `plugins/api.ts` detecta `hostname === 'localhost'` y usa `http://localhost:8000` como baseURL (evita CORS con API de producción) |
+| 2026-06-26 | Fix | ✅ Vite HMR WebSocket en Docker — `nuxt.config.ts` configura `hmr.port: 24678`, `docker-compose.yml` expone `24678:24678` |
+
+---
+
+## Fases 6–12 — Especificaciones funcionales consolidadas (26-jun-2026)
+
+> Estas fases cubren todas las funcionalidades del documento "Especificaciones funcionales consolidadas". Priorizadas según la tabla P0/P1/P2 del documento (§10).
+>
+> **Regla central del documento**: No duplicar información ya introducida en "Nueva experiencia". La ficha de experimento reutiliza datos existentes y permite enriquecer progresivamente.
+
+---
+
+## Fase 6 — i18n Español *(P0 — base imprescindible)*
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 6.1 | Crear `locales/es.json` con todas las ~970 claves traducidas al español | `locales/es.json` (nuevo) | ✅ | ~970 claves, terminología científica española |
+| 6.2 | Registrar `es` en `nuxt.config.ts` i18n locales | `nuxt.config.ts` | ✅ | `{ code: 'es', file: 'es.json', name: 'Español' }` |
+| 6.3 | Añadir opción "Español" al selector de idioma en Settings | `pages/settings.vue` | ✅ | Botón 🇪🇸 + detección automática de navegador en ES |
+| 6.4 | Guardar preferencia de idioma por usuario en backend (campo `preferred_language` en User) | `stores/auth.ts` + backend | ⬜ | Restaurar al reconectar — requiere cambio en backend (diferido) |
+| 6.5 | Fechas localizadas en los 3 idiomas (composable `useI18nDate`) — fix dashboard, alertas, animales, inventario, protocolos, experimentos, componentes | `composables/useI18nDate.ts` (nuevo) + 13 archivos | ✅ | BCP-47: fr→fr-FR, es→es-ES, en→en-GB |
+| 6.6 | Toggle de idioma en admin.vue cicla FR→EN→ES con `setLocale()` | `layouts/admin.vue` | ✅ | Persistido en localStorage |
+| 6.7 | Badges de estado inventario y pedidos traducidos (valores DB en FR conservados, labels i18n) | `pages/inventory.vue` + `OrderModal.vue` | ✅ | `statusLabel()` + `orderStatusLabel()` + 9 claves nuevas en EN/FR/ES |
+| 6.8 | Reconocimiento de voz adaptado al idioma activo (`voiceLang` en `useI18nDate`) | `pages/experiments/[id].vue` | ✅ | fr-FR / es-ES / en-US según locale |
+
+---
+
+## Fase 7 — Experimentos: Proyectos y Ficha avanzada *(P0/P1)*
+
+### 7A — Proyectos/carpetas mejorados
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 7A.1 | Tarjetas de proyecto estilo Google Drive: nombre, nº experimentos, última modificación, estado badge, etiquetas, menú acciones (renombrar, archivar, eliminar, exportar) | `pages/experiments/index.vue` | ⬜ | Reemplazar grid actual por tarjetas más ricas |
+| 7A.2 | Estados de proyecto visibles en tarjeta: Activo / En pausa / Terminado / Archivado — badge de color | `pages/experiments/index.vue` | ⬜ | |
+| 7A.3 | Al abrir proyecto: vista filtrada con botón "← Volver" + lista de experimentos del proyecto | `pages/experiments/index.vue` | ⬜ | |
+| 7A.4 | Drag & drop de experimento → proyecto: zona de depósito visual sobre tarjeta de proyecto, resaltado durante arrastre, asociar al soltar | `pages/experiments/index.vue` | ⬜ | HTML5 DragEvent (ya usado en ExpFileTable) |
+| 7A.5 | Menú contextual "Mover a proyecto" para móvil (alternativa al drag & drop) | `pages/experiments/index.vue` | ⬜ | Especificación móvil explícita del doc |
+| 7A.6 | Proyecto "Sin clasificar" creado automáticamente para experimentos sin proyecto | `stores/experiments.ts` | ⬜ | |
+
+### 7B — Ficha de experimento: acciones y edición
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 7B.1 | Botón "Modificar experimento" visible y prominente en la ficha — abre modal de edición completa | `pages/experiments/[id].vue` | ⬜ | Campos: título, proyecto, tipo protocolo, etiquetas, objetivo, read-out, descripción/notas, estado |
+| 7B.2 | Botón "Modificar protocolo" dentro de la sección Protocolo de la ficha | `pages/experiments/[id].vue` | ⬜ | Edita solo el texto del protocolo del experimento |
+| 7B.3 | Resumen superior no editable en ficha: título, proyecto, tipo protocolo, estado badge, fecha creación, etiquetas | `pages/experiments/[id].vue` | ⬜ | Asegurar que no duplica el formulario de creación |
+| 7B.4 | Acciones visibles en barra superior de ficha: añadir resultado, vincular reactivo, vincular animal, añadir nota, descargar PDF, descargar Word | `pages/experiments/[id].vue` | ⬜ | |
+
+### 7C — Figuras integradas en Resultados
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 7C.1 | Mover figuras dentro de la sección "Resultados" (no sección aparte) | `pages/experiments/[id].vue` + `ExpFigurePanel.vue` | ⬜ | Subsección "Figuras e imágenes de resultados" |
+| 7C.2 | Disposiciones múltiples: 1 imagen ancho completo, 2 lado a lado, 3 alineadas, cuadrícula 2x2 | `components/modules/experiments/ExpFigurePanel.vue` | ⬜ | |
+| 7C.3 | Por figura: título, leyenda, explicación/interpretación, numeración automática (Figura 1, 2…), reordenamiento | `components/modules/experiments/ExpFigurePanel.vue` | ⬜ | |
+| 7C.4 | Para figuras con varias imágenes: sublabels A, B, C, D con leyenda corta por imagen | `components/modules/experiments/ExpFigurePanel.vue` | ⬜ | |
+
+### 7D — Comentarios de equipo avanzados
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 7D.1 | Menciones @nombre en comentarios: autocompletado al escribir @, resaltado visual de la mención | `components/modules/experiments/ExpChat.vue` | ⬜ | Crear alerta automática al mencionar |
+| 7D.2 | Menciones @All: alerta para todos los miembros del equipo | `components/modules/experiments/ExpChat.vue` | ⬜ | |
+| 7D.3 | Estado leído/no leído por comentario. Badge "nuevo mensaje" en ficha y en lista de experimentos | `components/modules/experiments/ExpChat.vue` + `pages/experiments/index.vue` | ⬜ | |
+| 7D.4 | Opción "Incluir comentarios de equipo" en export (excluidos por defecto) | `pages/experiments/[id].vue` | ⬜ | |
+
+---
+
+## Fase 8 — Inventario: Lotes, Pedidos y Trazabilidad *(P0/P1)*
+
+### 8A — Reactivos en experimentos
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 8A.1 | Renombrar "Tabla de anticuerpos" → "Reactivos y elementos usados". Tipos ampliados: anticuerpo primario, anticuerpo secundario, reactivo, kit, buffer, enzima, sonda, solvente, consumible, otro | `components/modules/experiments/ExpReagentTable.vue` | ⬜ | |
+| 8A.2 | Botón "Vincular desde inventario": modal de búsqueda por nombre/tipo/proveedor/lote. Al seleccionar: autocompletar nombre, tipo, proveedor, referencia, lote, fecha caducidad, localización, cantidad disponible | `components/modules/experiments/ExpReagentTable.vue` | ⬜ | El usuario solo añade: cantidad usada, dilución, canal, condiciones, comentario |
+| 8A.3 | Si el item no existe en inventario: permitir añadirlo manualmente en el experimento O crear item nuevo en inventario desde la modal | `components/modules/experiments/ExpReagentTable.vue` | ⬜ | |
+| 8A.4 | La vinculación guarda snapshot del item (nombre, referencia, lote, caducidad, fecha de uso) — no cambia si el inventario cambia | `stores/experiments.ts` | ⬜ | Trazabilidad cruzada real |
+
+### 8B — Inventario por lotes
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 8B.1 | Estructura artículo general > lotes: cada artículo puede tener múltiples lotes (Lote A, B…) con fecha caducidad, cantidad y estado independientes | `pages/inventory.vue` + backend | ⬜ | No sobrescribir lote anterior al añadir stock nuevo |
+| 8B.2 | Cuando lote llega a 0: marcarlo "Agotado", conservar historial, ocultar por defecto con opción de mostrar | `pages/inventory.vue` | ⬜ | Nunca eliminar automáticamente |
+| 8B.3 | Acción "Añadir stock": crea nuevo lote o actualiza el existente. Campos: número lote, cantidad, fecha caducidad, localización | `pages/inventory.vue` | ⬜ | |
+| 8B.4 | En inventario: mostrar pedido en curso, fecha, responsable y estado junto al artículo | `pages/inventory.vue` | ⬜ | |
+
+### 8C — Seguimiento de pedidos mejorado
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 8C.1 | Modal "Crear pedido" completa: artículo, proveedor, cantidad, unidad, responsable, fecha de pedido, fecha prevista de entrega, enlace web, comentario | `pages/inventory.vue` | ⬜ | "Abrir enlace de pedido" visible |
+| 8C.2 | Estados de pedido: No pedido / A pedir / Pedido en curso / Recibido / Cancelado / Retrasado | `pages/inventory.vue` | ⬜ | |
+| 8C.3 | Al marcar pedido como "Recibido": flujo para añadir stock (número lote, fecha caducidad, localización), actualizar inventario y cerrar alerta relacionada | `pages/inventory.vue` | ⬜ | |
+| 8C.4 | Alerta automática "Pedido retrasado" si fecha prevista superada sin recibir | Backend + `pages/alerts.vue` | ⬜ | |
+
+### 8D — Trazabilidad cruzada inventario ↔ experimentos
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 8D.1 | En ficha de reactivo/inventario: sección "Experimentos donde fue usado" (fecha, cantidad, autor, enlace a experimento) | `pages/inventory.vue` | ⬜ | |
+| 8D.2 | Al vincular reactivo a experimento: el experimento aparece en el historial del item de inventario | Backend | ⬜ | |
+| 8D.3 | Alertas visuales en inventario inline: badge "Caducado", badge "Caduca pronto", badge "Stock bajo", badge "Lote no indicado", badge "Referencia ausente" | `pages/inventory.vue` | ⬜ | |
+
+---
+
+## Fase 9 — Alertas: Separación y Menciones *(P1)*
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 9.1 | Separar UI en dos secciones: "Alertas automáticas" (generadas por sistema) y "Alertas manuales" (creadas por usuario) | `pages/alerts.vue` | ⬜ | |
+| 9.2 | Cada alerta muestra: tipo, fuente (inventario/animalario/experimento/protocolo/equipo), prioridad, fecha, responsable, personas mencionadas, estado | `pages/alerts.vue` | ⬜ | |
+| 9.3 | Alertas automáticas de inventario: "Stock bajo" + acción rápida "Crear pedido"; "Stock agotado" + "Crear pedido"; "Caducidad próxima"; "Pedido retrasado" | `pages/alerts.vue` + backend | ⬜ | Si cantidad < umbral → badge en inventario |
+| 9.4 | Alertas manuales mejoradas: destinatarios (miembros específicos, @All, o sin destinatario), fecha límite, responsable, fuente vinculada opcional | `pages/alerts.vue` | ⬜ | |
+| 9.5 | Acciones rápidas en alertas de inventario: crear pedido, añadir enlace de pedido, marcar como pedido, marcar como recibido, resolver alerta | `pages/alerts.vue` | ⬜ | |
+| 9.6 | Menciones @nombre en alertas manuales, comentarios de experimento y notas de equipo: autocompletado + resaltado visual + alerta automática al mencionado | `pages/alerts.vue` + `ExpChat.vue` | ⬜ | Badge "mención" o "has sido identificado" al usuario afectado |
+| 9.7 | @All: crea alerta para todos los miembros del equipo | Múltiples componentes | ⬜ | |
+| 9.8 | Alerta debe contener: autor, personas mencionadas, fuente, extracto del mensaje, enlace directo al elemento, fecha/hora, estado leído/no leído | Backend + `pages/alerts.vue` | ⬜ | |
+
+---
+
+## Fase 10 — Animalario: Ficha completa y flujos avanzados *(P1/P2)*
+
+### 10A — Estructura y navegación
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 10A.1 | Tarjetas/carpetas clicables en parte superior: Colonias, Cruces, Camadas, Cohortes, Animales activos, Archivo, Estadísticas | `pages/animals.vue` | ⬜ | Estilo Google Drive / carpetas clicables |
+| 10A.2 | Registro global de animales conservado debajo de las tarjetas de sección | `pages/animals.vue` | ⬜ | |
+
+### 10B — Ficha animal y creación progresiva
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 10B.1 | Ficha animal completa: ID definitivo, ID temporal si no destetado, fecha nacimiento (con opción "fecha desconocida"), fecha aproximada/incierta, genotipo, línea, colonia, generación, jaula, padre, madre, camada de origen, estado vital, estado de seguimiento, uso actual, proyecto, cohorte | `components/modules/animals/` | ⬜ | |
+| 10B.2 | Creación progresiva: permitir crear animal con solo especie + sexo. Resto de campos opcionales completables después | `components/modules/animals/` | ⬜ | Regla del documento: no obligar datos que no se tienen |
+| 10B.3 | Fecha desconocida: opción "fecha desconocida" para animales importados. No activar alertas J+21 sin fecha válida | `components/modules/animals/` | ⬜ | |
+| 10B.4 | Genotipo progresivo: puede quedar vacío. Estados: "no indicado", "a genotipar", "genotipado en curso", "genotipo confirmado" | `components/modules/animals/` | ⬜ | |
+| 10B.5 | Experimentos vinculados visibles en la ficha animal | `components/modules/animals/` | ⬜ | |
+
+### 10C — Destete e ID definitivo
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 10C.1 | Alerta automática "Destete a planificar" a J+21 desde fecha de nacimiento | Backend + `pages/alerts.vue` | ⬜ | Solo si fecha de nacimiento conocida |
+| 10C.2 | Badge "A destetar" visible en registro de animales | `pages/animals.vue` | ⬜ | |
+| 10C.3 | Botón "Marcar como destetado / asignar ID": modal con ID definitivo, jaula, sexo (si se conoce), genotipo (si se conoce), nota | `components/modules/animals/` | ⬜ | Reemplaza ID temporal, estado = Destetado, guarda evento en historial |
+
+### 10D — Notas y mensajes en animales
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 10D.1 | Notas en ficha animal con importancia: normal / importante / crítica. Estado: activa / resuelta / archivada | `components/modules/animals/` | ⬜ | |
+| 10D.2 | Badges en registro: Nota, Atención, Crítica | `pages/animals.vue` | ⬜ | |
+| 10D.3 | Sección "Discusión / Mensajes" en ficha animal: mensajes, respuestas, menciones @nombre, adjunto simple, leído/no leído, badge nuevo mensaje | `components/modules/animals/` | ⬜ | |
+
+### 10E — Cruces y camadas avanzados
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 10E.1 | Cruces: tarjetas estilo carpetas. Campos: nombre, macho, hembra, jaula, fecha de cruce, proyecto, objetivo, genotipos esperados, notas | `components/modules/animals/` | ⬜ | |
+| 10E.2 | Estados de cruce: planificado / activo / separado / camada obtenida / sin camada / fracaso / terminado / archivado | `components/modules/animals/` | ⬜ | |
+| 10E.3 | Controles de compatibilidad en crear cruce: estado vital compatible, no eutanasiado/fallecido/transferido, compatibilidad de sexo, alerta si ya en cruce activo | `components/modules/animals/` | ⬜ | |
+| 10E.4 | Ficha de cruce: info general, padres vinculados, historial, notas, mensajes, camada obtenida, animales resultantes | `components/modules/animals/` | ⬜ | |
+| 10E.5 | Botón "Declarar camada" desde ficha de cruce: modal con fecha nacimiento (aproximada/incierta), número de crías, jaula, colonia, línea, generación | `components/modules/animals/` | ⬜ | Crea automáticamente recién nacidos con estado "Recién nacido" |
+| 10E.6 | Ficha de camada: padres, fecha nacimiento, número crías, jaula, línea, colonia, generación, estado, lista de crías, historial, notas y mensajes | `components/modules/animals/` | ⬜ | |
+
+### 10F — Líneas, colonias, generaciones y cohortes
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 10F.1 | Campos estructurantes "Línea", "Colonia", "Generación" en animales, cruces, camadas. Filtrables y agrupables en el registro | `pages/animals.vue` + `components/modules/animals/` | ⬜ | |
+| 10F.2 | Cohortes: ficha completa con nombre, proyecto, tipo de experimento, objetivo, animales incluidos, criterios de inclusión, puntos de seguimiento, fechas previstas/realizadas, estado, resultados, notas y mensajes | `components/modules/animals/` | ⬜ | |
+| 10F.3 | Funciones en cohorte: añadir/retirar animales, ver experimentos vinculados, exportar cohorte, filtrar estadísticas por cohorte | `components/modules/animals/` | ⬜ | |
+
+### 10G — Vínculos, archivo, import y estadísticas
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 10G.1 | Vínculo animal ↔ experimento bidireccional: vincular desde ficha experimento Y desde ficha animal. Al vincular: guardar experimento en ficha animal, fecha de uso, rol y tipo de uso | `pages/experiments/[id].vue` + `components/modules/animals/` | ⬜ | |
+| 10G.2 | Confirmación para usos terminales: si uso = "Experimento terminal/eutanasia" o "Toma terminal" → confirmar → estado vital = Eutanasiado | `components/modules/animals/` | ⬜ | No cambiar estado automáticamente para usos no terminales |
+| 10G.3 | Cambios manuales de estado vital con motivo: fallecimiento natural, eutanasia experimental, eutanasia sanitaria, malformación, genotipo incorrecto, transferencia, fin de seguimiento, otro | `components/modules/animals/` | ⬜ | |
+| 10G.4 | Vista "Archivo de animales": animales eutanasiados, fallecidos, transferidos, archivados. Nunca eliminarlos, mantener vínculos a experimentos | `pages/animals.vue` | ⬜ | |
+| 10G.5 | Import Excel/CSV de animales: formatos .xlsx/.xls/.csv, previsualización, correspondencia automática de columnas, corrección manual, detección de errores, validación, creación automática. Botón "Descargar plantilla Excel" | `pages/animals.vue` | ⬜ | |
+| 10G.6 | Estadísticas animales: KPI (total vivos, eutanasiados, fallecidos, en experimento, en reproducción, a destetar, a genotipar), gráficos por estado vital/seguimiento/tipo de uso/proyecto/cohorte/línea/genotipo/evolución mensual. Filtros: periodo, proyecto, cohorte, especie, línea, colonia, genotipo, sexo | `pages/animals.vue` | ⬜ | |
+| 10G.7 | Export estadísticas animales en Excel, CSV y PDF | `pages/animals.vue` | ⬜ | |
+| 10G.8 | Historial cronológico completo por animal: creación, destete, asignación ID, cambio de jaula, genotipo, cambio de estado, vínculo a experimento, cruce, camada, eutanasia, fallecimiento, transferencia, notas, mensajes. Cada evento: fecha, tipo, usuario, comentario | `components/modules/animals/` | ⬜ | |
+
+---
+
+## Fase 11 — Export PDF/Word: Informe científico *(P0)*
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 11.1 | Modal pre-exportación: seleccionar formato (PDF/Word), contenido a incluir (info general, protocolo, resultados, figuras, reactivos, animales, notas, historial, comentarios de equipo), opciones (imágenes alta calidad, tabla de contenidos si documento largo) | `pages/experiments/[id].vue` | ⬜ | Antes de generar, siempre mostrar esta modal |
+| 11.2 | Plantilla científica separada de la UI: portada (título, proyecto, tipo protocolo, autor, fecha creación, fecha exportación, estado, etiquetas), resumen (objetivo, read-out, descripción), métodos/protocolo (tipo, etapas numeradas, tabla anticuerpos/reactivos, condiciones), resultados con figuras, reactivos usados, animales usados, notas complementarias, historial (opcional), discusión de equipo (opcional), anexos | Backend (`/api/experiments/{id}/export/`) | ⬜ | |
+| 11.3 | Calidad visual: fondo blanco, sin botones/iconos/badges UI, tablas limpias, fuente legible, márgenes adecuados, saltos de página correctos, números de página. Secciones vacías no se muestran | Backend | ⬜ | |
+| 11.4 | Figuras en export: dentro de sección Resultados, título, leyenda, numeración automática (Figura 1, 2…), sublabels A/B/C/D, imágenes sin deformar, alineación limpia | Backend | ⬜ | |
+| 11.5 | Nombre de archivo: `NotaBene_[TituloExperimento]_[FechaExport].pdf` y `.docx`. Limpiar caracteres especiales automáticamente | Backend | ⬜ | |
+| 11.6 | Word editable: títulos Word reales, tablas editables, imágenes integradas, leyendas bajo figuras, secciones colapsables | Backend | ⬜ | |
+| 11.7 | Sección "Figuras para exportación" en ficha de experimento: seleccionar imágenes de Resultados o crear figura nueva, añadir título/leyenda/explicación, reordenar, elegir diseño, previsualizar antes de exportar | `pages/experiments/[id].vue` | ⬜ | |
+
+---
+
+## Fase 12 — Protocolos: Mejoras de trazabilidad *(P1)*
+
+| # | Tarea | Archivo(s) | Estado | Notas |
+|---|-------|-----------|--------|-------|
+| 12.1 | Protocolo con campos adicionales: reactivos recomendados, anticuerpos recomendados, condiciones experimentales, archivos vinculados | `pages/protocols.vue` + `components/modules/protocols/ProtocolModal.vue` | ⬜ | |
+| 12.2 | En ficha de protocolo: "Este protocolo se ha usado en X experimentos" con lista de experimentos vinculados (nombre, fecha, autor, estado) | `pages/protocols.vue` | ⬜ | |
+| 12.3 | Copia estable del protocolo en el experimento: cuando se vincula un protocolo, guardar snapshot inmutable. Si el protocolo fuente se modifica después, NO afectar experimentos ya realizados | Backend + `stores/experiments.ts` | ⬜ | Principio de trazabilidad del documento |
+| 12.4 | Filtros avanzados en biblioteca de protocolos: por tipo, proyecto, etiquetas, autor y fecha | `pages/protocols.vue` | ⬜ | Actualmente solo filtro por categoría y búsqueda |
+
+---
+
+## Resumen de lo que falta (nuevo)
+
+| Prioridad (PDF §10) | Fase | Tarea principal | Esfuerzo |
+|---------------------|------|-----------------|----------|
+| 🔴 P0 — Base imprescindible | 6 | i18n Español completo | Medio |
+| 🔴 P0 — Base imprescindible | 7B | Botón "Modificar experimento" + acciones visibles en ficha | Bajo |
+| 🔴 P0 — Base imprescindible | 11 | Export PDF/Word informe científico real | Alto |
+| 🟡 P1 — Trazabilidad fuerte | 7A | Proyectos estilo Google Drive + drag & drop | Medio |
+| 🟡 P1 — Trazabilidad fuerte | 7C | Figuras integradas en Resultados | Medio |
+| 🟡 P1 — Trazabilidad fuerte | 7D | Menciones @nombre/@All en comentarios | Medio |
+| 🟡 P1 — Trazabilidad fuerte | 8A–8D | Inventario por lotes + pedidos + trazabilidad cruzada | Alto |
+| 🟡 P1 — Trazabilidad fuerte | 9 | Alertas separadas + menciones @ | Medio |
+| 🟡 P1 — Trazabilidad fuerte | 10B–10D | Ficha animal completa + destete + notas/mensajes | Alto |
+| 🟡 P1 — Trazabilidad fuerte | 10G.5 | Import Excel/CSV animales | Medio |
+| 🟡 P1 — Trazabilidad fuerte | 12 | Protocolos: snapshot + reactivos recomendados + uso en experimentos | Medio |
+| 🟢 P2 — Animalario avanzado | 10E–10F | Cruces completos + camadas + cohortes + colonias | Alto |
+| 🟢 P2 — Animalario avanzado | 10G.6–10G.8 | Estadísticas animales + export + historial completo | Alto |

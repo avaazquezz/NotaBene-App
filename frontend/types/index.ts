@@ -102,6 +102,8 @@ export interface Experiment {
   photos: Photo[]
   figures: Figure[]
   comments: Comment[]
+  notes?: ExpNote[]
+  files?: ExpFile[]
   history: HistoryEntry[]
   linked_protocol_id: string | null
   linked_protocol_name: string | null
@@ -200,6 +202,7 @@ export interface FigureImage {
 }
 
 export interface Comment {
+  id?: string
   text: string
   author: string
   uid: string

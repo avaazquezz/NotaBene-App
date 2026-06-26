@@ -243,8 +243,11 @@ import type { Experiment, Project } from '~/types'
 
 definePageMeta({})
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { fmtDate } = useI18nDate()
 const store = useExperimentsStore()
+
+useHead({ title: () => `${t('nav_experiments')} — NotaBene` })
 const toast = useToast()
 const { confirm: confirmDialog } = useConfirm()
 
@@ -471,8 +474,7 @@ function stepPercent(exp: Experiment) {
 }
 
 function formatDate(dateStr: string | undefined) {
-  if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-GB')
+  return fmtDate(dateStr, { day: '2-digit', month: 'short', year: 'numeric' })
 }
 </script>
 

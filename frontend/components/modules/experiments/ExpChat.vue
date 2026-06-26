@@ -8,6 +8,7 @@
         <div class="chat-msg-header">
           <span class="chat-author">{{ c.author }}</span>
           <span class="chat-time">{{ formatTime(c.time) }}</span>
+          <button class="chat-delete" @click="emit('delete', c.id)" :title="t('general_delete')">✕</button>
         </div>
         <div class="chat-text" v-html="renderMentions(c.text)"></div>
       </div>
@@ -54,6 +55,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   send: [text: string]
+  delete: [commentId: string]
 }>()
 
 const message = ref('')
@@ -157,6 +159,13 @@ function formatTime(d: string) {
 .chat-msg-header { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .chat-author { font-weight: 700; font-size: 12px; }
 .chat-time { font-size: 10px; color: var(--muted); }
+.chat-delete {
+  margin-left: auto; background: none; border: none; cursor: pointer;
+  color: var(--muted); font-size: 10px; padding: 1px 4px; border-radius: 3px;
+  opacity: 0; transition: opacity .15s, color .15s;
+}
+.chat-msg:hover .chat-delete { opacity: 1; }
+.chat-delete:hover { color: var(--red); }
 .chat-text { font-size: 13px; line-height: 1.5; }
 .chat-input-area {
   display: flex; gap: 8px; padding: 12px;

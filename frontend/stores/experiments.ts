@@ -35,11 +35,15 @@ export const useExperimentsStore = defineStore('experiments', () => {
   async function addStep(eid: string, desc: string, order?: number) { const s = await getApi()<ExpStep>(`/api/experiments/${eid}/steps`,{method:'POST',body:{description:desc,step_order:order}}); if(activeExperiment.value?.id===eid && activeExperiment.value.steps) activeExperiment.value.steps.push(s); return s }
   async function toggleStep(eid: string, sid: string) { const s = await getApi()<ExpStep>(`/api/experiments/${eid}/steps/${sid}/toggle`,{method:'PATCH'}); if(activeExperiment.value?.id===eid && activeExperiment.value.steps) { const i=activeExperiment.value.steps.findIndex(x=>x.id===sid); if(i!==-1) activeExperiment.value.steps[i]=s } return s }
   async function deleteStep(eid: string, sid: string) { await getApi()(`/api/experiments/${eid}/steps/${sid}`,{method:'DELETE'}); if(activeExperiment.value?.id===eid && activeExperiment.value.steps) activeExperiment.value.steps=activeExperiment.value.steps.filter(s=>s.id!==sid) }
+  async function updateStep(eid: string, sid: string, description: string) { const s = await getApi()<ExpStep>(`/api/experiments/${eid}/steps/${sid}`,{method:'PATCH',body:{description}}); if(activeExperiment.value?.id===eid && activeExperiment.value.steps) { const i=activeExperiment.value.steps.findIndex(x=>x.id===sid); if(i!==-1) activeExperiment.value.steps[i]=s } return s }
 
   async function fetchNotes(eid: string, nt?: string): Promise<ExpNote[]> { const q = nt?`?type=${nt}`:''; return await getApi()<ExpNote[]>(`/api/experiments/${eid}/notes${q}`) }
   async function addNote(eid: string, text: string, nt='observation') { const n = await getApi()<ExpNote>(`/api/experiments/${eid}/notes`,{method:'POST',body:{text,note_type:nt}}); if(activeExperiment.value?.id===eid && activeExperiment.value.notes) activeExperiment.value.notes.unshift(n); return n }
+  async function deleteNote(eid: string, nid: string) { await getApi()(`/api/experiments/${eid}/notes/${nid}`,{method:'DELETE'}); if(activeExperiment.value?.id===eid && activeExperiment.value.notes) activeExperiment.value.notes=activeExperiment.value.notes.filter(n=>n.id!==nid) }
+  async function updateNote(eid: string, nid: string, text: string, note_type: string) { const n = await getApi()<ExpNote>(`/api/experiments/${eid}/notes/${nid}`,{method:'PATCH',body:{text,note_type}}); if(activeExperiment.value?.id===eid && activeExperiment.value.notes) { const i=activeExperiment.value.notes.findIndex(x=>x.id===nid); if(i!==-1) activeExperiment.value.notes[i]=n } return n }
 
   async function addComment(eid: string, text: string) { const c = await getApi()<Comment>(`/api/experiments/${eid}/comments`,{method:'POST',body:{text}}); if(activeExperiment.value?.id===eid) { if(!activeExperiment.value.comments) activeExperiment.value.comments=[]; activeExperiment.value.comments.push(c) } return c }
+  async function deleteComment(eid: string, cid: string) { await getApi()(`/api/experiments/${eid}/comments/${cid}`,{method:'DELETE'}); if(activeExperiment.value?.id===eid && activeExperiment.value.comments) activeExperiment.value.comments=activeExperiment.value.comments.filter(c=>c.id!==cid) }
 
   async function updateProducts(eid: string, products: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/products`,{method:'PUT',body:{products}}); if(activeExperiment.value?.id===eid) activeExperiment.value.products_used=r.products_used }
   async function updateAnimalsUsed(eid: string, animals: any[]) { const r = await getApi()<any>(`/api/experiments/${eid}/animals`,{method:'PUT',body:{animals}}); if(activeExperiment.value?.id===eid) activeExperiment.value.animals_used=r.animals_used }
@@ -94,8 +98,9 @@ export const useExperimentsStore = defineStore('experiments', () => {
     projects, activeExperiment, activeExperimentLoading,
     fetchProjects, createProject, updateProject, deleteProject,
     fetchExperiments, createExperiment, updateExperiment, deleteExperiment, changeStatus,
-    fetchExperiment, addStep, toggleStep, deleteStep, fetchNotes, addNote,
-    addComment, updateProducts, updateAnimalsUsed, updateFigures,
+    fetchExperiment, addStep, toggleStep, deleteStep, updateStep,
+    fetchNotes, addNote, deleteNote, updateNote,
+    addComment, deleteComment, updateProducts, updateAnimalsUsed, updateFigures,
     uploadFile, deleteFile,
     handleWsEvent, clearActiveExperiment,
   }

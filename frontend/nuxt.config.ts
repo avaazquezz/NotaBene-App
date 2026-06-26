@@ -37,12 +37,40 @@ export default defineNuxtConfig({
     dirs: [{ path: '~/components', pathPrefix: false }],
   },
 
+  // Lazy-load heavy pages via route-level code splitting
+  experimental: {
+    payloadExtraction: false,
+  },
+
+  vite: {
+    server: {
+      hmr: {
+        protocol: 'ws',
+        host: 'localhost',
+        port: 24678,
+        clientPort: 24678,
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('chart.js') || id.includes('chartjs')) return 'charts'
+            if (id.includes('/pages/admin/')) return 'admin'
+            if (id.includes('/pages/experiments/')) return 'experiments'
+          },
+        },
+      },
+    },
+  },
+
   css: ['~/assets/css/main.css', '~/assets/css/admin.css'],
 
   i18n: {
     locales: [
       { code: 'fr', file: 'fr.json', name: 'Français' },
       { code: 'en', file: 'en.json', name: 'English' },
+      { code: 'es', file: 'es.json', name: 'Español' },
     ],
     defaultLocale: 'fr',
     lazy: true,

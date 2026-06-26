@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { Protocol } from '~/types'
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { fmtDate } = useI18nDate()
 const store = useProtocolsStore()
 const toast = useToast()
 const { confirm: confirmDialog } = useConfirm()
+
+useHead({ title: () => `${t('nav_protocols')} — NotaBene` })
 
 // ── Modal state ──────────────────────────────────────────────────────────────
 const showModal = ref(false); const editProtocol = ref<Protocol | null>(null)
@@ -190,33 +193,33 @@ onMounted(async () => {
       </thead>
       <tbody>
         <tr v-for="p in store.protocols" :key="p.id" class="clickable-row" @click="onOpen(p)">
-          <td>
+          <td :data-label="t('prot_col_name')">
             <div class="list-name">{{ p.name }}</div>
             <div v-if="p.description" class="list-desc">{{ p.description.slice(0, 80) }}{{ p.description.length > 80 ? '…' : '' }}</div>
           </td>
-          <td>
+          <td :data-label="t('prot_col_cat')">
             <AppBadge v-if="p.category" variant="blue">{{ p.category }}</AppBadge>
             <span v-else class="text-muted">—</span>
           </td>
-          <td class="text-muted text-sm text-center">{{ (p as any).step_count ?? '—' }}</td>
-          <td class="text-center">
+          <td :data-label="t('prot_col_steps')" class="text-muted text-sm text-center">{{ (p as any).step_count ?? '—' }}</td>
+          <td :data-label="t('prot_col_uses')" class="text-center">
             <span v-if="p.usage_count" class="usage-chip">{{ p.usage_count }}</span>
             <span v-else class="text-muted">0</span>
           </td>
-          <td>
+          <td :data-label="t('prot_col_tags')">
             <div class="list-tags">
-              <span v-for="t in (p.tags || []).slice(0, 3)" :key="t" class="tag-sm">{{ t }}</span>
+              <span v-for="tag in (p.tags || []).slice(0, 3)" :key="tag" class="tag-sm">{{ tag }}</span>
               <span v-if="(p.tags?.length ?? 0) > 3" class="tag-sm tag-more">+{{ (p.tags?.length ?? 0) - 3 }}</span>
             </div>
           </td>
-          <td class="text-muted text-sm text-nowrap">
-            {{ new Date(p.updated_at).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-US') }}
+          <td :data-label="t('prot_col_modified')" class="text-muted text-sm text-nowrap">
+            {{ fmtDate(p.updated_at) }}
           </td>
-          <td>
+          <td :data-label="t('general_actions')">
             <div class="cell-actions" @click.stop>
-              <button class="action-btn" @click="onEdit(p)" title="Modifier">✏️</button>
-              <button class="action-btn" @click="onDuplicate(p)" title="Dupliquer">📋</button>
-              <button class="action-btn action-danger" @click="onDelete(p)" title="Supprimer">🗑</button>
+              <button class="action-btn" @click="onEdit(p)" :title="t('general_edit')">✏️</button>
+              <button class="action-btn" @click="onDuplicate(p)" :title="t('prot_dup_action')">📋</button>
+              <button class="action-btn action-danger" @click="onDelete(p)" :title="t('general_delete')">🗑</button>
             </div>
           </td>
         </tr>
@@ -264,6 +267,48 @@ onMounted(async () => {
   </AppModal>
 </div>
 </template>
+
+<style scoped>
+@media (max-width: 768px) {
+  .table { display: block; }
+  .table thead { display: none; }
+  .table tbody tr {
+    display: block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+  }
+  .table tbody tr:hover { border-color: var(--border2); }
+  .table tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border: none !important;
+    gap: 8px;
+  }
+  .table tbody td:not(:last-child) {
+    border-bottom: 1px solid rgba(0,212,255,0.06) !important;
+    padding-bottom: 8px;
+    margin-bottom: 2px;
+  }
+  .table tbody td::before {
+    content: attr(data-label);
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+    min-width: 80px;
+  }
+  .list-desc { display: none; }
+  .cell-actions { justify-content: flex-end; }
+}
+</style>
 
 <style scoped>
 .filters-bar { display:flex; gap:10px; align-items:center; margin-bottom:16px; flex-wrap:wrap }
