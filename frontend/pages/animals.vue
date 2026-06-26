@@ -70,6 +70,24 @@ const SPECIES_MAP = computed(() => ({
   'Lapin': t('anim_sp_lapin'),
 } as Record<string, string>))
 
+const STATUS_MAP = computed<Record<string, string>>(() => ({
+  'Vivant':     t('anim_st_alive'),
+  'Euthanasié': t('anim_st_euthanised'),
+  'Décédé':     t('anim_st_dead'),
+  'Transféré':  t('anim_st_transferred'),
+  'Perdu':      t('anim_st_lost'),
+  'Exclu':      t('anim_st_excluded'),
+  'Actif':      t('anim_st_active'),
+  'Archivé':    t('anim_st_archived'),
+}))
+
+const MATING_MAP = computed<Record<string, string>>(() => ({
+  'Actif':           t('mating_st_active'),
+  'Portée obtenue':  t('mating_st_litter'),
+  'Sans succès':     t('mating_st_failed'),
+  'Terminé':         t('mating_st_done'),
+}))
+
 const TRACKING_MAP = computed(() => ({
   'Nouveau-né': t('anim_ts_newborn'),
   'À sevrer': t('anim_ts_wean'),
@@ -277,7 +295,7 @@ onMounted(() => loadView('registre'))
                 <span class="text-sm">{{ formatDate(a.birth_date) }}</span>
                 <span v-if="a.dob_approx" class="approx">~</span>
               </td>
-              <td><AppBadge :variant="statusVariant(a.status)">{{ a.status }}</AppBadge></td>
+              <td><AppBadge :variant="statusVariant(a.status)">{{ STATUS_MAP[a.status] ?? a.status }}</AppBadge></td>
               <td>
                 <AppBadge :variant="trackingVariant(a.tracking_status)">{{ TRACKING_MAP[a.tracking_status] ?? a.tracking_status }}</AppBadge>
                 <div v-if="store.isWeaningOverdue(a)" class="wean-alert">
@@ -309,7 +327,7 @@ onMounted(() => loadView('registre'))
             <div class="amc-id">{{ a.animal_id || a.tmp_id || '—' }}</div>
             <div class="amc-badges">
               <AppBadge variant="blue">{{ SPECIES_MAP[a.species] ?? a.species }}</AppBadge>
-              <AppBadge :variant="statusVariant(a.status)">{{ a.status }}</AppBadge>
+              <AppBadge :variant="statusVariant(a.status)">{{ STATUS_MAP[a.status] ?? a.status }}</AppBadge>
             </div>
           </div>
           <div class="amc-meta">
@@ -347,7 +365,7 @@ onMounted(() => loadView('registre'))
       <div v-for="m in store.matings" :key="m.id" class="animal-card">
         <div class="card-head">
           <span class="mating-pair">♂ <strong>{{ m.male }}</strong> × ♀ <strong>{{ m.female }}</strong></span>
-          <AppBadge :variant="matingStatusVariant(m.status)">{{ m.status }}</AppBadge>
+          <AppBadge :variant="matingStatusVariant(m.status)">{{ MATING_MAP[m.status] ?? m.status }}</AppBadge>
         </div>
         <div class="card-meta">
           <span v-if="m.cage">🏠 {{ m.cage }}</span>
@@ -374,7 +392,7 @@ onMounted(() => loadView('registre'))
           <AppBadge variant="blue">{{ l.count }} {{ t('nav_animals').toLowerCase() }}</AppBadge>
         </div>
         <div class="card-meta">
-          <span v-if="l.species">{{ l.species }}</span>
+          <span v-if="l.species">{{ SPECIES_MAP[l.species] ?? l.species }}</span>
           <span v-if="l.colony"> · {{ l.colony }}</span>
           <span v-if="l.cage"> · <code>{{ l.cage }}</code></span>
         </div>
@@ -501,7 +519,7 @@ onMounted(() => loadView('registre'))
             <td><AppBadge variant="blue">{{ SPECIES_MAP[a.species] ?? a.species }}</AppBadge></td>
             <td>{{ a.sex || '—' }}</td>
             <td><code v-if="a.genotype" class="geno-code">{{ a.genotype }}</code><span v-else>—</span></td>
-            <td><AppBadge :variant="statusVariant(a.status)">{{ a.status }}</AppBadge></td>
+            <td><AppBadge :variant="statusVariant(a.status)">{{ STATUS_MAP[a.status] ?? a.status }}</AppBadge></td>
             <td>
               <button class="action-btn action-danger"
                 @click="store.removeAnimalFromCohort(activeCohort!.id, a.id).then(()=>{ activeCohort!.animals=activeCohort!.animals?.filter(x=>x.id!==a.id) })">✕</button>

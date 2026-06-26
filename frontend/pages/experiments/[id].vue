@@ -240,6 +240,7 @@
 <script setup lang="ts">
 import type { Experiment } from '~/types'
 import { useWebSocket } from '~/composables/useWebSocket'
+import { useWsBase } from '~/composables/useWsBase'
 
 definePageMeta({})
 const route = useRoute()
@@ -303,10 +304,7 @@ const unreadComments = ref(0)
 
 // ── WebSocket ─────────────────────────────────────────────────────────────
 const { status: wsStatus, connect: wsConnect, disconnect: wsDisconnect } = useWebSocket({
-  url: () => {
-    const wsBase = config.public.apiBase.replace(/^http/, 'ws')
-    return `${wsBase}/api/ws/experiments/${expId.value}`
-  },
+  url: () => `${useWsBase()}/api/ws/experiments/${expId.value}`,
   onMessage: (data) => store.handleWsEvent(data),
   roomKey: 'experiments',
 })

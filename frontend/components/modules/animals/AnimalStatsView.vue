@@ -8,6 +8,31 @@ function pct(n: number, total: number) {
   return Math.round((n / total) * 100)
 }
 
+const STAT_STATUS_MAP = computed<Record<string, string>>(() => ({
+  'Vivant':     t('anim_st_alive'),
+  'Euthanasié': t('anim_st_euthanised'),
+  'Décédé':     t('anim_st_dead'),
+  'Transféré':  t('anim_st_transferred'),
+  'Perdu':      t('anim_st_lost'),
+  'Exclu':      t('anim_st_excluded'),
+  'Actif':      t('anim_st_active'),
+  'Archivé':    t('anim_st_archived'),
+}))
+
+const STAT_TRACKING_MAP = computed<Record<string, string>>(() => ({
+  'Nouveau-né':           t('anim_ts_newborn'),
+  'À sevrer':             t('anim_ts_wean'),
+  'ID à attribuer':       t('anim_ts_id_needed'),
+  'Sevré':                t('anim_ts_weaned'),
+  'À génotyper':          t('anim_ts_geno_needed'),
+  'Génotypage en cours':  t('anim_ts_geno_progress'),
+  'Génotype confirmé':    t('anim_ts_geno_confirmed'),
+  'Disponible':           t('anim_ts_available'),
+  'Réservé':              t('anim_ts_reserved'),
+  'En expérience':        t('anim_ts_experiment'),
+  'Suivi terminé':        t('anim_ts_done'),
+}))
+
 function barColor(label: string) {
   const m: Record<string, string> = {
     'Vivant': 'var(--green)', 'Euthanasié': 'var(--red)', 'Décédé': 'var(--grey)',
@@ -61,7 +86,7 @@ function barColor(label: string) {
         <div class="chart-title">{{ t('anim_stats_by_status') }}</div>
         <div class="bars">
           <div v-for="[k, v] in Object.entries(stats.by_status)" :key="k" class="bar-row">
-            <div class="bar-label">{{ k }}</div>
+            <div class="bar-label">{{ STAT_STATUS_MAP[k] ?? k }}</div>
             <div class="bar-track">
               <div class="bar-fill" :style="{ width: pct(v, stats.total)+'%', background: barColor(k) }"></div>
             </div>
@@ -74,7 +99,7 @@ function barColor(label: string) {
         <div class="chart-title">{{ t('anim_stats_by_tracking') }}</div>
         <div class="bars">
           <div v-for="[k, v] in Object.entries(stats.by_tracking)" :key="k" class="bar-row">
-            <div class="bar-label">{{ k }}</div>
+            <div class="bar-label">{{ STAT_TRACKING_MAP[k] ?? k }}</div>
             <div class="bar-track">
               <div class="bar-fill" :style="{ width: pct(v, stats.total)+'%', background: barColor(k) }"></div>
             </div>

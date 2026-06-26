@@ -1,12 +1,15 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # NotaBene — Development Compose
 #
+# Env file: .env.dev  (raíz del proyecto, nunca commitear)
+# Prod env: .env      (usado por docker-compose.prod.yml)
+#
 # Usage:  make dev          (foreground, hot-reload)
 #         make dev-detach   (background)
 #
 # All ports are exposed locally for debugging.
 # Backend uses --reload (uvicorn) and mounts source for instant feedback.
-# Frontend uses nuxt dev server with HMR.
+# Frontend uses nuxt dev server with HMR on port 24678.
 # ─────────────────────────────────────────────────────────────────────────────
 
 services:
@@ -85,7 +88,7 @@ services:
     restart: unless-stopped
     # Override prod CMD — use --reload for hot-reload in development
     command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-    env_file: .env
+    env_file: .env.dev
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
@@ -113,9 +116,9 @@ services:
       target: deps
     container_name: notabene_frontend
     restart: unless-stopped
-    # Override prod CMD — use nuxt dev server with HMR
-    command: npm run dev
-    env_file: .env
+    # Wipe Vite/Nuxt build cache on every start to prevent stale-chunk MIME errors after restarts
+    command: sh -c "rm -rf /app/.nuxt /app/.output && npm run dev"
+    env_file: .env.dev
     environment:
       NODE_ENV: development
       NUXT_HOST: "0.0.0.0"
@@ -125,11 +128,8 @@ services:
       - ./frontend:/app
       # Preserve container's node_modules (avoids host overwriting them)
       - frontend_node_modules:/app/node_modules
-      # Preserve Nuxt build cache across restarts
-      - frontend_nuxt_cache:/app/.nuxt
     ports:
-      - "3000:3000"
-      - "24678:24678"   # Vite HMR WebSocket
+      - "3000:3000"   # App + HMR WebSocket en el mismo puerto
     depends_on:
       - backend
     networks:
@@ -151,5 +151,3 @@ volumes:
     name: notabene_minio_data
   frontend_node_modules:
     name: notabene_frontend_node_modules
-  frontend_nuxt_cache:
-    name: notabene_frontend_nuxt_cache

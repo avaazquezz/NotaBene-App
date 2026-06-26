@@ -44,12 +44,10 @@ export default defineNuxtConfig({
 
   vite: {
     server: {
-      hmr: {
-        protocol: 'ws',
-        host: 'localhost',
-        port: 24678,
-        clientPort: 24678,
-      },
+      // In Docker, Nuxt serves on port 3000. Vite's HMR client defaults to port 5173
+      // (its own standalone server port), which is not exposed. Force the browser to
+      // connect HMR WebSocket through the same port as the app.
+      hmr: { clientPort: 3000 },
     },
     build: {
       rollupOptions: {

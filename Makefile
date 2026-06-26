@@ -31,17 +31,17 @@ help: ## Show available targets
 
 # ─── Development ──────────────────────────────────────────────────────────────
 dev: ## Build and start all services in dev mode (hot-reload, foreground)
-	@test -f .env || (echo "❌  .env not found — run: cp .env.example .env && edit it" && exit 1)
+	@test -f .env.dev || (echo "❌  .env.dev not found — cópialo de .env.dev.example y edítalo" && exit 1)
 	$(COMPOSE) up --build
 
 dev-detach: ## Build and start all services in dev mode (background)
-	@test -f .env || (echo "❌  .env not found — run: cp .env.example .env && edit it" && exit 1)
+	@test -f .env.dev || (echo "❌  .env.dev not found — cópialo de .env.dev.example y edítalo" && exit 1)
 	$(COMPOSE) up --build -d
-	@echo "✅  Services started. Run 'make logs' to follow output."
+	@echo "✅  Dev services started. Run 'make logs' to follow output."
 
 # ─── Production ───────────────────────────────────────────────────────────────
 prod: ## Build and start all services in production mode (Traefik + HTTPS)
-	@test -f .env || (echo "❌  .env not found — run: cp .env.example .env && edit it" && exit 1)
+	@test -f .env || (echo "❌  .env not found — configura el entorno de producción" && exit 1)
 	$(COMPOSE_PROD) up -d --build
 	@echo "✅  Production stack started."
 

@@ -39,7 +39,7 @@
 
     <!-- Footer meta -->
     <div class="alert-card__footer">
-      <span v-if="alert.category" class="alert-card__category">{{ alert.category }}</span>
+      <span v-if="alert.category" class="alert-card__category">{{ categoryLabel(alert.category) }}</span>
       <span v-if="alert.deadline" class="alert-card__deadline">
         {{ t('alert_deadline') }}: {{ alert.deadline }}
       </span>
@@ -73,6 +73,18 @@ const levelLabel = computed(() => {
   }
   return map[props.alert.level] ?? props.alert.level
 })
+
+const CATEGORY_MAP: Record<string, string> = {
+  stock_bas:        'alert_cat_stock_bas',
+  peremption:       'alert_cat_peremption',
+  expire:           'alert_cat_expire',
+  commande_retard:  'alert_cat_commande_retard',
+  sevrage:          'alert_cat_sevrage',
+}
+
+function categoryLabel(cat: string): string {
+  return CATEGORY_MAP[cat] ? t(CATEGORY_MAP[cat]) : cat
+}
 
 const priorityLabel = computed(() => {
   const map: Record<string, string> = {

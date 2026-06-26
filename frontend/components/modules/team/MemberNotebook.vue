@@ -65,6 +65,51 @@ function getStatusBadge(status: string): string {
   }
   return map[status] || 'grey'
 }
+
+function getStatusLabel(status: string): string {
+  const m: Record<string, string> = {
+    'Planifiée': t('status_planned'),
+    'En cours':  t('status_in_progress'),
+    'Terminée':  t('status_completed'),
+    'Suspendue': t('status_suspended'),
+  }
+  return m[status] ?? status
+}
+
+function getSpeciesLabel(s: string): string {
+  const m: Record<string, string> = {
+    'Souris':    t('anim_sp_souris'),
+    'Rat':       t('anim_sp_rat'),
+    'Zebrafish': t('anim_sp_zebrafish'),
+    'Lapin':     t('anim_sp_lapin'),
+    'Cobaye':    t('anim_sp_cobaye'),
+    'Autre':     t('anim_sp_other'),
+  }
+  return m[s] ?? s
+}
+
+function getSexLabel(s: string): string {
+  const m: Record<string, string> = {
+    'Mâle':    t('anim_sex_male'),
+    'Femelle': t('anim_sex_female'),
+    'Inconnu': t('anim_sex_unknown'),
+  }
+  return m[s] ?? s
+}
+
+function getAnimalStatusLabel(status: string): string {
+  const m: Record<string, string> = {
+    'Vivant':     t('anim_st_alive'),
+    'Euthanasié': t('anim_st_euthanised'),
+    'Décédé':     t('anim_st_dead'),
+    'Transféré':  t('anim_st_transferred'),
+    'Perdu':      t('anim_st_lost'),
+    'Exclu':      t('anim_st_excluded'),
+    'Actif':      t('anim_st_active'),
+    'Archivé':    t('anim_st_archived'),
+  }
+  return m[status] ?? status
+}
 </script>
 
 <template>
@@ -93,7 +138,7 @@ function getStatusBadge(status: string): string {
                 <div class="nb-card-title">{{ exp.title }}</div>
                 <div class="nb-card-meta">
                   <span :class="['badge', `badge-${getStatusBadge(exp.status)}`]">
-                    {{ exp.status }}
+                    {{ getStatusLabel(exp.status) }}
                   </span>
                   <span v-if="exp.type" class="nb-type">{{ exp.type }}</span>
                 </div>
@@ -115,11 +160,11 @@ function getStatusBadge(status: string): string {
                   {{ a.animal_id || a.tmp_id || '—' }}
                 </div>
                 <div class="nb-card-meta">
-                  <span v-if="a.species" class="nb-type">{{ a.species }}</span>
-                  <span v-if="a.sex" class="nb-type">{{ a.sex }}</span>
+                  <span v-if="a.species" class="nb-type">{{ getSpeciesLabel(a.species) }}</span>
+                  <span v-if="a.sex" class="nb-type">{{ getSexLabel(a.sex) }}</span>
                   <span v-if="a.genotype" class="nb-type nb-geno">{{ a.genotype }}</span>
                   <span :class="['badge', a.status === 'Actif' ? 'badge-green' : 'badge-grey']">
-                    {{ a.status }}
+                    {{ getAnimalStatusLabel(a.status) }}
                   </span>
                 </div>
               </div>

@@ -5,6 +5,7 @@
 # ── Environment ──────────────────────────────
 .env
 .env.local
+.env.dev
 .env.*.local
 
 # ── Python ───────────────────────────────────

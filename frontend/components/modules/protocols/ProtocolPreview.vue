@@ -66,6 +66,16 @@ function expStatusClass(status: string): string {
   }
   return m[status] || 'status-grey'
 }
+
+function expStatusLabel(status: string): string {
+  const m: Record<string, string> = {
+    'Planifiée': t('status_planned'),
+    'En cours':  t('status_in_progress'),
+    'Terminée':  t('status_completed'),
+    'Suspendue': t('status_suspended'),
+  }
+  return m[status] ?? status
+}
 </script>
 
 <template>
@@ -200,7 +210,7 @@ function expStatusClass(status: string): string {
               </td>
               <td class="text-muted">{{ exp.project_name || '—' }}</td>
               <td>
-                <span class="status-badge" :class="expStatusClass(exp.status)">{{ exp.status }}</span>
+                <span class="status-badge" :class="expStatusClass(exp.status)">{{ expStatusLabel(exp.status) }}</span>
               </td>
               <td class="text-muted text-nowrap">{{ fmtDate(exp.created_at) }}</td>
             </tr>

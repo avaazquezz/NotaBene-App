@@ -46,6 +46,35 @@ function trackingVariant(s: string) {
   if (['En expérience', 'Réservé'].includes(s)) return 'blue'
   return 'grey'
 }
+
+const SPECIES_MAP = computed<Record<string, string>>(() => ({
+  'Souris':    t('anim_sp_souris'),
+  'Rat':       t('anim_sp_rat'),
+  'Zebrafish': t('anim_sp_zebrafish'),
+  'Lapin':     t('anim_sp_lapin'),
+  'Cobaye':    t('anim_sp_cobaye'),
+  'Autre':     t('anim_sp_other'),
+}))
+
+const SEX_MAP = computed<Record<string, string>>(() => ({
+  'Mâle':    t('anim_sex_male'),
+  'Femelle': t('anim_sex_female'),
+  'Inconnu': t('anim_sex_unknown'),
+}))
+
+const TRACKING_MAP = computed<Record<string, string>>(() => ({
+  'Nouveau-né':          t('anim_ts_newborn'),
+  'À sevrer':            t('anim_ts_wean'),
+  'ID à attribuer':      t('anim_ts_id_needed'),
+  'Sevré':               t('anim_ts_weaned'),
+  'À génotyper':         t('anim_ts_geno_needed'),
+  'Génotypage en cours': t('anim_ts_geno_progress'),
+  'Génotype confirmé':   t('anim_ts_geno_confirmed'),
+  'Disponible':          t('anim_ts_available'),
+  'Réservé':             t('anim_ts_reserved'),
+  'En expérience':       t('anim_ts_experiment'),
+  'Suivi terminé':       t('anim_ts_done'),
+}))
 </script>
 
 <template>
@@ -67,13 +96,13 @@ function trackingVariant(s: string) {
       <div class="result-info">
         <div class="result-id">{{ a.animal_id || a.tmp_id || a.id.slice(0,8) }}</div>
         <div class="result-meta">
-          <span>{{ a.species }}</span>
-          <span v-if="a.sex"> · {{ a.sex }}</span>
+          <span>{{ SPECIES_MAP[a.species] ?? a.species }}</span>
+          <span v-if="a.sex"> · {{ SEX_MAP[a.sex] ?? a.sex }}</span>
           <span v-if="a.genotype"> · <code>{{ a.genotype }}</code></span>
           <span v-if="a.cage"> · 🏠{{ a.cage }}</span>
         </div>
       </div>
-      <AppBadge :variant="trackingVariant(a.tracking_status)">{{ a.tracking_status }}</AppBadge>
+      <AppBadge :variant="trackingVariant(a.tracking_status)">{{ TRACKING_MAP[a.tracking_status] ?? a.tracking_status }}</AppBadge>
     </div>
   </div>
   <div v-if="selected.size > 0" class="selection-footer">

@@ -160,7 +160,7 @@ const SEX_MAP = computed((): Record<string, string> => ({
       <div v-else class="notes-list">
         <div v-for="n in [...animal.team_notes].reverse()" :key="n.time" :class="['note-item', n.status==='resolved'?'note-resolved':'']">
           <div class="note-header">
-            <AppBadge :variant="levelVariant(n.level)">{{ n.level }}</AppBadge>
+            <AppBadge :variant="levelVariant(n.level)">{{ { critique: t('note_level_critique'), warning: t('note_level_warning'), info: t('note_level_info') }[n.level] ?? n.level }}</AppBadge>
             <span class="text-muted text-sm">{{ n.author }} · {{ formatDatetime(n.time) }}</span>
             <button v-if="n.status!=='resolved'" class="btn-micro" @click="resolveNote(n.time)">{{ t('anim_detail_resolved_btn') }}</button>
           </div>
