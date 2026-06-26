@@ -54,6 +54,22 @@ export const useExperimentsStore = defineStore('experiments', () => {
 
   async function exportWord(eid: string) { const token=getToken(); const config=useRuntimeConfig(); const r=await fetch(`${config.public.apiBase}/api/experiments/${eid}/export/word`,{headers:{Authorization:`Bearer ${token}`}}); const b=await r.blob(); const url=URL.createObjectURL(b); const a=document.createElement('a'); a.href=url; a.download='experiment.doc'; a.click(); URL.revokeObjectURL(url) }
 
+  async function moveExperiment(expId: string, projectId: string | null): Promise<void> {
+    const proj = projectId ? projects.value.find((p: any) => p.id === projectId) : null
+    await getApi()(`/api/experiments/${expId}/project`, {
+      method: 'PATCH',
+      body: { project_id: projectId },
+    })
+    // Update local state optimistically
+    const exp = experiments.value.find((e: any) => e.id === expId)
+    if (exp) {
+      exp.project_id = projectId ?? null
+      exp.project_name = proj?.name ?? ''
+    }
+    // Refresh project counts
+    await fetchProjects()
+  }
+
   // ── WebSocket event handler (Branch 13) — called by useWebSocket composable ─
   function handleWsEvent(data: any) {
     if (!activeExperiment.value) return
@@ -103,5 +119,6 @@ export const useExperimentsStore = defineStore('experiments', () => {
     addComment, deleteComment, updateProducts, updateAnimalsUsed, updateFigures,
     uploadFile, deleteFile,
     handleWsEvent, clearActiveExperiment,
+    moveExperiment,
   }
 })

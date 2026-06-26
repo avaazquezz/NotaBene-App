@@ -39,7 +39,17 @@ async function onDeleteOrder(o:Order){const ok=await confirmDialog({title:t('inv
 function onReceiveOrder(o:Order){selectedOrder.value=o;showReceiveModal.value=true}
 function onImportDone(r:{imported:number;skipped:number;errors:string[]}){toast.success(t('inv_import_done',{imported:r.imported})+(r.skipped>0?t('inv_import_done_skipped',{skipped:r.skipped}):''));loadData()}
 function alertPriority(i:InventoryItem):{emoji:string;label:string}{if(i.quantity===0)return{emoji:'\ud83d\udce6',label:t('inv_alert_out_of_stock')};if(i.status==='Expir\u00e9')return{emoji:'\ud83d\udeab',label:t('inv_alert_expired')};if(i.status==='Proche p\u00e9remption')return{emoji:'\u23f0',label:t('inv_alert_soon_expiry')};return{emoji:'\u26a0\ufe0f',label:t('inv_alert_low')}}
-onMounted(()=>loadData())
+// Mapa item_id → count de pedidos pendientes (no recibidos ni cancelados)
+const pendingOrdersByItem = computed(() => {
+  const map: Record<string, number> = {}
+  for (const order of store.orders) {
+    if (order.inventory_id && order.status !== 'recu' && order.status !== 'annule') {
+      map[order.inventory_id] = (map[order.inventory_id] || 0) + 1
+    }
+  }
+  return map
+})
+onMounted(()=>{loadData();loadOrders()})
 </script>
 <template>
 <div class="page">
@@ -49,7 +59,7 @@ onMounted(()=>loadData())
 <div class="filters-row"><div class="search-box"><input v-model="store.invFilters.search" type="text" class="search-input" :placeholder="t('inv_search_placeholder')" /></div><select v-model="store.invFilters.category" class="filter-select"><option value="">{{ t('inv_all_categories') }}</option><option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option></select><select v-model="store.invFilters.status" class="filter-select"><option value="">{{ t('inv_all_statuses') }}</option><option value="Neuf">{{ t('inv_status_new') }}</option><option value="Ouvert">{{ t('inv_status_open') }}</option><option value="Proche péremption">{{ t('inv_status_near_expiry') }}</option><option value="Expiré">{{ t('inv_status_expired') }}</option></select><label class="checkbox-label"><input v-model="store.invFilters.showExhausted" type="checkbox" />{{ t('inv_show_exhausted') }}</label></div>
 <div v-if="store.loading" class="loading-state">{{ t('general_loading') }}</div>
 <AppEmptyState v-else-if="store.items.length===0" icon="inventory" :message="t('inv_empty')" :description="t('inv_empty_add')" />
-<div v-else class="table-card"><table class="table"><thead><tr><th>{{ t('inv_col_name') }}</th><th>{{ t('inv_col_cat') }}</th><th>{{ t('inv_col_supplier') }}</th><th>{{ t('inv_col_ref') }}</th><th>{{ t('inv_col_qty') }}</th><th>{{ t('inv_col_status') }}</th><th>{{ t('inv_col_expiry') }}</th><th>{{ t('inv_col_loc') }}</th><th></th></tr></thead><tbody><tr v-for="item in store.items" :key="item.id"><td><div class="cell-name">{{ item.name }}</div><div v-if="item.conditions" class="cell-sub">{{ item.conditions }}</div></td><td><AppBadge v-if="item.category" variant="purple">{{ item.category }}</AppBadge></td><td class="cell-muted">{{ item.supplier||'—' }}</td><td><span>{{ item.reference||'—' }}</span><span v-if="item.lot" class="lot-badge">{{ item.lot }}</span></td><td><span :class="['qty-badge',item.quantity<=0?'qty-zero':item.quantity<=item.threshold?'qty-low':'qty-ok']">{{ item.quantity }} {{ item.unit||'' }}</span></td><td><AppBadge :variant="statusVariant(item.status)">{{ statusLabel(item.status) }}</AppBadge></td><td><span :class="['expiry-text',expiryColor(item.date_expiry)]">{{ formatDate(item.date_expiry) }}</span></td><td class="cell-muted">{{ item.location||'—' }}</td><td><div class="cell-actions"><button class="action-btn" @click="onEditItem(item)">✏️</button><button class="action-btn" @click="onAddLot(item)">📦</button><button class="action-btn action-danger" @click="onDeleteItem(item)">🗑</button></div></td></tr></tbody></table></div>
+<div v-else class="table-card"><table class="table"><thead><tr><th>{{ t('inv_col_name') }}</th><th>{{ t('inv_col_cat') }}</th><th>{{ t('inv_col_supplier') }}</th><th>{{ t('inv_col_ref') }}</th><th>{{ t('inv_col_qty') }}</th><th>{{ t('inv_col_status') }}</th><th>{{ t('inv_col_expiry') }}</th><th>{{ t('inv_col_loc') }}</th><th></th></tr></thead><tbody><tr v-for="item in store.items" :key="item.id"><td><div class="item-name-cell"><div class="cell-name">{{ item.name }}</div><span v-if="pendingOrdersByItem[item.id]" class="pending-order-badge">📦 {{ t('inv_pending_order') }}</span></div><div v-if="item.conditions" class="cell-sub">{{ item.conditions }}</div></td><td><AppBadge v-if="item.category" variant="purple">{{ item.category }}</AppBadge></td><td class="cell-muted">{{ item.supplier||'—' }}</td><td><span>{{ item.reference||'—' }}</span><span v-if="item.lot" class="lot-badge">{{ item.lot }}</span></td><td><span :class="['qty-badge',item.quantity<=0?'qty-zero':item.quantity<=item.threshold?'qty-low':'qty-ok']">{{ item.quantity }} {{ item.unit||'' }}</span></td><td><AppBadge :variant="statusVariant(item.status)">{{ statusLabel(item.status) }}</AppBadge></td><td><span :class="['expiry-text',expiryColor(item.date_expiry)]">{{ formatDate(item.date_expiry) }}</span></td><td class="cell-muted">{{ item.location||'—' }}</td><td><div class="cell-actions"><button class="action-btn" @click="onEditItem(item)">✏️</button><button class="action-btn" @click="onAddLot(item)">📦</button><button class="action-btn action-danger" @click="onDeleteItem(item)">🗑</button></div></td></tr></tbody></table></div>
 <div v-if="store.pages>1" class="pagination"><button class="page-btn" :disabled="store.page<=1" @click="store.fetchItems(store.page-1)">←</button><span class="page-info">{{ store.page }}/{{ store.pages }}</span><button class="page-btn" :disabled="store.page>=store.pages" @click="store.fetchItems(store.page+1)">→</button></div>
 </div>
 <div v-if="activeTab==='orders'" class="tab-content">
@@ -112,6 +122,22 @@ onMounted(()=>loadData())
 .form-group label{font-size:12px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
 .input{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:13px;font-family:inherit;transition:border-color .15s}
 .input:focus{outline:none;border-color:var(--cyan)}.form-error{margin-top:12px;padding:8px 12px;background:var(--red-l);color:var(--red);border-radius:6px;font-size:12px}
+
+.item-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pending-order-badge {
+  font-size: 10px;
+  background: rgba(6,182,212,0.12);
+  color: var(--cyan, #06b6d4);
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
 
 /* ── Mobile: tabla → cards ── */
 @media (max-width: 768px) {

@@ -20,11 +20,20 @@ from app.core.exceptions import (
     ValidationException,
 )
 from app.models.inventory import Inventory
+from app.models.inventory_batch import InventoryBatch
 from app.models.order import Order
 from app.models.user import User
-from app.repositories.inventory_repo import InventoryRepository, OrderRepository
+from app.repositories.inventory_repo import (
+    InventoryBatchRepository,
+    InventoryRepository,
+    OrderRepository,
+    _compute_batch_status,
+)
 from app.schemas.inventory import (
     AddLotRequest,
+    BatchCreate,
+    BatchOut,
+    BatchUpdate,
     ImportItem,
     ImportResult,
     InventoryCreate,
@@ -70,6 +79,10 @@ def _inv_repo(db: AsyncSession = Depends(get_db)) -> InventoryRepository:
 
 def _order_repo(db: AsyncSession = Depends(get_db)) -> OrderRepository:
     return OrderRepository(db)
+
+
+def _batch_repo(db: AsyncSession = Depends(get_db)) -> InventoryBatchRepository:
+    return InventoryBatchRepository(db)
 
 
 async def _get_inventory_item(
@@ -175,6 +188,64 @@ async def get_inventory(
     """Get a single inventory item by ID."""
     item.status = compute_status(item.date_expiry, item.date_ouverture)
     return InventoryOut.model_validate(item)
+
+
+# ── Inventory Batches — Patch/Delete ─────────────────────────────────────────
+# NOTE: these routes MUST be declared before PATCH/DELETE /inventory/{item_id}
+# so FastAPI matches the literal segment "batches" before the {item_id} capture.
+
+@router.patch("/inventory/batches/{batch_id}", response_model=BatchOut)
+async def update_batch(
+    batch_id: uuid.UUID,
+    body: BatchUpdate,
+    inv_repo: InventoryRepository = Depends(_inv_repo),
+    batch_repo: InventoryBatchRepository = Depends(_batch_repo),
+    user: User = Depends(get_current_user),
+) -> BatchOut:
+    """Update a batch (quantity, dates, conditions, etc.)."""
+    batch = await batch_repo.get_by_id(batch_id)
+    if batch is None:
+        raise ResourceNotFoundException("Lot")
+    # Verify the parent inventory item belongs to user's team
+    item = await inv_repo.get_for_team(batch.inventory_id, user.team_id)
+    if item is None:
+        raise AuthorizationException()
+
+    data = body.model_dump(exclude_unset=True)
+    for k, v in data.items():
+        setattr(batch, k, v)
+    # Recompute status if dates changed
+    if "date_expiry" in data or "date_ouverture" in data:
+        batch.status = _compute_batch_status(batch.date_expiry, batch.date_ouverture)
+
+    await inv_repo.db.flush()
+    await inv_repo.db.refresh(batch)
+    await batch_repo.recompute_inventory_quantity(batch.inventory_id, inv_repo)
+    await inv_repo.db.flush()
+    return BatchOut.model_validate(batch)
+
+
+@router.delete("/inventory/batches/{batch_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_batch(
+    batch_id: uuid.UUID,
+    inv_repo: InventoryRepository = Depends(_inv_repo),
+    batch_repo: InventoryBatchRepository = Depends(_batch_repo),
+    user: User = Depends(get_current_user),
+):
+    """Mark a batch as Agotado (quantity=0). Preserves history."""
+    batch = await batch_repo.get_by_id(batch_id)
+    if batch is None:
+        raise ResourceNotFoundException("Lot")
+    item = await inv_repo.get_for_team(batch.inventory_id, user.team_id)
+    if item is None:
+        raise AuthorizationException()
+
+    batch.status = "Agotado"
+    batch.quantity = 0
+    await inv_repo.db.flush()
+    await batch_repo.recompute_inventory_quantity(batch.inventory_id, inv_repo)
+    await inv_repo.db.flush()
+    return Response(status_code=204)
 
 
 @router.patch("/inventory/{item_id}", response_model=InventoryOut)
@@ -385,12 +456,14 @@ async def receive_order(
     body: OrderReceiveRequest,
     order_repo: OrderRepository = Depends(_order_repo),
     inv_repo: InventoryRepository = Depends(_inv_repo),
+    batch_repo: InventoryBatchRepository = Depends(_batch_repo),
     order: Order = Depends(_get_order),
+    user: User = Depends(get_current_user),
 ) -> OrderOut:
     """Mark an order as received.
 
-    If *inventory_id* is set and *quantity* > 0, also increment the
-    linked inventory item's quantity.
+    If *inventory_id* is set, creates an InventoryBatch with the received
+    goods and recomputes the parent inventory item's total quantity.
     """
     order.status = "recu"
     order.received_at = datetime.now(timezone.utc)
@@ -404,31 +477,119 @@ async def receive_order(
         "quantity": order.quantity,
     }
 
-    if order.inventory_id and body.quantity and body.quantity > 0:
+    if order.inventory_id:
         inv_item = await inv_repo.get_for_team(order.inventory_id, order.team_id)
         if inv_item:
-            inv_item.quantity += body.quantity
-
-            if body.lot:
-                inv_item.lot = body.lot
-            if body.expiry:
-                inv_item.date_expiry = body.expiry
-            if body.location:
-                inv_item.location = body.location
-            inv_item.status = compute_status(
-                inv_item.date_expiry, inv_item.date_ouverture,
-            )
-
-            await inv_repo.update(
-                inv_item.id,
-                {
-                    "quantity": inv_item.quantity,
-                    "lot": inv_item.lot,
-                    "date_expiry": inv_item.date_expiry,
-                    "location": inv_item.location,
-                    "status": inv_item.status,
-                },
-            )
+            batch_data: dict = {
+                "lot_number": body.lot,
+                "quantity": body.quantity or order.quantity,
+                "date_expiry": body.expiry,
+                "location": body.location,
+                "order_id": order.id,
+            }
+            # Remove None values so model defaults apply
+            batch_data = {k: v for k, v in batch_data.items() if v is not None}
+            await batch_repo.create_batch(inv_item.id, batch_data, created_by=user.id)
+            await batch_repo.recompute_inventory_quantity(inv_item.id, inv_repo)
 
     updated = await order_repo.update(order.id, updates)
     return OrderOut.model_validate(updated)
+
+
+# ── Inventory Batches — List / Create ────────────────────────────────────────
+
+@router.get("/inventory/{item_id}/batches", response_model=list[BatchOut])
+async def list_batches(
+    show_exhausted: bool = Query(False),
+    batch_repo: InventoryBatchRepository = Depends(_batch_repo),
+    item: Inventory = Depends(_get_inventory_item),
+) -> list[BatchOut]:
+    """List all batches for an inventory item."""
+    batches = await batch_repo.list_for_item(item.id, show_exhausted=show_exhausted)
+    return [BatchOut.model_validate(b) for b in batches]
+
+
+@router.post(
+    "/inventory/{item_id}/batches",
+    status_code=status.HTTP_201_CREATED,
+    response_model=BatchOut,
+)
+async def create_batch(
+    body: BatchCreate,
+    inv_repo: InventoryRepository = Depends(_inv_repo),
+    batch_repo: InventoryBatchRepository = Depends(_batch_repo),
+    item: Inventory = Depends(_get_inventory_item),
+    user: User = Depends(get_current_user),
+) -> BatchOut:
+    """Create a new batch for an inventory item and recompute total quantity."""
+    data = body.model_dump(exclude_unset=True)
+    batch = await batch_repo.create_batch(item.id, data, created_by=user.id)
+    await batch_repo.recompute_inventory_quantity(item.id, inv_repo)
+    await inv_repo.db.flush()
+    await inv_repo.db.refresh(batch)
+    return BatchOut.model_validate(batch)
+
+
+# ── Inventory Batches — Update / Delete ──────────────────────────────────────
+
+@router.patch("/inventory/batches/{batch_id}", response_model=BatchOut)
+async def update_batch(
+    batch_id: uuid.UUID,
+    body: BatchUpdate,
+    inv_repo: InventoryRepository = Depends(_inv_repo),
+    batch_repo: InventoryBatchRepository = Depends(_batch_repo),
+    user: User = Depends(get_current_user),
+) -> BatchOut:
+    """Update a batch (quantity, dates, conditions, etc.) and recompute total."""
+    batch = await batch_repo.get_by_id(batch_id)
+    if batch is None:
+        raise ResourceNotFoundException("Lot")
+    item = await inv_repo.get_for_team(batch.inventory_id, user.team_id)
+    if item is None:
+        raise AuthorizationException()
+
+    data = body.model_dump(exclude_unset=True)
+    for k, v in data.items():
+        setattr(batch, k, v)
+    if "date_expiry" in data or "date_ouverture" in data:
+        batch.status = _compute_batch_status(batch.date_expiry, batch.date_ouverture)
+
+    await inv_repo.db.flush()
+    await batch_repo.recompute_inventory_quantity(batch.inventory_id, inv_repo)
+    await inv_repo.db.flush()
+    await inv_repo.db.refresh(batch)
+    return BatchOut.model_validate(batch)
+
+
+@router.delete("/inventory/batches/{batch_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_batch(
+    batch_id: uuid.UUID,
+    inv_repo: InventoryRepository = Depends(_inv_repo),
+    batch_repo: InventoryBatchRepository = Depends(_batch_repo),
+    user: User = Depends(get_current_user),
+):
+    """Soft-delete: mark batch as Agotado (quantity=0). Preserves history."""
+    batch = await batch_repo.get_by_id(batch_id)
+    if batch is None:
+        raise ResourceNotFoundException("Lot")
+    item = await inv_repo.get_for_team(batch.inventory_id, user.team_id)
+    if item is None:
+        raise AuthorizationException()
+
+    batch.status = "Agotado"
+    batch.quantity = 0
+    await inv_repo.db.flush()
+    await batch_repo.recompute_inventory_quantity(batch.inventory_id, inv_repo)
+    return Response(status_code=204)
+
+
+# ── Cross-Traceability (8D) ───────────────────────────────────────────────────
+
+@router.get("/inventory/{item_id}/experiments")
+async def get_linked_experiments(
+    batch_repo: InventoryBatchRepository = Depends(_batch_repo),
+    item: Inventory = Depends(_get_inventory_item),
+    user: User = Depends(get_current_user),
+) -> list[dict]:
+    """Return experiments that used this inventory item (via products_used JSONB)."""
+    return await batch_repo.get_linked_experiments(item.id, user.team_id)

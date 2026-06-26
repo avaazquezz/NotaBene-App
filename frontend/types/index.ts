@@ -81,6 +81,7 @@ export interface Project {
   created_by: string | null
   created_at: string
   updated_at: string
+  experiment_count?: number
 }
 
 export interface Experiment {
@@ -237,6 +238,23 @@ export interface HistoryEntry {
   comment?: string
 }
 
+export interface InventoryBatch {
+  id: string
+  inventory_id: string
+  lot_number: string | null
+  batch_number: string | null
+  quantity: number
+  date_reception: string | null
+  date_ouverture: string | null
+  date_expiry: string | null
+  conditions: string | null
+  location: string | null
+  status: string
+  order_id: string | null
+  notes: string | null
+  created_at: string
+}
+
 export interface InventoryItem {
   id: string
   team_id: string
@@ -259,6 +277,7 @@ export interface InventoryItem {
   created_by: string | null
   created_at: string
   updated_at: string
+  batches?: InventoryBatch[]
 }
 
 export interface Order {

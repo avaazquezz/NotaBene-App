@@ -11,6 +11,7 @@ from app.models.exp_note import ExpNote
 from app.models.exp_file import ExpFile
 from app.models.protocol import Protocol
 from app.models.inventory import Inventory
+from app.models.inventory_batch import InventoryBatch
 from app.models.order import Order
 from app.models.animal import Animal
 from app.models.animal_facility import Mating, Litter, Cohort, CohortAnimal
@@ -30,6 +31,7 @@ __all__ = [
     "ExpFile",
     "Protocol",
     "Inventory",
+    "InventoryBatch",
     "Order",
     "Animal",
     "Mating", "Litter", "Cohort", "CohortAnimal",

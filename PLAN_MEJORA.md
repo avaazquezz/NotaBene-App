@@ -250,12 +250,12 @@
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 7A.1 | Tarjetas de proyecto estilo Google Drive: nombre, nº experimentos, última modificación, estado badge, etiquetas, menú acciones (renombrar, archivar, eliminar, exportar) | `pages/experiments/index.vue` | ⬜ | Reemplazar grid actual por tarjetas más ricas |
-| 7A.2 | Estados de proyecto visibles en tarjeta: Activo / En pausa / Terminado / Archivado — badge de color | `pages/experiments/index.vue` | ⬜ | |
-| 7A.3 | Al abrir proyecto: vista filtrada con botón "← Volver" + lista de experimentos del proyecto | `pages/experiments/index.vue` | ⬜ | |
-| 7A.4 | Drag & drop de experimento → proyecto: zona de depósito visual sobre tarjeta de proyecto, resaltado durante arrastre, asociar al soltar | `pages/experiments/index.vue` | ⬜ | HTML5 DragEvent (ya usado en ExpFileTable) |
-| 7A.5 | Menú contextual "Mover a proyecto" para móvil (alternativa al drag & drop) | `pages/experiments/index.vue` | ⬜ | Especificación móvil explícita del doc |
-| 7A.6 | Proyecto "Sin clasificar" creado automáticamente para experimentos sin proyecto | `stores/experiments.ts` | ⬜ | |
+| 7A.1 | Tarjetas de proyecto estilo Google Drive: nombre, nº experimentos, última modificación, estado badge, etiquetas, menú acciones (renombrar, archivar, eliminar, exportar) | `pages/experiments/index.vue` | ✅ | Reemplazar grid actual por tarjetas más ricas |
+| 7A.2 | Estados de proyecto visibles en tarjeta: Activo / En pausa / Terminado / Archivado — badge de color | `pages/experiments/index.vue` | ✅ | |
+| 7A.3 | Al abrir proyecto: vista filtrada con botón "← Volver" + lista de experimentos del proyecto | `pages/experiments/index.vue` | ✅ | |
+| 7A.4 | Drag & drop de experimento → proyecto: zona de depósito visual sobre tarjeta de proyecto, resaltado durante arrastre, asociar al soltar | `pages/experiments/index.vue` | ✅ | HTML5 DragEvent (ya usado en ExpFileTable) |
+| 7A.5 | Menú contextual "Mover a proyecto" para móvil (alternativa al drag & drop) | `pages/experiments/index.vue` | ✅ | Especificación móvil explícita del doc |
+| 7A.6 | Proyecto "Sin clasificar" creado automáticamente para experimentos sin proyecto | `stores/experiments.ts` | ✅ | Virtual (frontend only, filtra project_id === null) |
 
 ### 7B — Ficha de experimento: acciones y edición
 
@@ -301,27 +301,27 @@
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 8B.1 | Estructura artículo general > lotes: cada artículo puede tener múltiples lotes (Lote A, B…) con fecha caducidad, cantidad y estado independientes | `pages/inventory.vue` + backend | ⬜ | No sobrescribir lote anterior al añadir stock nuevo |
-| 8B.2 | Cuando lote llega a 0: marcarlo "Agotado", conservar historial, ocultar por defecto con opción de mostrar | `pages/inventory.vue` | ⬜ | Nunca eliminar automáticamente |
-| 8B.3 | Acción "Añadir stock": crea nuevo lote o actualiza el existente. Campos: número lote, cantidad, fecha caducidad, localización | `pages/inventory.vue` | ⬜ | |
-| 8B.4 | En inventario: mostrar pedido en curso, fecha, responsable y estado junto al artículo | `pages/inventory.vue` | ⬜ | |
+| 8B.1 | Estructura artículo general > lotes: cada artículo puede tener múltiples lotes (Lote A, B…) con fecha caducidad, cantidad y estado independientes | `pages/inventory.vue` + backend | ✅ | Tabla relacional `inventory_batches` + sección colapsable en InvModal |
+| 8B.2 | Cuando lote llega a 0: marcarlo "Agotado", conservar historial, ocultar por defecto con opción de mostrar | `pages/inventory.vue` | ✅ | Soft-delete (status=Agotado), toggle "Mostrar agotados" |
+| 8B.3 | Acción "Añadir stock": crea nuevo lote o actualiza el existente. Campos: número lote, cantidad, fecha caducidad, localización | `pages/inventory.vue` | ✅ | InvBatchModal.vue nuevo |
+| 8B.4 | En inventario: mostrar pedido en curso, fecha, responsable y estado junto al artículo | `pages/inventory.vue` | ✅ | Badge "📦 Pedido en curso" en tabla de stock |
 
 ### 8C — Seguimiento de pedidos mejorado
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 8C.1 | Modal "Crear pedido" completa: artículo, proveedor, cantidad, unidad, responsable, fecha de pedido, fecha prevista de entrega, enlace web, comentario | `pages/inventory.vue` | ⬜ | "Abrir enlace de pedido" visible |
-| 8C.2 | Estados de pedido: No pedido / A pedir / Pedido en curso / Recibido / Cancelado / Retrasado | `pages/inventory.vue` | ⬜ | |
-| 8C.3 | Al marcar pedido como "Recibido": flujo para añadir stock (número lote, fecha caducidad, localización), actualizar inventario y cerrar alerta relacionada | `pages/inventory.vue` | ⬜ | |
-| 8C.4 | Alerta automática "Pedido retrasado" si fecha prevista superada sin recibir | Backend + `pages/alerts.vue` | ⬜ | |
+| 8C.1 | Modal "Crear pedido" completa: artículo, proveedor, cantidad, unidad, responsable, fecha de pedido, fecha prevista de entrega, enlace web, comentario | `pages/inventory.vue` | ✅ | Ya existía en Ola 2 |
+| 8C.2 | Estados de pedido: No pedido / A pedir / Pedido en curso / Recibido / Cancelado / Retrasado | `pages/inventory.vue` | ✅ | Ya existía en Ola 2 |
+| 8C.3 | Al marcar pedido como "Recibido": flujo para añadir stock (número lote, fecha caducidad, localización), actualizar inventario y cerrar alerta relacionada | `pages/inventory.vue` | ✅ | OrderReceiveModal crea batch automáticamente; banner informativo añadido |
+| 8C.4 | Alerta automática "Pedido retrasado" si fecha prevista superada sin recibir | Backend + `pages/alerts.vue` | ⬜ | Pendiente para Ola 4 |
 
 ### 8D — Trazabilidad cruzada inventario ↔ experimentos
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 8D.1 | En ficha de reactivo/inventario: sección "Experimentos donde fue usado" (fecha, cantidad, autor, enlace a experimento) | `pages/inventory.vue` | ⬜ | |
-| 8D.2 | Al vincular reactivo a experimento: el experimento aparece en el historial del item de inventario | Backend | ⬜ | |
-| 8D.3 | Alertas visuales en inventario inline: badge "Caducado", badge "Caduca pronto", badge "Stock bajo", badge "Lote no indicado", badge "Referencia ausente" | `pages/inventory.vue` | ⬜ | |
+| 8D.1 | En ficha de reactivo/inventario: sección "Experimentos donde fue usado" (fecha, cantidad, autor, enlace a experimento) | `pages/inventory.vue` | ✅ | Sección colapsable en InvModal, carga lazy |
+| 8D.2 | Al vincular reactivo a experimento: el experimento aparece en el historial del item de inventario | Backend | ✅ | Query JSONB `products_used @> [{"inventory_item_id": "..."}]` |
+| 8D.3 | Alertas visuales en inventario inline: badge "Caducado", badge "Caduca pronto", badge "Stock bajo", badge "Lote no indicado", badge "Referencia ausente" | `pages/inventory.vue` | ⬜ | Pendiente para Ola 4 |
 
 ---
 
@@ -441,12 +441,12 @@
 | 🔴 P0 — Base imprescindible | 6 | i18n Español completo | Medio | ✅ |
 | 🔴 P0 — Base imprescindible | 7B | Botón "Modificar experimento" + barra de acciones | Bajo | ✅ |
 | 🔴 P0 — Base imprescindible | 11 | Export PDF/Word informe científico real | Alto | ✅ |
-| 🟡 P1 — Trazabilidad fuerte | 7A | Proyectos estilo Google Drive + drag & drop | Medio | ⬜ OLA 3 |
+| 🟡 P1 — Trazabilidad fuerte | 7A | Proyectos estilo Google Drive + drag & drop | Medio | ✅ OLA 3 |
 | 🟡 P1 — Trazabilidad fuerte | 7C | Figuras integradas en Resultados | Medio | ✅ |
 | 🟡 P1 — Trazabilidad fuerte | 7D | Menciones @nombre/@All en comentarios | Medio | ⬜ OLA 4 |
 | 🟡 P1 — Trazabilidad fuerte | 8A | Reactivos vinculados desde inventario con snapshot | Medio | ✅ |
-| 🟡 P1 — Trazabilidad fuerte | 8B–8C | Inventario por lotes + pedidos mejorados | Alto | ⬜ OLA 3 |
-| 🟡 P1 — Trazabilidad fuerte | 8D | Trazabilidad cruzada inventario ↔ experimentos | Medio | ⬜ OLA 3 |
+| 🟡 P1 — Trazabilidad fuerte | 8B–8C | Inventario por lotes + pedidos mejorados | Alto | ✅ OLA 3 |
+| 🟡 P1 — Trazabilidad fuerte | 8D | Trazabilidad cruzada inventario ↔ experimentos | Medio | ✅ OLA 3 |
 | 🟡 P1 — Trazabilidad fuerte | 9 | Alertas separadas + menciones @ | Medio | ⬜ OLA 4 |
 | 🟡 P1 — Trazabilidad fuerte | 10A | Estructura navegación animalario | Bajo | ⬜ OLA 5 |
 | 🟡 P1 — Trazabilidad fuerte | 10B–10D | Ficha animal completa + destete + notas/mensajes | Alto | ⬜ OLA 5 |
@@ -528,7 +528,7 @@
 ✅ OLA 2 (completada)  ▶  7C ─ 11
                            FigurePanel4Layouts + ExportPDF/Word
 
-⬜ OLA 3 (pendiente)   ▶  8B+8C ─ 8D ─ 7A
+✅ OLA 3 (completa)    ▶  8B+8C ─ 8D ─ 7A
                            Inventario lotes + trazabilidad cruzada + proyectos Drive
 
 ⬜ OLA 4 (pendiente)   ▶  7D ─ 9

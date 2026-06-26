@@ -749,3 +749,42 @@ async def export_word(
             "Content-Length": str(len(docx_bytes)),
         },
     )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# OLA 3 — Move experiment to project (drag & drop support)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+from pydantic import BaseModel as _BaseModel  # noqa: E402
+
+
+class MoveExperimentBody(_BaseModel):
+    project_id: uuid.UUID | None = None
+
+
+@experiment_router.patch("/{exp_id}/project")
+async def move_experiment_to_project(
+    exp_id: uuid.UUID,
+    body: MoveExperimentBody,
+    repo: ExperimentRepository = Depends(get_experiment_repo),
+    user: User = Depends(get_team_member),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Move an experiment to a different project (or remove from any project)."""
+    exp = await _get_experiment_for_team(exp_id, user.team_id, repo)
+
+    if body.project_id:
+        proj_repo = ProjectRepository(db)
+        proj = await proj_repo.get_by_id(body.project_id)
+        if proj and proj.team_id == user.team_id:
+            exp.project_id = str(body.project_id)
+            exp.project_name = proj.name
+        else:
+            exp.project_id = None
+            exp.project_name = ""
+    else:
+        exp.project_id = None
+        exp.project_name = ""
+
+    await db.commit()
+    return {"ok": True}
