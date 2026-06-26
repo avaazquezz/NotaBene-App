@@ -111,6 +111,8 @@ definePageMeta({})
 const { t } = useI18n()
 const store = useAlertsStore()
 
+useHead({ title: () => `${t('nav_alerts')} — NotaBene` })
+
 const showCreateModal = ref(false)
 const levelFilter = ref('')
 const toast = useToast()

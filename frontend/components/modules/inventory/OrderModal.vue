@@ -18,13 +18,13 @@ const store = useInventoryStore()
 
 const isEdit = computed(() => !!props.editOrder)
 
-const ORDER_STATUSES = [
-  { value: 'a_commander', label: 'À commander' },
-  { value: 'en_cours', label: 'En cours' },
-  { value: 'recu', label: 'Reçu' },
-  { value: 'retard', label: 'Retardé' },
-  { value: 'annule', label: 'Annulé' },
-]
+const ORDER_STATUSES = computed(() => [
+  { value: 'a_commander', label: t('order_status_to_order') },
+  { value: 'en_cours', label: t('order_status_in_progress') },
+  { value: 'recu', label: t('order_status_received') },
+  { value: 'retard', label: t('order_status_delayed') },
+  { value: 'annule', label: t('order_status_cancelled') },
+])
 
 const form = reactive({
   product_name: props.editOrder?.product_name || '',

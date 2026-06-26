@@ -9,7 +9,7 @@
 import { useAuthStore } from '~/stores/auth'
 
 const auth = useAuthStore()
-const { t, locale } = useI18n()
+const { t, locale, setLocale } = useI18n()
 const route = useRoute()
 
 useHead({ title: 'NotaBene Admin Panel' })
@@ -53,10 +53,16 @@ const initials = computed(() => {
     .toUpperCase()
 })
 
-const langLabel = computed(() => (locale.value === 'fr' ? 'EN' : 'FR'))
+const langLabel = computed(() => {
+  if (locale.value === 'fr') return 'EN'
+  if (locale.value === 'en') return 'ES'
+  return 'FR'
+})
 
 function toggleLang() {
-  locale.value = locale.value === 'fr' ? 'en' : 'fr'
+  const next = locale.value === 'fr' ? 'en' : locale.value === 'en' ? 'es' : 'fr'
+  setLocale(next)
+  localStorage.setItem('notabene_lang', next)
 }
 
 async function handleLogout() {

@@ -226,8 +226,11 @@ import { useAuthStore } from '~/stores/auth'
 
 definePageMeta({})
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { tag, fmtDateShort } = useI18nDate()
 const store = useDashboardStore()
+
+useHead({ title: () => `${t('nav_dashboard')} — NotaBene` })
 const auth = useAuthStore()
 
 const chartCanvas = ref<HTMLCanvasElement | null>(null)
@@ -239,7 +242,7 @@ const firstName = computed(() => {
 })
 
 const todayLabel = computed(() =>
-  new Date().toLocaleDateString(locale.value === 'fr' ? 'fr-BE' : 'en-GB', {
+  new Date().toLocaleDateString(tag.value, {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   })
 )
@@ -268,9 +271,7 @@ function slugify(s: string) {
 }
 
 function formatDate(iso: string) {
-  return new Intl.DateTimeFormat(locale.value === 'fr' ? 'fr-BE' : 'en-GB', {
-    day: '2-digit', month: 'short',
-  }).format(new Date(iso))
+  return fmtDateShort(iso)
 }
 
 async function renderChart() {

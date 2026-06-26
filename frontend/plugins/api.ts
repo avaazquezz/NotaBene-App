@@ -35,7 +35,7 @@ export default defineNuxtPlugin((nuxtApp) => {
             // Retry with new token
             options.headers = new Headers(options.headers)
             options.headers.set('Authorization', `Bearer ${authStore.accessToken}`)
-            return $fetch(response.url, options)
+            return $fetch(response.url, options as any)
           }
           // Refresh failed → redirect to login
           authStore.clearState()

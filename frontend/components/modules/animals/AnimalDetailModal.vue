@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Animal } from '~/types'
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { fmtDate, fmtDateTime } = useI18nDate()
 const props = defineProps<{ open: boolean; animal: Animal | null }>()
 const emit = defineEmits<{ close: []; edit: [a: Animal]; updated: [a: Animal] }>()
 const store = useAnimalsStore()
@@ -12,13 +13,11 @@ const noteText = ref(''); const noteLevel = ref('info'); const savingNote = ref(
 watch(() => props.open, v => { if (v) activeTab.value = 'fiche' })
 
 function formatDate(d: string | null | undefined) {
-  if (!d) return '—'
-  return new Date(d).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-US')
+  return fmtDate(d, { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function formatDatetime(d: string | null | undefined) {
-  if (!d) return '—'
-  return new Date(d).toLocaleString(locale.value === 'fr' ? 'fr-FR' : 'en-US')
+  return fmtDateTime(d)
 }
 
 function levelVariant(l: string) {

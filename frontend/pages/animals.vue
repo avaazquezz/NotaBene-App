@@ -2,10 +2,13 @@
 import type { Animal } from '~/types'
 import type { Mating, Litter, Cohort } from '~/stores/animals'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { fmtDate } = useI18nDate()
 const store = useAnimalsStore()
 const toast = useToast()
 const { confirm: confirmDialog } = useConfirm()
+
+useHead({ title: () => `${t('nav_animals')} — NotaBene` })
 
 type SubView = 'registre' | 'accouplements' | 'portees' | 'cohortes' | 'stats' | 'archives'
 const activeView = ref<SubView>('registre')
@@ -27,8 +30,17 @@ watch(() => store.filters.search, () => {
 watch(() => [store.filters.species, store.filters.status, store.filters.tracking_status], () => store.fetchAnimals(1))
 
 function formatDate(d: string | null | undefined) {
-  if (!d) return '—'
-  return new Date(d).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-US')
+  return fmtDate(d, { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function cohortStatusLabel(s: string) {
+  const m: Record<string, string> = {
+    'En cours': t('cohort_st_ongoing'),
+    'Planifié': t('cohort_st_planned'),
+    'Terminé': t('cohort_st_done'),
+    'Terminée': t('cohort_st_done'),
+  }
+  return m[s] || s
 }
 
 function statusVariant(s: string) {
@@ -382,7 +394,7 @@ onMounted(() => loadView('registre'))
       <div v-for="c in store.cohorts" :key="c.id" class="animal-card clickable" @click="onOpenCohort(c)">
         <div class="card-head">
           <strong>{{ c.name }}</strong>
-          <AppBadge :variant="c.status==='En cours'?'green':c.status==='Terminée'?'grey':'orange'">{{ c.status }}</AppBadge>
+          <AppBadge :variant="c.status==='En cours'?'green':c.status==='Terminée'?'grey':'orange'">{{ cohortStatusLabel(c.status) }}</AppBadge>
         </div>
         <div class="card-meta">
           <span v-if="c.project">📁 {{ c.project }}</span>
@@ -461,7 +473,7 @@ onMounted(() => loadView('registre'))
       <div class="meta-grid">
         <div><label>{{ t('exp_projects_title') }}</label><span>{{ activeCohort.project || '—' }}</span></div>
         <div><label>{{ t('exp_form_type_label') }}</label><span>{{ activeCohort.type || '—' }}</span></div>
-        <div><label>{{ t('exp_col_status') }}</label><AppBadge :variant="activeCohort.status==='En cours'?'green':'grey'">{{ activeCohort.status }}</AppBadge></div>
+        <div><label>{{ t('exp_col_status') }}</label><AppBadge :variant="activeCohort.status==='En cours'?'green':'grey'">{{ cohortStatusLabel(activeCohort.status) }}</AppBadge></div>
         <div v-if="activeCohort.sex_criteria"><label>{{ t('anim_sex_criteria') }}</label><span>{{ activeCohort.sex_criteria }}</span></div>
         <div v-if="activeCohort.geno_criteria"><label>{{ t('anim_geno_criteria') }}</label><code>{{ activeCohort.geno_criteria }}</code></div>
       </div>

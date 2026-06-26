@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Protocol } from '~/types'
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { fmtDateTime } = useI18nDate()
 
 const props = defineProps<{ open: boolean; protocol: Protocol | null }>()
 const emit = defineEmits<{ close: []; edit: [p: Protocol]; link: [p: Protocol] }>()
@@ -10,7 +11,7 @@ const activeTab = ref<Tab>('steps')
 watch(() => props.open, v => { if (v) activeTab.value = 'steps' })
 
 function formatDate(d: string) {
-  return new Date(d).toLocaleString(locale.value === 'fr' ? 'fr-FR' : 'en-US')
+  return fmtDateTime(d)
 }
 
 const parsedSteps = computed<string[]>(() => {

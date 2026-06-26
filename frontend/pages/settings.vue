@@ -89,6 +89,38 @@
 
       </div>
 
+      <!-- ── Password change ───────────────────────────────────────────── -->
+      <div class="settings-panel">
+        <h3 class="panel-title">🔒 {{ t('settings_password') }}</h3>
+
+        <div class="form-group">
+          <label class="form-label">{{ t('settings_current_password') }}</label>
+          <input v-model="pwForm.current" type="password" class="form-input" autocomplete="current-password" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">{{ t('settings_new_password') }}</label>
+          <input v-model="pwForm.newPw" type="password" class="form-input" autocomplete="new-password" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">{{ t('settings_confirm_password') }}</label>
+          <input v-model="pwForm.confirm" type="password" class="form-input" autocomplete="new-password" />
+          <span v-if="pwMismatch" class="form-hint" style="color:var(--red)">{{ t('settings_password_mismatch') }}</span>
+        </div>
+
+        <div class="form-actions">
+          <button
+            class="btn btn--primary"
+            :disabled="savingPw || !pwForm.current || !pwForm.newPw || pwMismatch"
+            @click="handleChangePassword"
+          >
+            <svg v-if="savingPw" class="spinner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+            {{ savingPw ? t('saving') : t('settings_change_password') }}
+          </button>
+        </div>
+      </div>
+
       <!-- ── Right: Language + Account info ────────────────────────────── -->
       <div class="settings-right">
         <!-- Language -->
@@ -129,6 +161,23 @@
                 </svg>
               </div>
             </button>
+
+            <button
+              class="lang-btn"
+              :class="{ 'lang-btn--active': currentLang === 'es' }"
+              @click="setLang('es')"
+            >
+              <span class="lang-flag">🇪🇸</span>
+              <div class="lang-info">
+                <span class="lang-name">Español</span>
+                <span class="lang-sub">Interfaz en español</span>
+              </div>
+              <div v-if="currentLang === 'es'" class="lang-check">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="14" height="14">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+              </div>
+            </button>
           </div>
         </div>
 
@@ -148,7 +197,7 @@
               <dt>{{ t('settings_role_account') }}</dt>
               <dd>
                 <span v-if="auth.user?.is_admin" class="badge badge--admin">Admin</span>
-                <span v-else class="badge badge--member">Membre</span>
+                <span v-else class="badge badge--member">{{ t('settings_role_member') }}</span>
               </dd>
             </div>
           </dl>
@@ -165,6 +214,8 @@ definePageMeta({})
 
 const { t, locale, setLocale } = useI18n()
 const auth = useAuthStore()
+
+useHead({ title: () => `${t('settings_title')} — NotaBene` })
 
 // ── Profile form ──────────────────────────────────────────────────────────────
 
@@ -219,17 +270,39 @@ function resetForm() {
   form.lab  = auth.user?.lab  ?? ''
 }
 
+// ── Password change ───────────────────────────────────────────────────────────
+
+const pwForm = reactive({ current: '', newPw: '', confirm: '' })
+const savingPw = ref(false)
+const pwMismatch = computed(() => !!pwForm.confirm && pwForm.newPw !== pwForm.confirm)
+
+async function handleChangePassword() {
+  if (pwMismatch.value || !pwForm.current || !pwForm.newPw) return
+  savingPw.value = true
+  try {
+    await auth.changePassword(pwForm.current, pwForm.newPw)
+    toast.success(t('settings_password_changed'))
+    pwForm.current = ''
+    pwForm.newPw = ''
+    pwForm.confirm = ''
+  } catch (err: any) {
+    toast.error(err?.data?.detail ?? t('error_generic'))
+  } finally {
+    savingPw.value = false
+  }
+}
+
 // ── Language ──────────────────────────────────────────────────────────────────
 
-const currentLang = ref<'fr' | 'en'>('fr')
+const currentLang = ref<'fr' | 'en' | 'es'>('fr')
 
 onMounted(() => {
-  const stored = localStorage.getItem('notabene_lang') as 'fr' | 'en' | null
-  if (stored === 'fr' || stored === 'en') currentLang.value = stored
-  else currentLang.value = locale.value as 'fr' | 'en'
+  const stored = localStorage.getItem('notabene_lang') as 'fr' | 'en' | 'es' | null
+  if (stored === 'fr' || stored === 'en' || stored === 'es') currentLang.value = stored
+  else currentLang.value = locale.value as 'fr' | 'en' | 'es'
 })
 
-async function setLang(lang: 'fr' | 'en') {
+async function setLang(lang: 'fr' | 'en' | 'es') {
   currentLang.value = lang
   await setLocale(lang)
   localStorage.setItem('notabene_lang', lang)
@@ -245,7 +318,8 @@ const teamName = computed(() => teamStore.team?.name ?? '—')
 const memberSince = computed(() => {
   const u = auth.user as any
   if (!u?.created_at) return '—'
-  return new Intl.DateTimeFormat(locale.value === 'fr' ? 'fr-BE' : 'en-GB', {
+  const dtLocale = locale.value === 'fr' ? 'fr-BE' : locale.value === 'es' ? 'es-ES' : 'en-GB'
+  return new Intl.DateTimeFormat(dtLocale, {
     month: 'long', year: 'numeric',
   }).format(new Date(u.created_at))
 })

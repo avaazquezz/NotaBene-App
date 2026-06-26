@@ -10,6 +10,7 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+useHead({ title: 'NotaBene — Digital Lab Notebook' })
 const auth = useAuthStore()
 const router = useRouter()
 

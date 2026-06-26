@@ -63,6 +63,7 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { fmtDateTime } = useI18nDate()
 
 const levelLabel = computed(() => {
   const map: Record<string, string> = {
@@ -84,11 +85,7 @@ const priorityLabel = computed(() => {
 })
 
 function formatDate(iso: string | null): string {
-  if (!iso) return '—'
-  return new Intl.DateTimeFormat('fr-BE', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso))
+  return fmtDateTime(iso)
 }
 </script>
 

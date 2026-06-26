@@ -102,6 +102,14 @@ export const useAuthStore = defineStore('auth', () => {
     })
   }
 
+  async function changePassword(currentPassword: string, newPassword: string) {
+    const api = getApi()
+    await api('/api/auth/change-password', {
+      method: 'POST',
+      body: { current_password: currentPassword, new_password: newPassword },
+    })
+  }
+
   return {
     user,
     accessToken,
@@ -113,6 +121,7 @@ export const useAuthStore = defineStore('auth', () => {
     refreshAccessToken,
     fetchMe,
     updateProfile,
+    changePassword,
     setTokens,
     clearState,
   }

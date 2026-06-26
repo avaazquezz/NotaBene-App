@@ -11,6 +11,8 @@ const { t } = useI18n()
 const teamStore = useTeamStore()
 const auth = useAuthStore()
 
+useHead({ title: () => `${t('nav_team')} — NotaBene` })
+
 const loading = ref(true)
 
 onMounted(async () => {

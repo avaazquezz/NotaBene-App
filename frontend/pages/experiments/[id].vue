@@ -130,7 +130,7 @@
           </div>
         </div>
 
-        <ExpNoteList :notes="exp.notes || []" />
+        <ExpNoteList :notes="exp.notes || []" @delete="doDeleteNote" />
       </div>
 
       <!-- Reagents (BOM) -->
@@ -167,6 +167,7 @@
           :comments="exp.comments || []"
           :exp-id="exp.id"
           @send="doAddComment"
+          @delete="doDeleteComment"
         />
       </div>
 
@@ -207,10 +208,13 @@ import { useWebSocket } from '~/composables/useWebSocket'
 definePageMeta({})
 const route = useRoute()
 const store = useExperimentsStore()
+
+useHead({ title: () => exp.value ? `${exp.value.title} — NotaBene` : 'NotaBene' })
 const config = useRuntimeConfig()
 const toast = useToast()
 const { confirm: confirmDialog } = useConfirm()
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { fmtDate, voiceLang } = useI18nDate()
 
 const expId = computed(() => route.params.id as string)
 const exp = computed(() => store.activeExperiment)
@@ -339,6 +343,13 @@ async function doAddStep(description: string) {
 }
 
 // ── Notes ────────────────────────────────────────────────────────────────────
+async function doDeleteNote(noteId: string) {
+  try {
+    await store.deleteNote(expId.value, noteId)
+  } catch {
+    toast.error(t('exp_note_error'))
+  }
+}
 async function doAddNote() {
   if (!newNoteText.value.trim()) return
   addingNote.value = true
@@ -356,6 +367,13 @@ async function doAddNote() {
 // ── Comments ─────────────────────────────────────────────────────────────────
 async function doAddComment(text: string) {
   await store.addComment(expId.value, text)
+}
+async function doDeleteComment(commentId: string) {
+  try {
+    await store.deleteComment(expId.value, commentId)
+  } catch {
+    toast.error(t('exp_note_error'))
+  }
 }
 
 // ── Products ─────────────────────────────────────────────────────────────────
@@ -403,7 +421,7 @@ function startVoice() {
   }
 
   recognition = new SpeechRecognition()
-  recognition.lang = locale.value === 'fr' ? 'fr-FR' : 'en-US'
+  recognition.lang = voiceLang.value
   recognition.interimResults = true
   recognition.continuous = true
 
@@ -432,8 +450,7 @@ function stopVoice() {
 
 // ── Display helpers ──────────────────────────────────────────────────────────
 function formatDate(dateStr: string | undefined) {
-  if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString(locale.value === 'fr' ? 'fr-FR' : 'en-GB')
+  return fmtDate(dateStr, { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function channelColor(channel: string) {

@@ -65,7 +65,7 @@ function formatDate(iso: string): string {
       </thead>
       <tbody>
         <tr v-for="u in users" :key="u.id">
-          <td>
+          <td :data-label="t('admin_col_name')">
             <div class="admin-user-cell">
               <div class="admin-user-avatar" :class="{ 'admin-user-admin': u.is_admin }">
                 {{ initials(u.name) }}
@@ -76,24 +76,24 @@ function formatDate(iso: string): string {
               </div>
             </div>
           </td>
-          <td class="admin-td-muted">{{ u.email }}</td>
-          <td>
+          <td :data-label="t('admin_col_email')" class="admin-td-muted">{{ u.email }}</td>
+          <td :data-label="t('admin_col_role')">
             <span class="badge badge-purple">{{ roleLabel(u.role) }}</span>
           </td>
-          <td class="admin-td-muted">{{ u.team_name || '—' }}</td>
-          <td>
+          <td :data-label="t('admin_col_team')" class="admin-td-muted">{{ u.team_name || '—' }}</td>
+          <td :data-label="t('admin_col_plan')">
             <span class="badge" :class="u.plan === 'pro' || u.plan === 'enterprise' ? 'badge-blue' : 'badge-grey'">
               {{ u.plan || 'Free' }}
             </span>
           </td>
-          <td class="admin-td-muted">{{ formatDate(u.created_at) }}</td>
-          <td class="admin-td-muted">{{ u.last_seen_at ? formatDate(u.last_seen_at) : t('admin_never') }}</td>
-          <td>
+          <td :data-label="t('admin_col_joined')" class="admin-td-muted">{{ formatDate(u.created_at) }}</td>
+          <td :data-label="t('admin_col_last_seen')" class="admin-td-muted">{{ u.last_seen_at ? formatDate(u.last_seen_at) : t('admin_never') }}</td>
+          <td :data-label="t('admin_col_status')">
             <span class="badge" :class="u.is_active ? 'badge-green' : 'badge-red'">
               {{ u.is_active ? t('admin_status_active') : t('admin_status_suspended') }}
             </span>
           </td>
-          <td>
+          <td :data-label="t('admin_col_actions')">
             <div class="admin-actions">
               <button class="icon-btn" :title="t('admin_action_view')" @click="emit('view', u)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -155,4 +155,42 @@ function formatDate(iso: string): string {
 .admin-icon-red:hover { color: var(--red); background: var(--red-l); }
 .admin-loading { text-align: center; padding: 40px; color: var(--muted); }
 .table-count { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+@media (max-width: 768px) {
+  table { display: block; }
+  thead { display: none; }
+  tbody tr {
+    display: block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+  }
+  tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border: none !important;
+    gap: 8px;
+    font-size: 13px;
+  }
+  tbody td:not(:last-child) {
+    border-bottom: 1px solid rgba(0,212,255,0.06) !important;
+    padding-bottom: 8px;
+    margin-bottom: 2px;
+  }
+  tbody td::before {
+    content: attr(data-label);
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+    min-width: 90px;
+  }
+  .admin-actions { justify-content: flex-end; flex-wrap: wrap; }
+}
 </style>
