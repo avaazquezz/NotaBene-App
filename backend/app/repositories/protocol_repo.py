@@ -108,6 +108,11 @@ class ProtocolRepository(BaseRepository[Protocol]):
             archived=False,
             usage_count=0,
             created_by=created_by,
+            # OLA-1 new fields
+            recommended_reagents=list(source.recommended_reagents or []),
+            recommended_antibodies=list(source.recommended_antibodies or []),
+            experimental_conditions=source.experimental_conditions,
+            linked_files=list(source.linked_files or []),
         )
         self.db.add(copy)
         await self.db.flush()

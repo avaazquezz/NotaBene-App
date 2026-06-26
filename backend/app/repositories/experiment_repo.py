@@ -134,6 +134,17 @@ class ExperimentRepository:
         await self.db.flush()
         return obj
 
+    async def get_note(self, exp_id: uuid.UUID, note_id: uuid.UUID) -> ExpNote | None:
+        result = await self.db.execute(
+            select(ExpNote).where(ExpNote.id == note_id, ExpNote.exp_id == exp_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def delete_note(self, note: ExpNote) -> bool:
+        await self.db.delete(note)
+        await self.db.flush()
+        return True
+
     async def list_files(self, exp_id: uuid.UUID) -> list[ExpFile]:
         result = await self.db.execute(
             select(ExpFile).where(ExpFile.exp_id == exp_id).order_by(ExpFile.created_at.desc())

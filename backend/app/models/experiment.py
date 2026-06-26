@@ -71,6 +71,8 @@ class Experiment(Base):
         UUID(as_uuid=True), nullable=True
     )
     linked_protocol_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # OLA-1 Tarea 3: immutable snapshot of the protocol at time of linking
+    protocol_snapshot: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),

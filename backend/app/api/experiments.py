@@ -241,6 +241,34 @@ async def create_experiment(
         if proj and proj.team_id == user.team_id:
             data["project_name"] = proj.name
 
+    # OLA-1 Tarea 3: save immutable protocol snapshot if protocol linked at creation
+    linked_proto_id = data.pop("linked_protocol_id", None)
+    if linked_proto_id:
+        from app.models.protocol import Protocol as ProtocolModel
+        result = await repo.db.execute(
+            select(ProtocolModel).where(
+                ProtocolModel.id == linked_proto_id,
+                ProtocolModel.team_id == user.team_id,
+            )
+        )
+        proto = result.scalar_one_or_none()
+        if proto:
+            data["linked_protocol_id"] = proto.id
+            data["linked_protocol_name"] = proto.name
+            data["protocol_snapshot"] = {
+                "id": str(proto.id),
+                "name": proto.name,
+                "category": proto.category,
+                "description": proto.description,
+                "steps": proto.steps,
+                "reagents": proto.reagents,
+                "conditions": proto.conditions,
+                "recommended_reagents": list(proto.recommended_reagents or []),
+                "recommended_antibodies": list(proto.recommended_antibodies or []),
+                "experimental_conditions": proto.experimental_conditions,
+                "snapshotted_at": datetime.now(timezone.utc).isoformat(),
+            }
+
     exp = await repo.create(data)
 
     for idx, step in enumerate(steps_data):
@@ -582,3 +610,142 @@ async def add_comment(
         "data": comment,
     })
     return comment
+
+
+@experiment_router.delete("/{exp_id}/comments/{comment_uid}")
+async def delete_comment(
+    exp_id: uuid.UUID,
+    comment_uid: str,
+    repo: ExperimentRepository = Depends(get_experiment_repo),
+    user: User = Depends(get_team_member),
+):
+    exp = await _get_experiment_for_team(exp_id, user.team_id, repo)
+    comments = list(exp.comments or [])
+    # Allow deletion by uid; only allow if own comment or any (team collaboration)
+    comments = [c for c in comments if c.get("uid") != comment_uid]
+    await repo.update(exp, {"comments": comments})
+    return Response(status_code=204)
+
+
+# === NOTE DELETE ===
+
+@experiment_router.delete("/{exp_id}/notes/{note_id}")
+async def delete_note(
+    exp_id: uuid.UUID,
+    note_id: uuid.UUID,
+    repo: ExperimentRepository = Depends(get_experiment_repo),
+    user: User = Depends(get_team_member),
+):
+    await _get_experiment_for_team(exp_id, user.team_id, repo)
+    note = await repo.get_note(exp_id, note_id)
+    if note is None:
+        raise ResourceNotFoundException("Note introuvable.")
+    await repo.delete_note(note)
+    return Response(status_code=204)
+
+
+# === STEP EDIT ===
+
+@experiment_router.patch("/{exp_id}/steps/{step_id}", response_model=ExpStepResponse)
+async def update_step(
+    exp_id: uuid.UUID,
+    step_id: uuid.UUID,
+    body: StepCreate,
+    repo: ExperimentRepository = Depends(get_experiment_repo),
+    user: User = Depends(get_team_member),
+) -> ExpStepResponse:
+    await _get_experiment_for_team(exp_id, user.team_id, repo)
+    step = await repo.get_step(exp_id, step_id)
+    if step is None:
+        raise ResourceNotFoundException("Etape introuvable.")
+    step.description = body.description
+    return ExpStepResponse.model_validate(step)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# OLA 2 — Export endpoints (PDF & Word scientific reports)
+# These replace the previous stub GET /export/word.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+import io as _io  # noqa: E402
+
+from fastapi.responses import StreamingResponse  # noqa: E402
+
+from app.schemas.export import ExportOptionsSchema  # noqa: E402
+from app.services.export_service import (  # noqa: E402
+    ExportOptions as _ExportOptions,
+    ExportService,
+)
+
+
+def _get_export_service(db: AsyncSession) -> ExportService:
+    """Build ExportService with optional MinIO integration."""
+    try:
+        minio_svc = _minio()
+    except Exception:
+        minio_svc = None
+    return ExportService(db=db, minio_service=minio_svc)
+
+
+@experiment_router.post("/{exp_id}/export/pdf")
+async def export_pdf(
+    exp_id: uuid.UUID,
+    body: ExportOptionsSchema,
+    repo: ExperimentRepository = Depends(get_experiment_repo),
+    user: User = Depends(get_team_member),
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    """Generate a PDF scientific report for the experiment (OLA 2)."""
+    from fastapi import HTTPException
+
+    await _get_experiment_for_team(exp_id, user.team_id, repo)
+    svc = _get_export_service(db)
+    opts = _ExportOptions(**body.model_dump())
+
+    try:
+        pdf_bytes, filename = await svc.generate_pdf(exp_id, user.team_id, opts)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    return StreamingResponse(
+        _io.BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(pdf_bytes)),
+        },
+    )
+
+
+@experiment_router.post("/{exp_id}/export/word")
+async def export_word(
+    exp_id: uuid.UUID,
+    body: ExportOptionsSchema,
+    repo: ExperimentRepository = Depends(get_experiment_repo),
+    user: User = Depends(get_team_member),
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    """Generate a Word (.docx) scientific report for the experiment (OLA 2)."""
+    from fastapi import HTTPException
+
+    await _get_experiment_for_team(exp_id, user.team_id, repo)
+    svc = _get_export_service(db)
+    opts = _ExportOptions(**body.model_dump())
+
+    try:
+        docx_bytes, filename = await svc.generate_word(exp_id, user.team_id, opts)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    return StreamingResponse(
+        _io.BytesIO(docx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(docx_bytes)),
+        },
+    )

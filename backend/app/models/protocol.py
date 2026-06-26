@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func, text
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String as SAString
 
@@ -36,6 +36,17 @@ class Protocol(Base):
     )
     usage_count: Mapped[int] = mapped_column(
         Integer, default=0, server_default=text("0")
+    )
+    # ── Fields added OLA-1 (Tarea 3) ─────────────────────────────────────────
+    recommended_reagents: Mapped[list] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb"), nullable=False
+    )
+    recommended_antibodies: Mapped[list] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb"), nullable=False
+    )
+    experimental_conditions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    linked_files: Mapped[list] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb"), nullable=False
     )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

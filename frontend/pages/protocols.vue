@@ -3,6 +3,7 @@ import type { Protocol } from '~/types'
 const { t } = useI18n()
 const { fmtDate } = useI18nDate()
 const store = useProtocolsStore()
+const expStore = useExperimentsStore()
 const toast = useToast()
 const { confirm: confirmDialog } = useConfirm()
 
@@ -17,6 +18,16 @@ const showImport = ref(false)
 const showLinkModal = ref(false); const linkProtocol = ref<Protocol | null>(null)
 const experiments = ref<{ id: string; title: string }[]>([])
 const selectedExpId = ref(''); const linkLoading = ref(false); const linkError = ref('')
+
+// ── Advanced filters (OLA-1 Tarea 3.4) ───────────────────────────────────────
+const advFilters = reactive({
+  project_id: '',
+  author: '',
+  date_from: '',
+  date_to: '',
+  tag_search: '',
+})
+const showAdvanced = ref(false)
 
 // ── View ─────────────────────────────────────────────────────────────────────
 type ViewMode = 'grid' | 'list'
@@ -106,8 +117,30 @@ function onSaved() {
   store.fetchMeta()
 }
 
+// ── Advanced filters client-side post-filter ─────────────────────────────────
+const displayedProtocols = computed(() => {
+  let list = store.protocols
+  if (advFilters.date_from) {
+    const from = new Date(advFilters.date_from).getTime()
+    list = list.filter(p => new Date(p.created_at).getTime() >= from)
+  }
+  if (advFilters.date_to) {
+    const to = new Date(advFilters.date_to + 'T23:59:59').getTime()
+    list = list.filter(p => new Date(p.created_at).getTime() <= to)
+  }
+  if (advFilters.tag_search.trim()) {
+    const q = advFilters.tag_search.trim().toLowerCase()
+    list = list.filter(p => (p.tags ?? []).some(tag => tag.toLowerCase().includes(q)))
+  }
+  return list
+})
+
 onMounted(async () => {
-  await Promise.all([store.fetchProtocols(1), store.fetchMeta()])
+  await Promise.all([
+    store.fetchProtocols(1),
+    store.fetchMeta(),
+    expStore.fetchProjects(),
+  ])
 })
 </script>
 
@@ -156,6 +189,41 @@ onMounted(async () => {
     </div>
   </div>
 
+  <!-- Advanced filters (OLA-1 Tarea 3.4) -->
+  <div class="adv-toggle-row">
+    <button class="adv-toggle-btn" @click="showAdvanced = !showAdvanced">
+      {{ showAdvanced ? '▾' : '▸' }} {{ t('prot_adv_filters') }}
+    </button>
+    <span v-if="advFilters.project_id || advFilters.date_from || advFilters.date_to" class="adv-active-label">
+      • Filtres actifs
+    </span>
+  </div>
+  <div v-if="showAdvanced" class="adv-filters-bar">
+    <!-- Project filter -->
+    <div class="adv-field">
+      <label>{{ t('prot_filter_project') }}</label>
+      <select v-model="advFilters.project_id" class="filter-select">
+        <option value="">{{ t('prot_all_projects') }}</option>
+        <option v-for="p in expStore.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+      </select>
+    </div>
+    <!-- Date from -->
+    <div class="adv-field">
+      <label>{{ t('prot_filter_date_from') }}</label>
+      <input v-model="advFilters.date_from" type="date" class="filter-select" />
+    </div>
+    <!-- Date to -->
+    <div class="adv-field">
+      <label>{{ t('prot_filter_date_to') }}</label>
+      <input v-model="advFilters.date_to" type="date" class="filter-select" />
+    </div>
+    <!-- Tag search -->
+    <div class="adv-field">
+      <label>Tags</label>
+      <input v-model="advFilters.tag_search" class="filter-select" :placeholder="t('prot_filter_tags_ph')" />
+    </div>
+  </div>
+
   <!-- Tag filters -->
   <div v-if="store.availableTags.length" class="tags-filter-bar">
     <span class="tags-label">{{ t('prot_tags_label') }}</span>
@@ -172,14 +240,14 @@ onMounted(async () => {
   <!-- Loading / empty -->
   <div v-if="store.loading" class="loading-state">{{ t('prot_loading') }}</div>
 
-  <AppEmptyState v-else-if="!store.protocols.length && !store.loading"
+  <AppEmptyState v-else-if="!displayedProtocols.length && !store.loading"
     icon="protocols"
     :message="store.filters.search || store.filters.category ? t('prot_no_results') : t('prot_empty')"
     :description="store.filters.archived ? '' : t('prot_empty_desc')" />
 
   <!-- Grid view -->
   <div v-else-if="viewMode === 'grid'" class="protocols-grid">
-    <ProtocolCard v-for="p in store.protocols" :key="p.id" :protocol="p"
+    <ProtocolCard v-for="p in displayedProtocols" :key="p.id" :protocol="p"
       @open="onOpen" @edit="onEdit" @archive="onArchive" @duplicate="onDuplicate" @delete="onDelete" />
   </div>
 
@@ -192,7 +260,7 @@ onMounted(async () => {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="p in store.protocols" :key="p.id" class="clickable-row" @click="onOpen(p)">
+        <tr v-for="p in displayedProtocols" :key="p.id" class="clickable-row" @click="onOpen(p)">
           <td :data-label="t('prot_col_name')">
             <div class="list-name">{{ p.name }}</div>
             <div v-if="p.description" class="list-desc">{{ p.description.slice(0, 80) }}{{ p.description.length > 80 ? '…' : '' }}</div>
@@ -359,4 +427,11 @@ onMounted(async () => {
 .link-hint { font-size:13px; color:var(--text2); line-height:1.5; margin:0 }
 .form-error { background:rgba(255,59,59,.1); border:1px solid var(--red); border-radius:6px; padding:8px 12px; color:var(--red); font-size:13px }
 .form-footer { display:flex; justify-content:flex-end; gap:8px }
+.adv-toggle-row { display:flex; align-items:center; gap:8px; margin-bottom:8px }
+.adv-toggle-btn { background:transparent; border:none; color:var(--text2); font-size:12px; font-family:inherit; cursor:pointer; padding:4px 0 }
+.adv-toggle-btn:hover { color:var(--cyan) }
+.adv-active-label { font-size:11px; color:var(--cyan); font-weight:600 }
+.adv-filters-bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; padding:12px 14px; background:var(--surface); border:1px solid var(--border); border-radius:8px }
+.adv-field { display:flex; flex-direction:column; gap:4px }
+.adv-field label { font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.3px }
 </style>

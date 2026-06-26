@@ -1,14 +1,36 @@
 <script setup lang="ts">
-import type { Protocol } from '~/types'
+import type { Protocol, ProtocolExperiment } from '~/types'
 const { t } = useI18n()
-const { fmtDateTime } = useI18nDate()
+const { fmtDateTime, fmtDate } = useI18nDate()
 
 const props = defineProps<{ open: boolean; protocol: Protocol | null }>()
 const emit = defineEmits<{ close: []; edit: [p: Protocol]; link: [p: Protocol] }>()
 
-type Tab = 'steps' | 'reagents' | 'info'
+type Tab = 'steps' | 'reagents' | 'info' | 'used_in' | 'extras'
 const activeTab = ref<Tab>('steps')
-watch(() => props.open, v => { if (v) activeTab.value = 'steps' })
+
+const usedInExps = ref<ProtocolExperiment[]>([])
+const usedInLoading = ref(false)
+
+watch(() => props.open, async v => {
+  if (!v) return
+  activeTab.value = 'steps'
+  if (props.protocol) {
+    await loadUsedIn(props.protocol.id)
+  }
+})
+
+async function loadUsedIn(protocolId: string) {
+  usedInLoading.value = true
+  try {
+    const { $api } = useNuxtApp()
+    usedInExps.value = await ($api as any)(`/api/protocols/${protocolId}/experiments`)
+  } catch {
+    usedInExps.value = []
+  } finally {
+    usedInLoading.value = false
+  }
+}
 
 function formatDate(d: string) {
   return fmtDateTime(d)
@@ -33,6 +55,16 @@ function categoryColor(cat: string | null): string {
   const h = [...cat].reduce((acc, c) => acc + c.charCodeAt(0), 0)
   const colors = ['var(--cyan)', 'var(--purple)', 'var(--green)', 'var(--orange)', 'var(--yellow)']
   return colors[h % colors.length]
+}
+
+function expStatusClass(status: string): string {
+  const m: Record<string, string> = {
+    'Planifiée': 'status-blue',
+    'En cours': 'status-orange',
+    'Terminée': 'status-green',
+    'Suspendue': 'status-grey',
+  }
+  return m[status] || 'status-grey'
 }
 </script>
 
@@ -73,6 +105,13 @@ function categoryColor(cat: string | null): string {
       <button :class="['tab-btn', { active: activeTab === 'reagents' }]" @click="activeTab = 'reagents'">
         {{ t('prot_prev_reagents') }}
       </button>
+      <button :class="['tab-btn', { active: activeTab === 'extras' }]" @click="activeTab = 'extras'">
+        {{ t('prot_tab_extras') }}
+      </button>
+      <button :class="['tab-btn', { active: activeTab === 'used_in' }]" @click="activeTab = 'used_in'">
+        {{ t('prot_tab_used_in') }}
+        <span v-if="protocol.usage_count" class="uses-count">{{ protocol.usage_count }}</span>
+      </button>
       <button :class="['tab-btn', { active: activeTab === 'info' }]" @click="activeTab = 'info'">
         {{ t('prot_prev_info') }}
       </button>
@@ -101,6 +140,72 @@ function categoryColor(cat: string | null): string {
           <div class="block-label">{{ t('prot_prev_conditions_label') }}</div>
           <pre class="reagents-pre">{{ protocol.conditions }}</pre>
         </div>
+      </div>
+    </div>
+
+    <!-- Extras (OLA-1) -->
+    <div v-if="activeTab === 'extras'" class="tab-content">
+      <div v-if="!protocol.recommended_reagents?.length && !protocol.recommended_antibodies?.length && !protocol.experimental_conditions && !protocol.linked_files?.length"
+        class="empty-tab">—</div>
+      <div v-else class="extras-grid">
+        <div v-if="protocol.recommended_reagents?.length">
+          <div class="block-label">{{ t('prot_recommended_reagents_label') }}</div>
+          <ul class="extras-list">
+            <li v-for="r in protocol.recommended_reagents" :key="r">{{ r }}</li>
+          </ul>
+        </div>
+        <div v-if="protocol.recommended_antibodies?.length">
+          <div class="block-label">{{ t('prot_recommended_antibodies_label') }}</div>
+          <ul class="extras-list">
+            <li v-for="ab in protocol.recommended_antibodies" :key="ab">{{ ab }}</li>
+          </ul>
+        </div>
+        <div v-if="protocol.experimental_conditions" style="grid-column:1/-1">
+          <div class="block-label">{{ t('prot_experimental_conditions_label') }}</div>
+          <pre class="reagents-pre">{{ protocol.experimental_conditions }}</pre>
+        </div>
+        <div v-if="protocol.linked_files?.length" style="grid-column:1/-1">
+          <div class="block-label">{{ t('prot_linked_files_label') }}</div>
+          <ul class="extras-list">
+            <li v-for="f in protocol.linked_files" :key="f">
+              <a v-if="f.startsWith('http')" :href="f" target="_blank" rel="noopener" class="file-link">{{ f }}</a>
+              <span v-else>{{ f }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Used in experiments (OLA-1 Tarea 3.2) -->
+    <div v-if="activeTab === 'used_in'" class="tab-content">
+      <div v-if="usedInLoading" class="empty-tab">{{ t('prot_used_in_loading') }}</div>
+      <div v-else-if="!usedInExps.length" class="empty-tab">{{ t('prot_used_in_empty') }}</div>
+      <div v-else>
+        <div class="used-in-header">{{ t('prot_used_in_title', { n: usedInExps.length }) }}</div>
+        <table class="used-table">
+          <thead>
+            <tr>
+              <th>{{ t('prot_exp_col_title') }}</th>
+              <th>{{ t('prot_exp_col_project') }}</th>
+              <th>{{ t('prot_exp_col_status') }}</th>
+              <th>{{ t('prot_exp_col_date') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="exp in usedInExps" :key="exp.id">
+              <td>
+                <NuxtLink :to="`/experiments/${exp.id}`" class="exp-link" @click="$emit('close')">
+                  {{ exp.title }}
+                </NuxtLink>
+              </td>
+              <td class="text-muted">{{ exp.project_name || '—' }}</td>
+              <td>
+                <span class="status-badge" :class="expStatusClass(exp.status)">{{ exp.status }}</span>
+              </td>
+              <td class="text-muted text-nowrap">{{ fmtDate(exp.created_at) }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -147,4 +252,22 @@ function categoryColor(cat: string | null): string {
 .info-item { display:flex; flex-direction:column; gap:4px }
 .info-item label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px }
 .info-item span { font-size:13px; color:var(--text) }
+.uses-count { background:var(--cyan); color:#000; border-radius:10px; font-size:10px; font-weight:800; padding:1px 6px; margin-left:4px }
+.used-in-header { font-size:13px; color:var(--text2); margin-bottom:10px; font-weight:600 }
+.used-table { width:100%; border-collapse:collapse; font-size:12px }
+.used-table th { background:var(--surface2); padding:7px 10px; text-align:left; font-size:11px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.3px; border-bottom:1px solid var(--border) }
+.used-table td { padding:8px 10px; border-bottom:1px solid var(--border); color:var(--text) }
+.exp-link { color:var(--cyan); text-decoration:none; font-weight:600 }
+.exp-link:hover { text-decoration:underline }
+.status-badge { padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600 }
+.status-blue { background:rgba(0,100,255,.15); color:#4da6ff }
+.status-orange { background:rgba(255,140,0,.15); color:var(--orange) }
+.status-green { background:rgba(0,200,100,.15); color:var(--green) }
+.status-grey { background:rgba(128,128,128,.15); color:var(--text2) }
+.text-muted { color:var(--text2) }
+.text-nowrap { white-space:nowrap }
+.extras-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+.extras-list { margin:4px 0 0 0; padding:0 0 0 16px; color:var(--text2); font-size:13px; line-height:1.8 }
+.file-link { color:var(--cyan); text-decoration:none }
+.file-link:hover { text-decoration:underline }
 </style>

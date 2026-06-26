@@ -208,6 +208,13 @@
 | 2026-06-26 | Fase 6 | ✅ Fechas localizadas 3 idiomas — `composables/useI18nDate.ts` (nuevo): BCP-47 mapping + `fmtDate`/`fmtDateTime`/`fmtDateShort`/`voiceLang`. Aplicado en 13 archivos (pages + components) |
 | 2026-06-26 | Fase 6 | ✅ Badges de estado (inventario + pedidos) traducidos — `statusLabel()`, `orderStatusLabel()`, `cohortStatusLabel()` con claves i18n. Filtros conservan valores DB en FR |
 | 2026-06-26 | Fase 6 | ✅ Toggle idioma admin.vue cicla FR→EN→ES con `setLocale()` + localStorage |
+| 2026-06-26 | Fase 7B | ✅ Botón "Modificar experimento" prominente + `ExpEditModal.vue` (todos los campos) + barra de acciones rápidas (resultado, reactivo, animal, nota, PDF, Word) |
+| 2026-06-26 | Fase 8A | ✅ `ExpReagentTable.vue` → "Reactivos y elementos usados" (10 tipos) + `InventoryPickerModal.vue` + snapshot inmutable al vincular desde inventario (campo `inventory_item_id` + datos fijos) |
+| 2026-06-26 | Fase 12 | ✅ Protocolo: reactivos/anticuerpos recomendados, condiciones, archivos vinculados + endpoint "usado en X experimentos" + snapshot inmutable en experimento (`protocol_snapshot` JSONB) + filtros avanzados (proyecto, fechas, etiquetas, autor) |
+| 2026-06-26 | Migración | ✅ `0006_ola1_protocol_fields_and_snapshot.py` — añade campos a `protocols` y `protocol_snapshot` a `experiments` |
+| 2026-06-26 | Fase 7C | ✅ `ExpFigurePanel.vue` overhaul completo (891 líneas): 4 layouts (single/side-by-side/triple/grid-2x2), sublabels A/B/C/D, drag-drop upload, título/leyenda/interpretación por figura, numeración automática, checkbox "incluir en export". Figuras movidas al tab Resultados. |
+| 2026-06-26 | Fase 11 | ✅ `ExpExportModal.vue` + `backend/app/services/export_service.py` (1082 líneas): PDF via weasyprint (portada, secciones científicas, figuras, tablas) + Word via python-docx (headings reales, tablas editables, imágenes embebidas). Endpoints POST /export/pdf y /export/word. |
+| 2026-06-26 | i18n | ✅ 1083 claves sincronizadas en FR/EN/ES — fig_* (figuras) + exp_export_* (modal export) + claves protocolo OLA1 |
 | 2026-06-26 | Fix | ✅ CORS dev — `backend/app/main.py` añade `http://localhost:3000` siempre (no solo en ENVIRONMENT=development) |
 | 2026-06-26 | Fix | ✅ Auth "Failed to fetch" — `plugins/api.ts` detecta `hostname === 'localhost'` y usa `http://localhost:8000` como baseURL (evita CORS con API de producción) |
 | 2026-06-26 | Fix | ✅ Vite HMR WebSocket en Docker — `nuxt.config.ts` configura `hmr.port: 24678`, `docker-compose.yml` expone `24678:24678` |
@@ -432,15 +439,105 @@
 | Prioridad (PDF §10) | Fase | Tarea principal | Esfuerzo |
 |---------------------|------|-----------------|----------|
 | 🔴 P0 — Base imprescindible | 6 | i18n Español completo | Medio |
-| 🔴 P0 — Base imprescindible | 7B | Botón "Modificar experimento" + acciones visibles en ficha | Bajo |
-| 🔴 P0 — Base imprescindible | 11 | Export PDF/Word informe científico real | Alto |
-| 🟡 P1 — Trazabilidad fuerte | 7A | Proyectos estilo Google Drive + drag & drop | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 7C | Figuras integradas en Resultados | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 7D | Menciones @nombre/@All en comentarios | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 8A–8D | Inventario por lotes + pedidos + trazabilidad cruzada | Alto |
-| 🟡 P1 — Trazabilidad fuerte | 9 | Alertas separadas + menciones @ | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 10B–10D | Ficha animal completa + destete + notas/mensajes | Alto |
-| 🟡 P1 — Trazabilidad fuerte | 10G.5 | Import Excel/CSV animales | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 12 | Protocolos: snapshot + reactivos recomendados + uso en experimentos | Medio |
-| 🟢 P2 — Animalario avanzado | 10E–10F | Cruces completos + camadas + cohortes + colonias | Alto |
-| 🟢 P2 — Animalario avanzado | 10G.6–10G.8 | Estadísticas animales + export + historial completo | Alto |
+| 🔴 P0 — Base imprescindible | 7B | Botón "Modificar experimento" + acciones visibles en ficha | Bajo | ✅ |
+| 🔴 P0 — Base imprescindible | 11 | Export PDF/Word informe científico real | Alto | ✅ |
+| 🟡 P1 — Trazabilidad fuerte | 7A | Proyectos estilo Google Drive + drag & drop | Medio | ⬜ |
+| 🟡 P1 — Trazabilidad fuerte | 7C | Figuras integradas en Resultados | Medio | ✅ |
+| 🟡 P1 — Trazabilidad fuerte | 7D | Menciones @nombre/@All en comentarios | Medio | ⬜ |
+| 🟡 P1 — Trazabilidad fuerte | 8A | Reactivos vinculados desde inventario con snapshot | Medio | ✅ |
+| 🟡 P1 — Trazabilidad fuerte | 8B–8D | Inventario por lotes + pedidos + trazabilidad cruzada | Alto | ⬜ |
+| 🟡 P1 — Trazabilidad fuerte | 9 | Alertas separadas + menciones @ | Medio | ⬜ |
+| 🟡 P1 — Trazabilidad fuerte | 10B–10D | Ficha animal completa + destete + notas/mensajes | Alto | ⬜ |
+| 🟡 P1 — Trazabilidad fuerte | 10G.5 | Import Excel/CSV animales | Medio | ⬜ |
+| 🟡 P1 — Trazabilidad fuerte | 12 | Protocolos: snapshot + reactivos recomendados + uso en experimentos | Medio | ✅ |
+| 🟢 P2 — Animalario avanzado | 10E–10F | Cruces completos + camadas + cohortes + colonias | Alto | ⬜ |
+| 🟢 P2 — Animalario avanzado | 10G.6–10G.8 | Estadísticas animales + export + historial completo | Alto | ⬜ |
+
+---
+
+## Orden de implementación recomendado (Fases 7–12)
+
+> Ordenado por **impacto en el usuario × urgencia del producto × esfuerzo**. Cada ola agrupa tareas que se pueden hacer en paralelo sin bloqueos entre sí. Las dependencias técnicas se indican explícitamente.
+
+---
+
+### Ola 1 — Ganancias rápidas P0 *(días)*
+
+> Estas tres tareas desbloquean el uso diario y sientan las bases de la trazabilidad. Son las de mayor retorno por hora invertida.
+
+| Orden | Fase | Tarea | Esfuerzo | Razón |
+|-------|------|-------|----------|-------|
+| 1 | 7B | Botón "Modificar experimento" + acciones visibles en barra superior | Bajo | P0 — Un experimento sin edición visible es inutilizable. Se implementa en horas y el impacto es inmediato. |
+| 2 | 8A | Vincular reactivos desde inventario en experimento (autocompletado + snapshot) | Medio | P0/P1 — Base de toda la trazabilidad inventario↔experimento. Bloquea 8D y determina la calidad del export 11. |
+| 3 | 12 | Protocolos: snapshot inmutable + reactivos recomendados + uso en experimentos | Medio | P1 — El snapshot protege datos históricos: sin esto, modificar un protocolo altera retroactivamente experimentos ya realizados. |
+
+---
+
+### Ola 2 — Output científico P0 *(semanas)*
+
+> El mayor impacto percibido del producto. Requiere que 7C (figuras) y 8A (reactivos) estén hechos para que el informe sea completo.
+
+| Orden | Fase | Tarea | Esfuerzo | Razón |
+|-------|------|-------|----------|-------|
+| 4 | 7C | Figuras integradas en sección Resultados (disposiciones, leyendas, numeración) | Medio | P1 — Prerrequisito visual del export. Sin figuras bien estructuradas, el informe exportado es incompleto. |
+| 5 | 11 | Export PDF/Word — informe científico completo (modal de selección + plantilla limpia) | Alto | P0 — Es el output final del científico. Mayor diferenciador del producto frente a alternativas. |
+
+---
+
+### Ola 3 — Trazabilidad fuerte P1 *(semanas)*
+
+> Cierra el ciclo de inventario y organización de experimentos. Se puede paralelizar 8B+8C con 7A.
+
+| Orden | Fase | Tarea | Esfuerzo | Razón |
+|-------|------|-------|----------|-------|
+| 6 | 8B + 8C | Inventario por lotes + pedidos mejorados (estados, flujo recepción, alertas retrasados) | Alto | P1 — Sin lotes, el inventario es una tabla simple sin trazabilidad real. 8C cierra el ciclo pedido→recepción→stock. |
+| 7 | 8D | Trazabilidad cruzada inventario ↔ experimentos (historial bidireccional) | Medio | P1 — Depende de 8A. Completa el círculo: desde el reactivo se ven los experimentos donde se usó. |
+| 8 | 7A | Proyectos estilo Google Drive + drag & drop + menú contextual móvil | Medio | P1 — Sin estructura de proyectos, la lista de experimentos crece sin orden. El drag & drop reutiliza la lógica de ExpFileTable. |
+
+---
+
+### Ola 4 — Colaboración de equipo P1 *(semanas)*
+
+> Implementar el sistema de menciones **una sola vez** en 7D y reutilizarlo en alertas (9) y animalario (10D). El orden importa.
+
+| Orden | Fase | Tarea | Esfuerzo | Razón |
+|-------|------|-------|----------|-------|
+| 9 | 7D | Menciones @nombre/@All en comentarios de experimento + estado leído/no leído | Medio | P1 — Núcleo del sistema de menciones compartido. Hecho aquí, se reutiliza directamente en 9.6 y 10D.3 sin duplicar lógica. |
+| 10 | 9 | Alertas: separación automáticas/manuales + menciones @ + acciones rápidas inventario | Medio | P1 — Depende de 7D (sistema @ ya listo). Cierra el circuito de notificaciones y conecta inventario con alertas. |
+
+---
+
+### Ola 5 — Animalario completo P1/P2 *(meses)*
+
+> Módulo de mayor complejidad. Se construye de dentro hacia afuera: estructura → ficha → cruces → estadísticas.
+
+| Orden | Fase | Tarea | Esfuerzo | Razón |
+|-------|------|-------|----------|-------|
+| 11 | 10A | Estructura de navegación: tarjetas/carpetas clicables (Colonias, Cruces, Camadas, Cohortes…) | Bajo | P1 — Prerrequisito UX para todo lo que sigue. Sin estructura clara, añadir fichas y cruces confunde la interfaz. |
+| 12 | 10B–10D | Ficha animal completa + creación progresiva + destete + notas/mensajes con @menciones | Alto | P1 — Núcleo del animalario. Reutiliza el sistema @ de 7D. Sin esto los campos básicos (genotipo, colonia, camada) no existen. |
+| 13 | 10G.5 | Import Excel/CSV de animales (plantilla, previsualización, correspondencia columnas) | Medio | P1 — Alta demanda en labs con registros existentes. No depende de 10E–10F: se puede hacer en paralelo con el punto 12. |
+| 14 | 10E–10F | Cruces completos + camadas + cohortes + líneas + colonias + generaciones | Alto | P2 — Funcionalidad avanzada de reproducción. Solo iniciar tras 10B estable y probado. |
+| 15 | 10G.6–10G.8 | Estadísticas animales (KPIs, gráficos, filtros) + export Excel/CSV/PDF + historial cronológico | Alto | P2 — Cierra el módulo. Requiere todos los datos estructurados de 10B–10F para que las métricas sean significativas. |
+
+---
+
+### Mapa visual de olas
+
+```
+OLA 1 (días)    ▶  7B ─ 8A ─ 12
+                   Quick wins + fundamentos de trazabilidad
+
+OLA 2 (semanas) ▶  7C ─ 11
+                   Figuras → Export científico completo
+
+OLA 3 (semanas) ▶  8B+8C ─ 8D ─ 7A
+                   Inventario real + organización de proyectos
+
+OLA 4 (semanas) ▶  7D ─ 9
+                   Sistema @ una vez → alertas + experimentos
+
+OLA 5 (meses)   ▶  10A ─ 10B-D ─ 10G.5 ─ 10E-F ─ 10G.6-8
+                   Animalario de dentro hacia afuera
+```
+
+> **Regla de decisión**: si hay capacidad para trabajar en paralelo, combinar siempre tareas de **distinto módulo** de la misma ola (ej. 8B+8C en inventario mientras se hace 7A en experimentos). Nunca empezar una ola siguiente sin tener los prerrequisitos de la anterior estables.

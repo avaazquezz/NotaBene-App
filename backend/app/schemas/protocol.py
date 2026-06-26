@@ -42,6 +42,11 @@ class ProtocolCreate(BaseModel):
     tags: list[str] = Field(default_factory=list)
     reagents: str | None = None
     conditions: str | None = None
+    # OLA-1 new fields
+    recommended_reagents: list[str] = Field(default_factory=list)
+    recommended_antibodies: list[str] = Field(default_factory=list)
+    experimental_conditions: str | None = None
+    linked_files: list[str] = Field(default_factory=list)
 
     @field_validator("name")
     @classmethod
@@ -72,6 +77,11 @@ class ProtocolUpdate(BaseModel):
     tags: list[str] | None = None
     reagents: str | None = None
     conditions: str | None = None
+    # OLA-1 new fields
+    recommended_reagents: list[str] | None = None
+    recommended_antibodies: list[str] | None = None
+    experimental_conditions: str | None = None
+    linked_files: list[str] | None = None
 
     @field_validator("name")
     @classmethod
@@ -127,6 +137,11 @@ class ProtocolOut(BaseModel):
     conditions: str | None
     archived: bool
     usage_count: int
+    # OLA-1 new fields
+    recommended_reagents: list[str] = Field(default_factory=list)
+    recommended_antibodies: list[str] = Field(default_factory=list)
+    experimental_conditions: str | None = None
+    linked_files: list[str] = Field(default_factory=list)
     created_by: uuid.UUID | None
     created_at: datetime
     updated_at: datetime

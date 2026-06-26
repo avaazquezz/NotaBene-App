@@ -1,18 +1,19 @@
 <!-- ─────────────────────────────────────────────────────────────────────────────
-  NotaBene — Experiment Detail Page
-  Branch 6 — Tabs: Protocol, Results, Reagents, Animals, Files, Discussion
+  NotaBene — Experiment Detail Page  (OLA-1 Tarea 1)
+  Tabs: Protocol, Results, Reagents, Animals, Files, Discussion, History
 ────────────────────────────────────────────────────────────────────────────── -->
 <template>
   <div class="page" v-if="exp">
-    <!-- Header -->
+    <!-- ── Header ─────────────────────────────────────────────────────────── -->
     <div class="exp-header">
       <div class="exp-header-left">
         <button class="btn btn-outline btn-sm" @click="goBack">{{ t('exp_detail_back') }}</button>
         <h1 class="exp-title">{{ exp.title }}</h1>
         <div class="exp-meta">
+          <span class="badge" :class="statusBadgeClass(exp.status)">{{ statusLabel(exp.status) }}</span>
           <span class="badge badge-grey">{{ exp.type || '—' }}</span>
-          <span v-if="exp.project_name" class="meta-chip">{{ exp.project_name }}</span>
-          <span class="meta-chip">{{ formatDate(exp.created_at) }}</span>
+          <span v-if="exp.project_name" class="meta-chip">📁 {{ exp.project_name }}</span>
+          <span class="meta-chip">📅 {{ formatDate(exp.created_at) }}</span>
           <span v-if="exp.tags?.length" style="display:flex;gap:3px;flex-wrap:wrap">
             <span v-for="tag in exp.tags" :key="tag" class="tag">{{ tag }}</span>
           </span>
@@ -23,24 +24,30 @@
         <select v-model="expStatus" class="status-select" @change="doStatusChange">
           <option v-for="s in STATUS_OPTIONS" :key="s.value" :value="s.value">{{ s.label }}</option>
         </select>
-        <button class="btn btn-outline btn-sm" @click="showEditModal = true">{{ t('exp_detail_edit') }}</button>
-        <div class="dropdown-wrapper">
-          <button class="btn btn-outline btn-sm" @click="exportOpen = !exportOpen">{{ t('exp_detail_export') }}</button>
-          <div v-if="exportOpen" class="dropdown-menu">
-            <button @click="doExportPdf">{{ t('exp_detail_export_pdf') }}</button>
-          </div>
-        </div>
+        <AppButton variant="blue" size="sm" @click="showEditModal = true">
+          {{ t('exp_action_bar_modify') }}
+        </AppButton>
         <button class="btn btn-red btn-sm" @click="confirmDelete">🗑️</button>
       </div>
     </div>
 
-    <!-- Goal / Readout box -->
+    <!-- ── Goal / Readout box ─────────────────────────────────────────────── -->
     <div v-if="exp.goal || exp.readout" class="goal-box">
       <div v-if="exp.goal"><strong>{{ t('exp_detail_objective') }}&nbsp;:</strong> {{ exp.goal }}</div>
       <div v-if="exp.readout"><strong>{{ t('exp_detail_readout') }}&nbsp;:</strong> {{ exp.readout }}</div>
     </div>
 
-    <!-- Antibody table (read-only) -->
+    <!-- ── Quick action bar ───────────────────────────────────────────────── -->
+    <div class="action-bar">
+      <button class="action-btn" @click="activateTab('results')">{{ t('exp_action_bar_add_result') }}</button>
+      <button class="action-btn" @click="activateTab('reagents')">{{ t('exp_action_bar_add_reagent') }}</button>
+      <button class="action-btn" @click="activateTab('animals')">{{ t('exp_action_bar_add_animal') }}</button>
+      <button class="action-btn" @click="activateTab('results')">{{ t('exp_action_bar_add_note') }}</button>
+      <button class="action-btn" @click="showExportModal = true">{{ t('exp_action_bar_pdf') }}</button>
+      <button class="action-btn" @click="showExportModal = true">{{ t('exp_action_bar_word') }}</button>
+    </div>
+
+    <!-- ── Antibodies (legacy read-only) ─────────────────────────────────── -->
     <div v-if="exp.antibodies?.length" class="detail-section">
       <h3>{{ t('exp_detail_antibodies') }}</h3>
       <table>
@@ -66,7 +73,7 @@
       </table>
     </div>
 
-    <!-- Tabs -->
+    <!-- ── Tabs ───────────────────────────────────────────────────────────── -->
     <div class="exp-tabs">
       <button
         v-for="tab in TABS"
@@ -80,10 +87,21 @@
       </button>
     </div>
 
-    <!-- Tab Content -->
+    <!-- ── Tab Content ─────────────────────────────────────────────────────── -->
     <div class="tab-content">
       <!-- Protocol -->
       <div v-if="activeTab === 'protocol'">
+        <!-- Show snapshot if available, otherwise live data -->
+        <div v-if="protocolContent" class="protocol-header">
+          <span v-if="exp.protocol_snapshot" class="snapshot-badge">
+            {{ t('exp_protocol_snapshot_label') }}
+            <span class="snapshot-hint">{{ t('exp_protocol_snapshot_notice') }}</span>
+          </span>
+          <button v-if="exp.linked_protocol_id" class="btn btn-outline btn-sm" @click="showProtocolEditModal = true">
+            {{ t('exp_action_bar_edit_protocol') }}
+          </button>
+        </div>
+
         <ExpStepList
           v-if="exp.steps?.length"
           :steps="exp.steps"
@@ -92,20 +110,14 @@
           @delete="doDeleteStep"
           @add="doAddStep"
         />
-        <div v-else-if="exp.protocol_text" class="protocol-text">
-          <pre>{{ exp.protocol_text }}</pre>
+        <div v-else-if="protocolContent" class="protocol-text">
+          <pre>{{ protocolContent }}</pre>
         </div>
         <div v-else class="empty">
           <h3>{{ t('exp_no_steps') }}</h3>
           <p>{{ t('exp_add_via_edit') }}</p>
         </div>
 
-        <!-- Figures section -->
-        <ExpFigurePanel
-          :figures="exp.figures"
-          :exp-id="exp.id"
-          @update="doUpdateFigures"
-        />
       </div>
 
       <!-- Results -->
@@ -131,6 +143,14 @@
         </div>
 
         <ExpNoteList :notes="exp.notes || []" @delete="doDeleteNote" />
+
+        <!-- Figures as subsection of Results (spec 7C) -->
+        <ExpFigurePanel
+          :figures="exp.figures"
+          :exp-id="exp.id"
+          @update="doUpdateFigures"
+          @update:figures="doUpdateFigures"
+        />
       </div>
 
       <!-- Reagents (BOM) -->
@@ -187,12 +207,28 @@
       </div>
     </div>
 
-    <!-- Edit modal -->
-    <ExpModal
-      v-if="showEditModal"
+    <!-- ── Edit experiment modal (OLA-1) ──────────────────────────────────── -->
+    <ExpEditModal
+      :open="showEditModal"
       :experiment="exp"
       @close="showEditModal = false"
       @saved="onEditSaved"
+    />
+
+    <!-- ── Legacy edit modal (fallback) ──────────────────────────────────── -->
+    <ExpModal
+      v-if="showProtocolEditModal"
+      :experiment="exp"
+      @close="showProtocolEditModal = false"
+      @saved="onEditSaved"
+    />
+
+    <!-- ── Export modal (OLA-2) ───────────────────────────────────────────── -->
+    <ExpExportModal
+      v-if="showExportModal"
+      :exp-id="exp.id"
+      :exp-title="exp.title"
+      @close="showExportModal = false"
     />
   </div>
 
@@ -220,14 +256,20 @@ const expId = computed(() => route.params.id as string)
 const exp = computed(() => store.activeExperiment)
 const activeTab = ref('protocol')
 const showEditModal = ref(false)
-const exportOpen = ref(false)
+const showProtocolEditModal = ref(false)
+const showExportModal = ref(false)
 
 const newNoteText = ref('')
 const newNoteType = ref('observation')
 const isRecording = ref(false)
 const addingNote = ref(false)
 
-// API values stay in French; labels are translated
+// Show the protocol text from snapshot (preferred) or fallback to protocol_text
+const protocolContent = computed(() => {
+  if (exp.value?.protocol_snapshot?.steps) return exp.value.protocol_snapshot.steps
+  return exp.value?.protocol_text || null
+})
+
 const STATUS_OPTIONS = computed(() => [
   { value: 'Planifiée', label: t('status_planned') },
   { value: 'En cours',  label: t('status_in_progress') },
@@ -259,7 +301,7 @@ const wsTitle = computed(() => {
 })
 const unreadComments = ref(0)
 
-// ── WebSocket (Branch 13) ─────────────────────────────────────────────────
+// ── WebSocket ─────────────────────────────────────────────────────────────
 const { status: wsStatus, connect: wsConnect, disconnect: wsDisconnect } = useWebSocket({
   url: () => {
     const wsBase = config.public.apiBase.replace(/^http/, 'ws')
@@ -269,7 +311,7 @@ const { status: wsStatus, connect: wsConnect, disconnect: wsDisconnect } = useWe
   roomKey: 'experiments',
 })
 
-// ── Lifecycle ────────────────────────────────────────────────────────────────
+// ── Lifecycle ────────────────────────────────────────────────────────────
 onMounted(async () => {
   await store.fetchExperiment(expId.value)
   wsConnect()
@@ -280,10 +322,14 @@ onUnmounted(() => {
   store.clearActiveExperiment()
 })
 
-// ── Actions ──────────────────────────────────────────────────────────────────
+// ── Actions ──────────────────────────────────────────────────────────────
 function goBack() {
   store.clearActiveExperiment()
   navigateTo('/experiments')
+}
+
+function activateTab(key: string) {
+  activeTab.value = key
 }
 
 function statusLabel(status: string): string {
@@ -294,6 +340,16 @@ function statusLabel(status: string): string {
     'Suspendue': t('status_suspended'),
   }
   return m[status] || status
+}
+
+function statusBadgeClass(status: string): string {
+  const m: Record<string, string> = {
+    'Planifiée': 'badge-blue',
+    'En cours': 'badge-orange',
+    'Terminée': 'badge-green',
+    'Suspendue': 'badge-grey',
+  }
+  return m[status] || 'badge-grey'
 }
 
 async function doStatusChange() {
@@ -327,11 +383,12 @@ async function confirmDelete() {
   }
 }
 
-function onEditSaved() {
+function onEditSaved(_updated?: Experiment) {
   showEditModal.value = false
+  showProtocolEditModal.value = false
 }
 
-// ── Steps ────────────────────────────────────────────────────────────────────
+// ── Steps ────────────────────────────────────────────────────────────────
 async function doToggleStep(stepId: string) {
   await store.toggleStep(expId.value, stepId)
 }
@@ -342,7 +399,7 @@ async function doAddStep(description: string) {
   await store.addStep(expId.value, description)
 }
 
-// ── Notes ────────────────────────────────────────────────────────────────────
+// ── Notes ────────────────────────────────────────────────────────────────
 async function doDeleteNote(noteId: string) {
   try {
     await store.deleteNote(expId.value, noteId)
@@ -364,7 +421,7 @@ async function doAddNote() {
   }
 }
 
-// ── Comments ─────────────────────────────────────────────────────────────────
+// ── Comments ─────────────────────────────────────────────────────────────
 async function doAddComment(text: string) {
   await store.addComment(expId.value, text)
 }
@@ -376,22 +433,27 @@ async function doDeleteComment(commentId: string) {
   }
 }
 
-// ── Products ─────────────────────────────────────────────────────────────────
+// ── Products ─────────────────────────────────────────────────────────────
 async function doUpdateProducts(products: any[]) {
-  await store.updateProducts(expId.value, products)
+  try {
+    await store.updateProducts(expId.value, products)
+    toast.success(t('exp_reagent_save'))
+  } catch {
+    toast.error(t('general_error'))
+  }
 }
 
-// ── Animals ──────────────────────────────────────────────────────────────────
+// ── Animals ──────────────────────────────────────────────────────────────
 async function doUpdateAnimals(animals: any[]) {
   await store.updateAnimalsUsed(expId.value, animals)
 }
 
-// ── Figures ──────────────────────────────────────────────────────────────────
+// ── Figures ──────────────────────────────────────────────────────────────
 async function doUpdateFigures(figures: any[]) {
   await store.updateFigures(expId.value, figures)
 }
 
-// ── Files ────────────────────────────────────────────────────────────────────
+// ── Files ────────────────────────────────────────────────────────────────
 async function doUploadFile(file: File) {
   await store.uploadFile(expId.value, file)
 }
@@ -399,13 +461,10 @@ async function doDeleteFile(fileId: string) {
   await store.deleteFile(expId.value, fileId)
 }
 
-// ── Export ───────────────────────────────────────────────────────────────────
-function doExportPdf() {
-  exportOpen.value = false
-  window.print()
-}
+// ── Export ─────────────────────────────────────────────────────────────────
+// Export is handled by ExpExportModal — showExportModal = true opens it
 
-// ── Voice dictation ──────────────────────────────────────────────────────────
+// ── Voice dictation ──────────────────────────────────────────────────────
 let recognition: any = null
 
 function startVoice() {
@@ -448,7 +507,7 @@ function stopVoice() {
   isRecording.value = false
 }
 
-// ── Display helpers ──────────────────────────────────────────────────────────
+// ── Display helpers ──────────────────────────────────────────────────────
 function formatDate(dateStr: string | undefined) {
   return fmtDate(dateStr, { day: '2-digit', month: 'short', year: 'numeric' })
 }
@@ -472,10 +531,10 @@ function historyBadge(event: string) {
 <style scoped>
 .exp-header {
   display: flex; justify-content: space-between; align-items: flex-start;
-  margin-bottom: 24px; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 16px; gap: 16px; flex-wrap: wrap;
 }
 .exp-header-left { display: flex; flex-direction: column; gap: 8px; }
-.exp-title { font-size: 22px; font-weight: 800; color: #fff; }
+.exp-title { font-size: 22px; font-weight: 800; color: #fff; margin: 0; }
 .exp-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .exp-header-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
@@ -484,24 +543,25 @@ function historyBadge(event: string) {
 }
 .ws-on { background: var(--green); box-shadow: 0 0 6px var(--green); }
 .ws-off { background: var(--red); }
+.ws-reconnecting { background: var(--orange); }
 
 .status-select {
   background: rgba(0,0,0,.3); border: 1.5px solid var(--border); border-radius: 8px;
   color: var(--text); padding: 6px 10px; font-size: 12px;
 }
 
-.dropdown-wrapper { position: relative; }
-.dropdown-menu {
-  position: absolute; top: 100%; right: 0; margin-top: 4px;
-  background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px;
-  z-index: 50; min-width: 160px;
+/* Action bar */
+.action-bar {
+  display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto;
+  padding: 10px 14px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; flex-wrap: nowrap; -webkit-overflow-scrolling: touch;
 }
-.dropdown-menu button {
-  display: block; width: 100%; text-align: left; padding: 8px 14px;
-  background: none; border: none; color: var(--text); cursor: pointer;
-  font-size: 13px;
+.action-btn {
+  white-space: nowrap; padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  cursor: pointer; background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text2); transition: .15s; font-family: inherit; flex-shrink: 0;
 }
-.dropdown-menu button:hover { background: var(--cyan-dim); }
+.action-btn:hover { background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan); }
 
 .goal-box {
   background: var(--cyan-dim); border-left: 3px solid var(--cyan);
@@ -509,6 +569,19 @@ function historyBadge(event: string) {
   font-size: 13px; line-height: 1.5;
 }
 .goal-box strong { color: var(--cyan); }
+
+/* Protocol header */
+.protocol-header {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
+}
+.snapshot-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--cyan-dim); color: var(--cyan); font-size: 12px; font-weight: 600;
+  padding: 3px 10px; border-radius: 20px; border: 1px solid var(--cyan);
+}
+.snapshot-hint {
+  font-weight: 400; color: var(--text2); font-size: 11px;
+}
 
 /* Tabs */
 .exp-tabs {
@@ -573,4 +646,28 @@ function historyBadge(event: string) {
 
 .detail-section { margin-bottom: 24px; }
 .detail-section h3 { font-size: 14px; font-weight: 700; color: var(--cyan); margin-bottom: 10px; }
+
+/* Badge variants */
+.badge-blue { background: rgba(0,100,255,.15); color: #4da6ff; border: 1px solid rgba(0,100,255,.2); }
+.badge-orange { background: rgba(255,140,0,.15); color: var(--orange); border: 1px solid rgba(255,140,0,.2); }
+.badge-green { background: rgba(0,200,100,.15); color: var(--green); border: 1px solid rgba(0,200,100,.2); }
+.badge-grey { background: rgba(128,128,128,.15); color: var(--text2); border: 1px solid rgba(128,128,128,.2); }
+
+/* Meta chip */
+.meta-chip {
+  background: var(--surface2); color: var(--text2); border-radius: 12px;
+  padding: 2px 10px; font-size: 12px;
+}
+
+/* Tag */
+.tag {
+  background: var(--cyan-dim); color: var(--cyan); border-radius: 10px;
+  padding: 2px 8px; font-size: 11px;
+}
+
+@media (max-width: 768px) {
+  .exp-header { flex-direction: column; }
+  .exp-header-right { flex-wrap: wrap; }
+  .action-bar { gap: 4px; }
+}
 </style>
