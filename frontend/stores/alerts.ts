@@ -121,9 +121,11 @@ export const useAlertsStore = defineStore('alerts', () => {
 
   function connectWs() {
     if (_wsDisconnect) return // already connected — don't create a duplicate
-    import('~/composables/useWebSocket').then(({ useWebSocket }) => {
-      const config = useRuntimeConfig()
-      const wsBase = config.public.apiBase.replace(/^http/, 'ws')
+    Promise.all([
+      import('~/composables/useWebSocket'),
+      import('~/composables/useWsBase'),
+    ]).then(([{ useWebSocket }, { useWsBase }]) => {
+      const wsBase = useWsBase()
       const { connect, disconnect } = useWebSocket({
         url: () => `${wsBase}/api/alerts/ws`,
         onMessage: (data) => handleWsEvent(data),

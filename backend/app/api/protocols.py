@@ -246,9 +246,26 @@ async def link_to_experiment(
     if experiment is None:
         raise ResourceNotFoundException("Expérience introuvable.")
 
+    from datetime import datetime, timezone
+
     # Link experiment → protocol
     experiment.linked_protocol_id = proto.id
     experiment.linked_protocol_name = proto.name
+
+    # OLA-1 Tarea 3: save immutable snapshot of protocol at time of linking
+    experiment.protocol_snapshot = {
+        "id": str(proto.id),
+        "name": proto.name,
+        "category": proto.category,
+        "description": proto.description,
+        "steps": proto.steps,
+        "reagents": proto.reagents,
+        "conditions": proto.conditions,
+        "recommended_reagents": list(proto.recommended_reagents or []),
+        "recommended_antibodies": list(proto.recommended_antibodies or []),
+        "experimental_conditions": proto.experimental_conditions,
+        "snapshotted_at": datetime.now(timezone.utc).isoformat(),
+    }
     db.add(experiment)
 
     # Increment usage counter atomically
@@ -256,6 +273,39 @@ async def link_to_experiment(
     await db.commit()
     await db.refresh(proto)
     return ProtocolOut.model_validate(proto)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Protocol usage — list experiments linked to this protocol
+# ══════════════════════════════════════════════════════════════════════════════
+
+@router.get("/{protocol_id}/experiments")
+async def get_protocol_experiments(
+    proto: Protocol = Depends(_get_protocol),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    """Return all experiments that have this protocol linked (same team)."""
+    result = await db.execute(
+        select(Experiment).where(
+            and_(
+                Experiment.linked_protocol_id == proto.id,
+                Experiment.team_id == user.team_id,
+            )
+        ).order_by(Experiment.created_at.desc())
+    )
+    experiments = result.scalars().all()
+    return [
+        {
+            "id": str(e.id),
+            "title": e.title,
+            "status": e.status,
+            "created_by": str(e.created_by) if e.created_by else None,
+            "created_at": e.created_at.isoformat(),
+            "project_name": e.project_name,
+        }
+        for e in experiments
+    ]
 
 
 # ══════════════════════════════════════════════════════════════════════════════

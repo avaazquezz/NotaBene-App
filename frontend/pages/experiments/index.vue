@@ -1,33 +1,70 @@
 <!-- ─────────────────────────────────────────────────────────────────────────────
   NotaBene — Experiments List Page
-  Branch 6 — Project grid + experiment table with search, filters, status cycle
+  Ola 3 (7A) — Project grid Google Drive style + drag & drop
 ────────────────────────────────────────────────────────────────────────────── -->
 <template>
   <div class="page">
-    <!-- Project Grid -->
+    <!-- Project Grid header -->
     <div class="section-header">
       <h2 class="section-title">{{ t('exp_projects_title') }}</h2>
       <button class="btn btn-outline btn-sm" @click="showProjectModal = true">{{ t('exp_new_project_btn') }}</button>
     </div>
-    <div class="project-scroll">
+
+    <!-- Active project bar (replaces grid when a project is selected) -->
+    <div v-if="activeProjectId !== null" class="active-project-bar">
+      <button class="btn btn-outline btn-sm" @click="clearProjectFilter">
+        {{ t('proj_back_btn') }}
+      </button>
+      <span class="active-project-name">
+        {{ activeProjectId === 'unclassified' ? t('proj_unclassified') : store.projects.find(p => p.id === activeProjectId)?.name }}
+      </span>
+    </div>
+
+    <!-- Project Grid — Google Drive style -->
+    <div v-else class="project-grid">
+      <!-- Sin clasificar — virtual card -->
+      <div
+        class="project-card project-card--unclassified"
+        :class="{ active: activeProjectId === 'unclassified', 'drag-over': dragOverProject === 'unclassified' }"
+        @click="filterByProject('unclassified')"
+        @dragover.prevent="onProjectDragOver($event, 'unclassified')"
+        @dragleave="onProjectDragLeave"
+        @drop.prevent="onProjectDrop($event, null)"
+      >
+        <div class="pc-header">
+          <span class="pc-name">{{ t('proj_unclassified') }}</span>
+        </div>
+        <div class="pc-meta">
+          <span class="pc-count">{{ t('exp_exp_count', { count: unclassifiedCount }) }}</span>
+        </div>
+      </div>
+
+      <!-- Real projects -->
       <div
         v-for="proj in store.projects"
         :key="proj.id"
         class="project-card"
-        :class="{ active: activeProjectId === proj.id }"
+        :class="[`project-card--${projectStatusClass(proj.status)}`, { active: activeProjectId === proj.id, 'drag-over': dragOverProject === proj.id }]"
         @click="filterByProject(proj.id)"
+        @dragover.prevent="onProjectDragOver($event, proj.id)"
+        @dragleave="onProjectDragLeave"
+        @drop.prevent="onProjectDrop($event, proj.id)"
       >
-        <div class="project-card-top">
-          <span class="project-name">{{ proj.name }}</span>
-          <span class="badge" :class="projectStatusBadge(proj.status)">{{ projectStatusLabel(proj.status) }}</span>
-        </div>
-        <div class="project-card-meta">
-          <span>{{ t('exp_exp_count', { count: proj.experiment_count }) }}</span>
-          <button class="icon-btn" @click.stop="openProjectMenu(proj)" :title="t('general_edit')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div class="pc-header">
+          <span class="pc-name">{{ proj.name }}</span>
+          <button class="icon-btn pc-menu-btn" @click.stop="openProjectMenu(proj)" :title="t('general_edit')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
               <circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>
             </svg>
           </button>
+        </div>
+        <p v-if="proj.description" class="pc-desc">{{ proj.description }}</p>
+        <div v-if="proj.tags?.length" class="pc-tags">
+          <span v-for="tag in proj.tags.slice(0,3)" :key="tag" class="tag tag-sm">{{ tag }}</span>
+        </div>
+        <div class="pc-footer">
+          <span class="badge" :class="projectStatusBadge(proj.status)">{{ projectStatusLabel(proj.status) }}</span>
+          <span class="pc-count">{{ t('exp_exp_count', { count: proj.experiment_count ?? 0 }) }}</span>
         </div>
       </div>
     </div>
@@ -72,7 +109,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-if="store.experiments.length === 0 && !store.loading">
+            <tr v-if="filteredExperiments.length === 0 && !store.loading">
               <td colspan="7">
                 <div class="empty">
                   <h3>{{ t('exp_empty_title') }}</h3>
@@ -86,13 +123,19 @@
               </td>
             </tr>
             <tr
-              v-for="exp in store.experiments"
+              v-for="exp in filteredExperiments"
               :key="exp.id"
               @click="goToDetail(exp.id)"
               style="cursor:pointer"
+              draggable="true"
+              @dragstart="onExpDragStart($event, exp)"
+              @dragend="onExpDragEnd"
             >
               <td>
-                <div class="exp-title">{{ exp.title }}</div>
+                <div class="exp-title">
+                  {{ exp.title }}
+                  <span v-if="hasUnreadComments(exp)" class="unread-comments-badge" :title="t('exp_new_comment_badge')">💬</span>
+                </div>
                 <div v-if="exp.tags?.length" class="exp-tags">
                   <span v-for="tag in exp.tags" :key="tag" class="tag">{{ tag }}</span>
                 </div>
@@ -128,16 +171,19 @@
       <!-- Mobile: cards -->
       <div class="mobile-cards">
         <div v-if="store.loading" class="mobile-state">{{ t('general_loading') }}</div>
-        <div v-else-if="store.experiments.length === 0" class="mobile-state">
+        <div v-else-if="filteredExperiments.length === 0" class="mobile-state">
           <div style="font-size:20px;margin-bottom:8px">🧪</div>
           <strong>{{ t('exp_empty_title') }}</strong>
           <p>{{ t('exp_empty_desc') }}</p>
         </div>
         <div
-          v-for="exp in store.experiments"
+          v-for="exp in filteredExperiments"
           :key="exp.id"
           class="exp-mcard"
           @click="goToDetail(exp.id)"
+          @touchstart="onExpTouchStart($event, exp)"
+          @touchend="onExpTouchEnd"
+          @touchmove="onExpTouchMove"
         >
           <div class="emc-top">
             <div class="emc-title-wrap">
@@ -235,6 +281,29 @@
         </div>
       </div>
     </div>
+
+    <!-- Mobile: Move to project menu -->
+    <Teleport to="body">
+      <div v-if="mobileMenuExp" class="mobile-ctx-overlay" @click.self="mobileMenuExp = null">
+        <div class="mobile-ctx-menu">
+          <div class="mobile-ctx-title">{{ t('proj_move_to') }}</div>
+          <button class="mobile-ctx-item" @click="doMoveExperiment(mobileMenuExp, null)">
+            {{ t('proj_unclassified') }}
+          </button>
+          <button
+            v-for="proj in store.projects"
+            :key="proj.id"
+            class="mobile-ctx-item"
+            @click="doMoveExperiment(mobileMenuExp, proj.id)"
+          >
+            {{ proj.name }}
+          </button>
+          <button class="mobile-ctx-item mobile-ctx-cancel" @click="mobileMenuExp = null">
+            {{ t('general_cancel') }}
+          </button>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -246,8 +315,16 @@ definePageMeta({})
 const { t } = useI18n()
 const { fmtDate } = useI18nDate()
 const store = useExperimentsStore()
+const authStore = useAuthStore()
 
 useHead({ title: () => `${t('nav_experiments')} — NotaBene` })
+
+function hasUnreadComments(exp: Experiment): boolean {
+  if (!exp.comments?.length) return false
+  const uid = authStore.user?.id
+  if (!uid) return false
+  return exp.comments.some(c => c.uid !== uid && !c.read_by?.includes(uid))
+}
 const toast = useToast()
 const { confirm: confirmDialog } = useConfirm()
 
@@ -263,6 +340,12 @@ const creatingProject = ref(false)
 const projectMenuTarget = ref<Project | null>(null)
 const projectRename = ref('')
 
+// ─── DnD + Mobile menu state ───────────────────────────────────────────────
+const draggedExpId = ref<string | null>(null)
+const dragOverProject = ref<string | null>(null)
+const mobileMenuExp = ref<any>(null)
+let mobileLongPressTimer: ReturnType<typeof setTimeout> | null = null
+
 // API values stay in French; labels are translated
 const STATUS_OPTIONS = computed(() => [
   { value: 'Planifiée', label: t('status_planned') },
@@ -276,6 +359,25 @@ const STATUS_CYCLE: Record<string, string> = {
   'En cours': 'Terminée',
   'Terminée': 'Suspendue',
   'Suspendue': 'Planifiée',
+}
+
+// Computed: experiments sin proyecto asignado
+const unclassifiedCount = computed(() =>
+  store.experiments.filter(e => !e.project_id).length
+)
+
+// Computed: filtered list (client-side for 'unclassified')
+const filteredExperiments = computed(() => {
+  if (activeProjectId.value === 'unclassified') {
+    return store.experiments.filter(e => !e.project_id)
+  }
+  return store.experiments
+})
+
+// Returns project_id suitable for API (undefined when 'unclassified')
+function apiProjectId(): string | undefined {
+  if (!activeProjectId.value || activeProjectId.value === 'unclassified') return undefined
+  return activeProjectId.value
 }
 
 onMounted(async () => {
@@ -293,18 +395,85 @@ async function doFilter() {
   await store.fetchExperiments({
     search: search.value || undefined,
     status: statusFilter.value || undefined,
-    project_id: activeProjectId.value || undefined,
+    project_id: apiProjectId(),
   })
 }
 
 function filterByProject(projectId: string) {
-  activeProjectId.value = projectId === activeProjectId.value ? null : projectId
+  if (projectId === activeProjectId.value) {
+    activeProjectId.value = null
+  } else {
+    activeProjectId.value = projectId
+  }
   doFilter()
 }
 
 function clearProjectFilter() {
   activeProjectId.value = null
   doFilter()
+}
+
+// ─── DnD ──────────────────────────────────────────────────────────────────
+function onExpDragStart(e: DragEvent, exp: any) {
+  draggedExpId.value = exp.id
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', exp.id)
+  }
+}
+
+function onExpDragEnd() {
+  draggedExpId.value = null
+  dragOverProject.value = null
+}
+
+function onProjectDragOver(e: DragEvent, projectId: string) {
+  dragOverProject.value = projectId
+}
+
+function onProjectDragLeave() {
+  dragOverProject.value = null
+}
+
+async function onProjectDrop(e: DragEvent, projectId: string | null) {
+  dragOverProject.value = null
+  const expId = draggedExpId.value || e.dataTransfer?.getData('text/plain')
+  if (!expId) return
+  draggedExpId.value = null
+  await doMoveExperiment(expId, projectId)
+}
+
+async function doMoveExperiment(expIdOrExp: string | any, projectId: string | null) {
+  const expId = typeof expIdOrExp === 'string' ? expIdOrExp : expIdOrExp.id
+  mobileMenuExp.value = null
+  try {
+    await store.moveExperiment(expId, projectId)
+    toast.success(t('proj_moved'))
+    await doFilter()
+  } catch (err: any) {
+    toast.error(err?.data?.detail || t('general_error'))
+  }
+}
+
+// ─── Mobile long press ─────────────────────────────────────────────────────
+function onExpTouchStart(e: TouchEvent, exp: any) {
+  mobileLongPressTimer = setTimeout(() => {
+    mobileMenuExp.value = exp
+  }, 500)
+}
+
+function onExpTouchEnd() {
+  if (mobileLongPressTimer) {
+    clearTimeout(mobileLongPressTimer)
+    mobileLongPressTimer = null
+  }
+}
+
+function onExpTouchMove() {
+  if (mobileLongPressTimer) {
+    clearTimeout(mobileLongPressTimer)
+    mobileLongPressTimer = null
+  }
 }
 
 async function doCreateProject() {
@@ -385,7 +554,7 @@ async function onExperimentCreated() {
   await store.fetchExperiments({
     search: search.value || undefined,
     status: statusFilter.value || undefined,
-    project_id: activeProjectId.value || undefined,
+    project_id: apiProjectId(),
   })
 }
 
@@ -420,7 +589,7 @@ function goPage(p: number) {
     page: p,
     search: search.value || undefined,
     status: statusFilter.value || undefined,
-    project_id: activeProjectId.value || undefined,
+    project_id: apiProjectId(),
   })
 }
 
@@ -440,6 +609,16 @@ function projectStatusLabel(status: string): string {
     'Archivé': t('proj_status_archived'),
   }
   return m[status] || status
+}
+
+function projectStatusClass(status: string): string {
+  const m: Record<string, string> = {
+    'Actif': 'actif',
+    'En pause': 'pause',
+    'Terminé': 'done',
+    'Archivé': 'archived',
+  }
+  return m[status] ?? 'actif'
 }
 
 function statusBadgeClass(status: string) {
@@ -486,36 +665,136 @@ function formatDate(dateStr: string | undefined) {
 .section-title {
   font-size: 16px; font-weight: 700; color: var(--white);
 }
-.project-scroll {
-  display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+
+/* ── Project Grid ─────────────────────────────────────────────────── */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
 }
-.project-scroll::-webkit-scrollbar { display: none; }
+
 .project-card {
-  min-width: 200px; max-width: 240px; padding: 14px 16px;
-  background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%);
-  border: 1px solid var(--border2);
-  border-radius: 12px; cursor: pointer; transition: all .2s;
-  flex-shrink: 0; position: relative; overflow: hidden;
-  box-shadow: 0 2px 10px rgba(0,0,0,.3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: box-shadow 0.15s, border-color 0.15s, transform 0.1s;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-left: 3px solid transparent;
 }
-.project-card::before {
-  content: '';
-  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-  background: var(--cyan); opacity: 0.35;
-  transition: opacity .2s;
+
+.project-card:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  transform: translateY(-1px);
 }
-.project-card:hover { border-color: var(--border3); box-shadow: 0 4px 20px rgba(0,212,255,.12); transform: translateY(-2px); }
-.project-card:hover::before { opacity: 0.8; }
-.project-card.active { border-color: var(--cyan); background: linear-gradient(135deg, rgba(0,212,255,.1) 0%, var(--surface2) 100%); }
-.project-card.active::before { opacity: 1; }
-.project-card-top { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.project-name { font-weight: 700; font-size: 13.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; width: 100%; }
-.project-card-top .badge { align-self: flex-start; }
-.project-card-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text2); gap: 6px; }
-.project-card-meta > span:first-child { color: var(--muted); }
+
+.project-card.active {
+  border-left-color: var(--cyan);
+  background: var(--surface2, rgba(6,182,212,0.06));
+}
+
+.project-card.drag-over {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px var(--cyan);
+  background: rgba(6,182,212,0.08);
+}
+
+.project-card--unclassified {
+  border-style: dashed;
+  opacity: 0.85;
+}
+
+.project-card--actif    { border-left-color: var(--cyan); }
+.project-card--pause    { border-left-color: var(--orange, #f59e0b); }
+.project-card--done     { border-left-color: var(--green, #10b981); }
+.project-card--archived { border-left-color: var(--muted); opacity: 0.7; }
+
+.pc-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.pc-desc {
+  font-size: 12px;
+  color: var(--text2, var(--muted));
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.pc-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tag-sm {
+  font-size: 10px;
+  padding: 1px 6px;
+}
+
+.pc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.pc-count {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pc-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-menu-btn {
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.project-card:hover .pc-menu-btn { opacity: 1; }
+
+/* Active project bar */
+.active-project-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 8px 0;
+}
+
+.active-project-name {
+  font-weight: 600;
+  color: var(--cyan);
+  font-size: 14px;
+}
+
+/* ── Experiment table ───────────────────────────────────────────────── */
 .exp-title { font-weight: 600; color: #fff; }
+.unread-comments-badge {
+  font-size: 12px;
+  margin-left: 6px;
+}
 .exp-tags { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
 .progress-mini { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
 .status-clickable { cursor: pointer; border: none; font-family: inherit; }
@@ -535,6 +814,56 @@ function formatDate(dateStr: string | undefined) {
 .desktop-table { display: block; }
 .mobile-cards  { display: none; }
 
+/* ── Mobile context menu ────────────────────────────────────────────── */
+.mobile-ctx-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.mobile-ctx-menu {
+  background: var(--surface);
+  border-radius: 16px 16px 0 0;
+  padding: 8px 0 24px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.mobile-ctx-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+  padding: 12px 16px 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.mobile-ctx-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 14px 20px;
+  font-size: 15px;
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  border-bottom: 1px solid var(--border);
+}
+
+.mobile-ctx-item:last-child { border-bottom: none; }
+.mobile-ctx-item:hover { background: var(--surface2); }
+.mobile-ctx-cancel { color: var(--red, #ef4444); font-weight: 600; }
+
+/* ── Responsive ─────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .desktop-table { display: none; }
   .mobile-cards  { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
@@ -569,5 +898,11 @@ function formatDate(dateStr: string | undefined) {
   .emc-footer { display: flex; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
   .emc-progress { flex: 1; }
   .emc-progress .progress-bar { flex: 1; max-width: 80px; }
+
+  .project-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+}
+
+@media (max-width: 400px) {
+  .project-grid { grid-template-columns: 1fr; }
 }
 </style>

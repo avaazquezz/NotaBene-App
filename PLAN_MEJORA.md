@@ -2,7 +2,7 @@
 
 > **Objetivo**: Transformar el MVP en una app de startup seria, con UX impecable, diseño espectacular en todos los dispositivos y funcionalidad completa.
 > 
-> **Estado general**: 🟡 Fases 1–6 completadas. Las Especificaciones funcionales consolidadas (26-jun-2026) añaden Fases 7–12 con funcionalidad sustancial pendiente: mejoras de experimentos, inventario por lotes, menciones @, animalario avanzado y export científico profesional.
+> **Estado general**: ✅ Fases 1–6 + Olas 1–5 completadas (27-jun-2026). Ola 4: @menciones + alertas inteligentes + read/unread comentarios. Ola 5: animalario completo (folder cards, destete modal, mensajes animales, import CSV, stats completas, cruces compatibilidad, camadas, cohortes export).
 
 ---
 
@@ -127,7 +127,7 @@
 | 4.1 | Flujo completo proyectos: crear → editar → archivar → borrar | 🟡 | Stores tienen métodos CRUD, no verificado end-to-end |
 | 4.2 | Flujo completo experimentos: crear → pasos → notas → comentarios → cambio de estado | ✅ | Añadidos `deleteNote`, `updateNote`, `deleteStep`, `updateStep`, `deleteComment` al store y wired en `[id].vue` + `ExpNoteList` + `ExpChat` |
 | 4.3 | Subida de archivos en detalle de experimento (drag & drop) | ✅ | `@dragover`/`@dragenter`/`@dragleave`/`@drop` en `ExpFileTable.vue`, visual feedback con clase `upload-zone--drag` |
-| 4.4 | Exportar experimento a Word (.docx) | 🟡 | `exportWord()` en store llama al backend API y descarga blob — depende del backend |
+| 4.4 | Exportar experimento a Word (.docx) + PDF | ✅ | `ExpExportModal.vue` + `export_service.py` backend — weasyprint (PDF) + python-docx (Word). Endpoints POST /export/pdf y /export/word |
 | 4.5 | Inventario CRUD completo + alertas de stock bajo | ✅ | CRUD completo + tab Alertas con out-of-stock/expired/low-stock generadas automáticamente |
 | 4.6 | Animales CRUD completo | ✅ | CRUD + Matings + Litters + Cohorts completamente implementado |
 | 4.7 | Protocolos CRUD completo + import PDF | ✅ | Create/Edit/Delete/Archive/Duplicate/Preview/Link + `ProtocolImportModal` |
@@ -208,6 +208,13 @@
 | 2026-06-26 | Fase 6 | ✅ Fechas localizadas 3 idiomas — `composables/useI18nDate.ts` (nuevo): BCP-47 mapping + `fmtDate`/`fmtDateTime`/`fmtDateShort`/`voiceLang`. Aplicado en 13 archivos (pages + components) |
 | 2026-06-26 | Fase 6 | ✅ Badges de estado (inventario + pedidos) traducidos — `statusLabel()`, `orderStatusLabel()`, `cohortStatusLabel()` con claves i18n. Filtros conservan valores DB en FR |
 | 2026-06-26 | Fase 6 | ✅ Toggle idioma admin.vue cicla FR→EN→ES con `setLocale()` + localStorage |
+| 2026-06-26 | Fase 7B | ✅ Botón "Modificar experimento" prominente + `ExpEditModal.vue` (todos los campos) + barra de acciones rápidas (resultado, reactivo, animal, nota, PDF, Word) |
+| 2026-06-26 | Fase 8A | ✅ `ExpReagentTable.vue` → "Reactivos y elementos usados" (10 tipos) + `InventoryPickerModal.vue` + snapshot inmutable al vincular desde inventario (campo `inventory_item_id` + datos fijos) |
+| 2026-06-26 | Fase 12 | ✅ Protocolo: reactivos/anticuerpos recomendados, condiciones, archivos vinculados + endpoint "usado en X experimentos" + snapshot inmutable en experimento (`protocol_snapshot` JSONB) + filtros avanzados (proyecto, fechas, etiquetas, autor) |
+| 2026-06-26 | Migración | ✅ `0006_ola1_protocol_fields_and_snapshot.py` — añade campos a `protocols` y `protocol_snapshot` a `experiments` |
+| 2026-06-26 | Fase 7C | ✅ `ExpFigurePanel.vue` overhaul completo (891 líneas): 4 layouts (single/side-by-side/triple/grid-2x2), sublabels A/B/C/D, drag-drop upload, título/leyenda/interpretación por figura, numeración automática, checkbox "incluir en export". Figuras movidas al tab Resultados. |
+| 2026-06-26 | Fase 11 | ✅ `ExpExportModal.vue` + `backend/app/services/export_service.py` (1082 líneas): PDF via weasyprint (portada, secciones científicas, figuras, tablas) + Word via python-docx (headings reales, tablas editables, imágenes embebidas). Endpoints POST /export/pdf y /export/word. |
+| 2026-06-26 | i18n | ✅ 1083 claves sincronizadas en FR/EN/ES — fig_* (figuras) + exp_export_* (modal export) + claves protocolo OLA1 |
 | 2026-06-26 | Fix | ✅ CORS dev — `backend/app/main.py` añade `http://localhost:3000` siempre (no solo en ENVIRONMENT=development) |
 | 2026-06-26 | Fix | ✅ Auth "Failed to fetch" — `plugins/api.ts` detecta `hostname === 'localhost'` y usa `http://localhost:8000` como baseURL (evita CORS con API de producción) |
 | 2026-06-26 | Fix | ✅ Vite HMR WebSocket en Docker — `nuxt.config.ts` configura `hmr.port: 24678`, `docker-compose.yml` expone `24678:24678` |
@@ -243,30 +250,30 @@
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 7A.1 | Tarjetas de proyecto estilo Google Drive: nombre, nº experimentos, última modificación, estado badge, etiquetas, menú acciones (renombrar, archivar, eliminar, exportar) | `pages/experiments/index.vue` | ⬜ | Reemplazar grid actual por tarjetas más ricas |
-| 7A.2 | Estados de proyecto visibles en tarjeta: Activo / En pausa / Terminado / Archivado — badge de color | `pages/experiments/index.vue` | ⬜ | |
-| 7A.3 | Al abrir proyecto: vista filtrada con botón "← Volver" + lista de experimentos del proyecto | `pages/experiments/index.vue` | ⬜ | |
-| 7A.4 | Drag & drop de experimento → proyecto: zona de depósito visual sobre tarjeta de proyecto, resaltado durante arrastre, asociar al soltar | `pages/experiments/index.vue` | ⬜ | HTML5 DragEvent (ya usado en ExpFileTable) |
-| 7A.5 | Menú contextual "Mover a proyecto" para móvil (alternativa al drag & drop) | `pages/experiments/index.vue` | ⬜ | Especificación móvil explícita del doc |
-| 7A.6 | Proyecto "Sin clasificar" creado automáticamente para experimentos sin proyecto | `stores/experiments.ts` | ⬜ | |
+| 7A.1 | Tarjetas de proyecto estilo Google Drive: nombre, nº experimentos, última modificación, estado badge, etiquetas, menú acciones (renombrar, archivar, eliminar, exportar) | `pages/experiments/index.vue` | ✅ | Reemplazar grid actual por tarjetas más ricas |
+| 7A.2 | Estados de proyecto visibles en tarjeta: Activo / En pausa / Terminado / Archivado — badge de color | `pages/experiments/index.vue` | ✅ | |
+| 7A.3 | Al abrir proyecto: vista filtrada con botón "← Volver" + lista de experimentos del proyecto | `pages/experiments/index.vue` | ✅ | |
+| 7A.4 | Drag & drop de experimento → proyecto: zona de depósito visual sobre tarjeta de proyecto, resaltado durante arrastre, asociar al soltar | `pages/experiments/index.vue` | ✅ | HTML5 DragEvent (ya usado en ExpFileTable) |
+| 7A.5 | Menú contextual "Mover a proyecto" para móvil (alternativa al drag & drop) | `pages/experiments/index.vue` | ✅ | Especificación móvil explícita del doc |
+| 7A.6 | Proyecto "Sin clasificar" creado automáticamente para experimentos sin proyecto | `stores/experiments.ts` | ✅ | Virtual (frontend only, filtra project_id === null) |
 
 ### 7B — Ficha de experimento: acciones y edición
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 7B.1 | Botón "Modificar experimento" visible y prominente en la ficha — abre modal de edición completa | `pages/experiments/[id].vue` | ⬜ | Campos: título, proyecto, tipo protocolo, etiquetas, objetivo, read-out, descripción/notas, estado |
-| 7B.2 | Botón "Modificar protocolo" dentro de la sección Protocolo de la ficha | `pages/experiments/[id].vue` | ⬜ | Edita solo el texto del protocolo del experimento |
-| 7B.3 | Resumen superior no editable en ficha: título, proyecto, tipo protocolo, estado badge, fecha creación, etiquetas | `pages/experiments/[id].vue` | ⬜ | Asegurar que no duplica el formulario de creación |
-| 7B.4 | Acciones visibles en barra superior de ficha: añadir resultado, vincular reactivo, vincular animal, añadir nota, descargar PDF, descargar Word | `pages/experiments/[id].vue` | ⬜ | |
+| 7B.1 | Botón "Modificar experimento" visible y prominente en la ficha — abre modal de edición completa | `pages/experiments/[id].vue` + `ExpEditModal.vue` (nuevo) | ✅ | Campos: título, proyecto, tipo protocolo, etiquetas, objetivo, read-out, descripción/notas, estado |
+| 7B.2 | Botón "Modificar protocolo" dentro de la sección Protocolo de la ficha | `pages/experiments/[id].vue` | ✅ | Abre `ExpModal` para editar protocolo del experimento |
+| 7B.3 | Resumen superior no editable en ficha: título, proyecto, tipo protocolo, estado badge, fecha creación, etiquetas | `pages/experiments/[id].vue` | ✅ | Cabecera con badge de estado, meta-chip de proyecto, fecha, tags |
+| 7B.4 | Acciones visibles en barra superior de ficha: añadir resultado, vincular reactivo, vincular animal, añadir nota, descargar PDF, descargar Word | `pages/experiments/[id].vue` | ✅ | Barra `.action-bar` con scroll horizontal en móvil |
 
 ### 7C — Figuras integradas en Resultados
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 7C.1 | Mover figuras dentro de la sección "Resultados" (no sección aparte) | `pages/experiments/[id].vue` + `ExpFigurePanel.vue` | ⬜ | Subsección "Figuras e imágenes de resultados" |
-| 7C.2 | Disposiciones múltiples: 1 imagen ancho completo, 2 lado a lado, 3 alineadas, cuadrícula 2x2 | `components/modules/experiments/ExpFigurePanel.vue` | ⬜ | |
-| 7C.3 | Por figura: título, leyenda, explicación/interpretación, numeración automática (Figura 1, 2…), reordenamiento | `components/modules/experiments/ExpFigurePanel.vue` | ⬜ | |
-| 7C.4 | Para figuras con varias imágenes: sublabels A, B, C, D con leyenda corta por imagen | `components/modules/experiments/ExpFigurePanel.vue` | ⬜ | |
+| 7C.1 | Mover figuras dentro de la sección "Resultados" (no sección aparte) | `pages/experiments/[id].vue` + `ExpFigurePanel.vue` | ✅ | Subsección dentro del tab Resultados, tras las notas |
+| 7C.2 | Disposiciones múltiples: 1 imagen ancho completo, 2 lado a lado, 3 alineadas, cuadrícula 2x2 | `components/modules/experiments/ExpFigurePanel.vue` | ✅ | Selector visual de layout con íconos |
+| 7C.3 | Por figura: título, leyenda, explicación/interpretación, numeración automática (Figura 1, 2…), reordenamiento | `components/modules/experiments/ExpFigurePanel.vue` | ✅ | Botones ↑↓, numeración Figura 1/2/3… |
+| 7C.4 | Para figuras con varias imágenes: sublabels A, B, C, D con leyenda corta por imagen | `components/modules/experiments/ExpFigurePanel.vue` | ✅ | Automático según layout (side-by-side: A/B, triple: A/B/C, 2x2: A/B/C/D) |
 
 ### 7D — Comentarios de equipo avanzados
 
@@ -285,36 +292,36 @@
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 8A.1 | Renombrar "Tabla de anticuerpos" → "Reactivos y elementos usados". Tipos ampliados: anticuerpo primario, anticuerpo secundario, reactivo, kit, buffer, enzima, sonda, solvente, consumible, otro | `components/modules/experiments/ExpReagentTable.vue` | ⬜ | |
-| 8A.2 | Botón "Vincular desde inventario": modal de búsqueda por nombre/tipo/proveedor/lote. Al seleccionar: autocompletar nombre, tipo, proveedor, referencia, lote, fecha caducidad, localización, cantidad disponible | `components/modules/experiments/ExpReagentTable.vue` | ⬜ | El usuario solo añade: cantidad usada, dilución, canal, condiciones, comentario |
-| 8A.3 | Si el item no existe en inventario: permitir añadirlo manualmente en el experimento O crear item nuevo en inventario desde la modal | `components/modules/experiments/ExpReagentTable.vue` | ⬜ | |
-| 8A.4 | La vinculación guarda snapshot del item (nombre, referencia, lote, caducidad, fecha de uso) — no cambia si el inventario cambia | `stores/experiments.ts` | ⬜ | Trazabilidad cruzada real |
+| 8A.1 | Renombrar "Tabla de anticuerpos" → "Reactivos y elementos usados". Tipos ampliados: anticuerpo primario, anticuerpo secundario, reactivo, kit, buffer, enzima, sonda, solvente, consumible, otro | `components/modules/experiments/ExpReagentTable.vue` | ✅ | 10 tipos en dropdown |
+| 8A.2 | Botón "Vincular desde inventario": modal de búsqueda por nombre/tipo/proveedor/lote. Al seleccionar: autocompletar nombre, tipo, proveedor, referencia, lote, fecha caducidad, localización, cantidad disponible | `components/modules/experiments/ExpReagentTable.vue` + `InventoryPickerModal.vue` (nuevo) | ✅ | El usuario solo añade: cantidad usada, dilución, canal, condiciones, comentario |
+| 8A.3 | Si el item no existe en inventario: permitir añadirlo manualmente en el experimento | `components/modules/experiments/ExpReagentTable.vue` | ✅ | Botón "Añadir manual" crea fila vacía editable |
+| 8A.4 | La vinculación guarda snapshot del item (nombre, referencia, lote, caducidad, fecha de uso) — no cambia si el inventario cambia | `stores/experiments.ts` + `products_used` JSON | ✅ | Campo `inventory_item_id` + datos fijos en snapshot. Badge 📦 identifica items vinculados |
 
 ### 8B — Inventario por lotes
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 8B.1 | Estructura artículo general > lotes: cada artículo puede tener múltiples lotes (Lote A, B…) con fecha caducidad, cantidad y estado independientes | `pages/inventory.vue` + backend | ⬜ | No sobrescribir lote anterior al añadir stock nuevo |
-| 8B.2 | Cuando lote llega a 0: marcarlo "Agotado", conservar historial, ocultar por defecto con opción de mostrar | `pages/inventory.vue` | ⬜ | Nunca eliminar automáticamente |
-| 8B.3 | Acción "Añadir stock": crea nuevo lote o actualiza el existente. Campos: número lote, cantidad, fecha caducidad, localización | `pages/inventory.vue` | ⬜ | |
-| 8B.4 | En inventario: mostrar pedido en curso, fecha, responsable y estado junto al artículo | `pages/inventory.vue` | ⬜ | |
+| 8B.1 | Estructura artículo general > lotes: cada artículo puede tener múltiples lotes (Lote A, B…) con fecha caducidad, cantidad y estado independientes | `pages/inventory.vue` + backend | ✅ | Tabla relacional `inventory_batches` + sección colapsable en InvModal |
+| 8B.2 | Cuando lote llega a 0: marcarlo "Agotado", conservar historial, ocultar por defecto con opción de mostrar | `pages/inventory.vue` | ✅ | Soft-delete (status=Agotado), toggle "Mostrar agotados" |
+| 8B.3 | Acción "Añadir stock": crea nuevo lote o actualiza el existente. Campos: número lote, cantidad, fecha caducidad, localización | `pages/inventory.vue` | ✅ | InvBatchModal.vue nuevo |
+| 8B.4 | En inventario: mostrar pedido en curso, fecha, responsable y estado junto al artículo | `pages/inventory.vue` | ✅ | Badge "📦 Pedido en curso" en tabla de stock |
 
 ### 8C — Seguimiento de pedidos mejorado
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 8C.1 | Modal "Crear pedido" completa: artículo, proveedor, cantidad, unidad, responsable, fecha de pedido, fecha prevista de entrega, enlace web, comentario | `pages/inventory.vue` | ⬜ | "Abrir enlace de pedido" visible |
-| 8C.2 | Estados de pedido: No pedido / A pedir / Pedido en curso / Recibido / Cancelado / Retrasado | `pages/inventory.vue` | ⬜ | |
-| 8C.3 | Al marcar pedido como "Recibido": flujo para añadir stock (número lote, fecha caducidad, localización), actualizar inventario y cerrar alerta relacionada | `pages/inventory.vue` | ⬜ | |
-| 8C.4 | Alerta automática "Pedido retrasado" si fecha prevista superada sin recibir | Backend + `pages/alerts.vue` | ⬜ | |
+| 8C.1 | Modal "Crear pedido" completa: artículo, proveedor, cantidad, unidad, responsable, fecha de pedido, fecha prevista de entrega, enlace web, comentario | `pages/inventory.vue` | ✅ | Ya existía en Ola 2 |
+| 8C.2 | Estados de pedido: No pedido / A pedir / Pedido en curso / Recibido / Cancelado / Retrasado | `pages/inventory.vue` | ✅ | Ya existía en Ola 2 |
+| 8C.3 | Al marcar pedido como "Recibido": flujo para añadir stock (número lote, fecha caducidad, localización), actualizar inventario y cerrar alerta relacionada | `pages/inventory.vue` | ✅ | OrderReceiveModal crea batch automáticamente; banner informativo añadido |
+| 8C.4 | Alerta automática "Pedido retrasado" si fecha prevista superada sin recibir | Backend + `pages/alerts.vue` | ⬜ | Pendiente para Ola 4 |
 
 ### 8D — Trazabilidad cruzada inventario ↔ experimentos
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 8D.1 | En ficha de reactivo/inventario: sección "Experimentos donde fue usado" (fecha, cantidad, autor, enlace a experimento) | `pages/inventory.vue` | ⬜ | |
-| 8D.2 | Al vincular reactivo a experimento: el experimento aparece en el historial del item de inventario | Backend | ⬜ | |
-| 8D.3 | Alertas visuales en inventario inline: badge "Caducado", badge "Caduca pronto", badge "Stock bajo", badge "Lote no indicado", badge "Referencia ausente" | `pages/inventory.vue` | ⬜ | |
+| 8D.1 | En ficha de reactivo/inventario: sección "Experimentos donde fue usado" (fecha, cantidad, autor, enlace a experimento) | `pages/inventory.vue` | ✅ | Sección colapsable en InvModal, carga lazy |
+| 8D.2 | Al vincular reactivo a experimento: el experimento aparece en el historial del item de inventario | Backend | ✅ | Query JSONB `products_used @> [{"inventory_item_id": "..."}]` |
+| 8D.3 | Alertas visuales en inventario inline: badge "Caducado", badge "Caduca pronto", badge "Stock bajo", badge "Lote no indicado", badge "Referencia ausente" | `pages/inventory.vue` | ⬜ | Pendiente para Ola 4 |
 
 ---
 
@@ -406,13 +413,13 @@
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 11.1 | Modal pre-exportación: seleccionar formato (PDF/Word), contenido a incluir (info general, protocolo, resultados, figuras, reactivos, animales, notas, historial, comentarios de equipo), opciones (imágenes alta calidad, tabla de contenidos si documento largo) | `pages/experiments/[id].vue` | ⬜ | Antes de generar, siempre mostrar esta modal |
-| 11.2 | Plantilla científica separada de la UI: portada (título, proyecto, tipo protocolo, autor, fecha creación, fecha exportación, estado, etiquetas), resumen (objetivo, read-out, descripción), métodos/protocolo (tipo, etapas numeradas, tabla anticuerpos/reactivos, condiciones), resultados con figuras, reactivos usados, animales usados, notas complementarias, historial (opcional), discusión de equipo (opcional), anexos | Backend (`/api/experiments/{id}/export/`) | ⬜ | |
-| 11.3 | Calidad visual: fondo blanco, sin botones/iconos/badges UI, tablas limpias, fuente legible, márgenes adecuados, saltos de página correctos, números de página. Secciones vacías no se muestran | Backend | ⬜ | |
-| 11.4 | Figuras en export: dentro de sección Resultados, título, leyenda, numeración automática (Figura 1, 2…), sublabels A/B/C/D, imágenes sin deformar, alineación limpia | Backend | ⬜ | |
-| 11.5 | Nombre de archivo: `NotaBene_[TituloExperimento]_[FechaExport].pdf` y `.docx`. Limpiar caracteres especiales automáticamente | Backend | ⬜ | |
-| 11.6 | Word editable: títulos Word reales, tablas editables, imágenes integradas, leyendas bajo figuras, secciones colapsables | Backend | ⬜ | |
-| 11.7 | Sección "Figuras para exportación" en ficha de experimento: seleccionar imágenes de Resultados o crear figura nueva, añadir título/leyenda/explicación, reordenar, elegir diseño, previsualizar antes de exportar | `pages/experiments/[id].vue` | ⬜ | |
+| 11.1 | Modal pre-exportación: seleccionar formato (PDF/Word), contenido a incluir (info general, protocolo, resultados, figuras, reactivos, animales, notas, historial, comentarios de equipo), opciones (imágenes alta calidad, tabla de contenidos si documento largo) | `ExpExportModal.vue` (nuevo) | ✅ | 9 secciones en checklist, 2 toggles, loading state, download automático |
+| 11.2 | Plantilla científica separada de la UI: portada, resumen, métodos/protocolo, resultados con figuras, reactivos, animales, notas, historial, comentarios, anexos | `backend/app/services/export_service.py` (nuevo, 1082 líneas) | ✅ | Secciones vacías no aparecen. Usa `protocol_snapshot` (OLA1) y `products_used` snapshot |
+| 11.3 | Calidad visual PDF: fondo blanco, A4, tipografía Georgia/Arial, márgenes adecuados, saltos de página, números de página en footer | Backend — weasyprint con CSS científico | ✅ | Sin elementos UI. `requirements.txt`: weasyprint==62.3, Pillow==10.4.0 |
+| 11.4 | Figuras en export: dentro de sección Resultados, título, leyenda, numeración automática (Figura 1, 2…), sublabels A/B/C/D, imágenes embebidas | Backend — `export_service.py` | ✅ | Imágenes descargadas via httpx como base64 (PDF) o streams (Word) |
+| 11.5 | Nombre de archivo: `NotaBene_[TituloExperimento]_[FechaExport].pdf` y `.docx`. Limpiar caracteres especiales automáticamente | Backend | ✅ | Reemplaza espacios por `_`, elimina `/\:*?"<>|` |
+| 11.6 | Word editable: títulos Word reales, tablas editables, imágenes integradas, leyendas bajo figuras | Backend — python-docx==1.1.2 | ✅ | Heading 1/2/3 reales, Table Grid style, Caption style bajo figuras |
+| 11.7 | Selección de figuras para exportación desde la ficha | `ExpFigurePanel.vue` | ✅ | Checkbox "Incluir en exportación" por figura. `selected_for_export` en el JSON de figuras |
 
 ---
 
@@ -420,27 +427,117 @@
 
 | # | Tarea | Archivo(s) | Estado | Notas |
 |---|-------|-----------|--------|-------|
-| 12.1 | Protocolo con campos adicionales: reactivos recomendados, anticuerpos recomendados, condiciones experimentales, archivos vinculados | `pages/protocols.vue` + `components/modules/protocols/ProtocolModal.vue` | ⬜ | |
-| 12.2 | En ficha de protocolo: "Este protocolo se ha usado en X experimentos" con lista de experimentos vinculados (nombre, fecha, autor, estado) | `pages/protocols.vue` | ⬜ | |
-| 12.3 | Copia estable del protocolo en el experimento: cuando se vincula un protocolo, guardar snapshot inmutable. Si el protocolo fuente se modifica después, NO afectar experimentos ya realizados | Backend + `stores/experiments.ts` | ⬜ | Principio de trazabilidad del documento |
-| 12.4 | Filtros avanzados en biblioteca de protocolos: por tipo, proyecto, etiquetas, autor y fecha | `pages/protocols.vue` | ⬜ | Actualmente solo filtro por categoría y búsqueda |
+| 12.1 | Protocolo con campos adicionales: reactivos recomendados, anticuerpos recomendados, condiciones experimentales, archivos vinculados | `ProtocolModal.vue` + migración 0006 | ✅ | Campos JSONB en DB. Lista de strings con add/remove |
+| 12.2 | En ficha de protocolo: "Este protocolo se ha usado en X experimentos" con lista de experimentos vinculados (nombre, fecha, autor, estado) | `ProtocolPreview.vue` + `GET /api/protocols/{id}/experiments` | ✅ | Endpoint nuevo en `backend/app/api/protocols.py`. Lista con enlaces a `/experiments/{id}` |
+| 12.3 | Copia estable del protocolo en el experimento: cuando se vincula un protocolo, guardar snapshot inmutable. Si el protocolo fuente se modifica después, NO afectar experimentos ya realizados | `backend/app/api/experiments.py` + campo `protocol_snapshot` JSONB (migración 0006) | ✅ | Al crear experimento con `protocol_id`: snapshot automático. Badge "Snapshot" en UI |
+| 12.4 | Filtros avanzados en biblioteca de protocolos: por tipo, proyecto, etiquetas, autor y fecha | `pages/protocols.vue` | ✅ | Panel colapsable con selector proyecto, rango de fechas, búsqueda por etiquetas. Badge "Filtres actifs" |
 
 ---
 
-## Resumen de lo que falta (nuevo)
+## Resumen de estado actual (26-jun-2026)
 
-| Prioridad (PDF §10) | Fase | Tarea principal | Esfuerzo |
-|---------------------|------|-----------------|----------|
-| 🔴 P0 — Base imprescindible | 6 | i18n Español completo | Medio |
-| 🔴 P0 — Base imprescindible | 7B | Botón "Modificar experimento" + acciones visibles en ficha | Bajo |
-| 🔴 P0 — Base imprescindible | 11 | Export PDF/Word informe científico real | Alto |
-| 🟡 P1 — Trazabilidad fuerte | 7A | Proyectos estilo Google Drive + drag & drop | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 7C | Figuras integradas en Resultados | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 7D | Menciones @nombre/@All en comentarios | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 8A–8D | Inventario por lotes + pedidos + trazabilidad cruzada | Alto |
-| 🟡 P1 — Trazabilidad fuerte | 9 | Alertas separadas + menciones @ | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 10B–10D | Ficha animal completa + destete + notas/mensajes | Alto |
-| 🟡 P1 — Trazabilidad fuerte | 10G.5 | Import Excel/CSV animales | Medio |
-| 🟡 P1 — Trazabilidad fuerte | 12 | Protocolos: snapshot + reactivos recomendados + uso en experimentos | Medio |
-| 🟢 P2 — Animalario avanzado | 10E–10F | Cruces completos + camadas + cohortes + colonias | Alto |
-| 🟢 P2 — Animalario avanzado | 10G.6–10G.8 | Estadísticas animales + export + historial completo | Alto |
+| Prioridad (PDF §10) | Fase | Tarea principal | Esfuerzo | Estado |
+|---------------------|------|-----------------|----------|--------|
+| 🔴 P0 — Base imprescindible | 6 | i18n Español completo | Medio | ✅ |
+| 🔴 P0 — Base imprescindible | 7B | Botón "Modificar experimento" + barra de acciones | Bajo | ✅ |
+| 🔴 P0 — Base imprescindible | 11 | Export PDF/Word informe científico real | Alto | ✅ |
+| 🟡 P1 — Trazabilidad fuerte | 7A | Proyectos estilo Google Drive + drag & drop | Medio | ✅ OLA 3 |
+| 🟡 P1 — Trazabilidad fuerte | 7C | Figuras integradas en Resultados | Medio | ✅ |
+| 🟡 P1 — Trazabilidad fuerte | 7D | Menciones @nombre/@All en comentarios | Medio | ⬜ OLA 4 |
+| 🟡 P1 — Trazabilidad fuerte | 8A | Reactivos vinculados desde inventario con snapshot | Medio | ✅ |
+| 🟡 P1 — Trazabilidad fuerte | 8B–8C | Inventario por lotes + pedidos mejorados | Alto | ✅ OLA 3 |
+| 🟡 P1 — Trazabilidad fuerte | 8D | Trazabilidad cruzada inventario ↔ experimentos | Medio | ✅ OLA 3 |
+| 🟡 P1 — Trazabilidad fuerte | 9 | Alertas separadas + menciones @ | Medio | ⬜ OLA 4 |
+| 🟡 P1 — Trazabilidad fuerte | 10A | Estructura navegación animalario | Bajo | ⬜ OLA 5 |
+| 🟡 P1 — Trazabilidad fuerte | 10B–10D | Ficha animal completa + destete + notas/mensajes | Alto | ⬜ OLA 5 |
+| 🟡 P1 — Trazabilidad fuerte | 10G.5 | Import Excel/CSV animales | Medio | ⬜ OLA 5 |
+| 🟡 P1 — Trazabilidad fuerte | 12 | Protocolos: snapshot + reactivos recomendados + uso | Medio | ✅ |
+| 🟢 P2 — Animalario avanzado | 10E–10F | Cruces completos + camadas + cohortes + colonias | Alto | ⬜ OLA 5 |
+| 🟢 P2 — Animalario avanzado | 10G.6–10G.8 | Estadísticas animales + export + historial completo | Alto | ⬜ OLA 5 |
+
+---
+
+## Orden de implementación recomendado (Fases 7–12)
+
+> Ordenado por **impacto en el usuario × urgencia del producto × esfuerzo**. Cada ola agrupa tareas que se pueden hacer en paralelo sin bloqueos entre sí. Las dependencias técnicas se indican explícitamente.
+
+---
+
+### ✅ Ola 1 — Ganancias rápidas P0 *(completada 26-jun-2026)*
+
+| Orden | Fase | Tarea | Estado |
+|-------|------|-------|--------|
+| 1 | 7B | Botón "Modificar experimento" + `ExpEditModal.vue` + barra de acciones rápidas | ✅ |
+| 2 | 8A | `ExpReagentTable.vue` + `InventoryPickerModal.vue` + snapshot inmutable | ✅ |
+| 3 | 12 | Protocolo: snapshot en experimento + reactivos recomendados + "usado en X exp" + filtros avanzados | ✅ |
+
+---
+
+### ✅ Ola 2 — Output científico P0 *(completada 26-jun-2026)*
+
+| Orden | Fase | Tarea | Estado |
+|-------|------|-------|--------|
+| 4 | 7C | `ExpFigurePanel.vue` overhaul: 4 layouts, sublabels A/B/C/D, numeración, reordenar, checkbox export | ✅ |
+| 5 | 11 | `ExpExportModal.vue` + `export_service.py` backend: PDF (weasyprint) + Word (python-docx) científico | ✅ |
+
+---
+
+### ⬜ Ola 3 — Trazabilidad fuerte P1 *(pendiente)*
+
+> Cierra el ciclo de inventario y organización de experimentos. Se puede paralelizar 8B+8C con 7A.
+
+| Orden | Fase | Tarea | Esfuerzo | Razón |
+|-------|------|-------|----------|-------|
+| 6 | 8B + 8C | Inventario por lotes + pedidos mejorados (estados, flujo recepción, alertas retrasados) | Alto | P1 — Sin lotes, el inventario es una tabla simple sin trazabilidad real. 8C cierra el ciclo pedido→recepción→stock. |
+| 7 | 8D | Trazabilidad cruzada inventario ↔ experimentos (historial bidireccional) | Medio | P1 — Depende de 8A (ya hecho). Completa el círculo: desde el reactivo se ven los experimentos donde se usó. |
+| 8 | 7A | Proyectos estilo Google Drive + drag & drop + menú contextual móvil | Medio | P1 — Sin estructura de proyectos, la lista de experimentos crece sin orden. El drag & drop reutiliza la lógica de ExpFileTable. |
+
+---
+
+### ⬜ Ola 4 — Colaboración de equipo P1 *(pendiente)*
+
+> Implementar el sistema de menciones **una sola vez** en 7D y reutilizarlo en alertas (9) y animalario (10D). El orden importa.
+
+| Orden | Fase | Tarea | Esfuerzo | Razón |
+|-------|------|-------|----------|-------|
+| 9 | 7D | Menciones @nombre/@All en comentarios de experimento + estado leído/no leído | Medio | P1 — Núcleo del sistema de menciones compartido. Hecho aquí, se reutiliza directamente en 9.6 y 10D.3 sin duplicar lógica. |
+| 10 | 9 | Alertas: separación automáticas/manuales + menciones @ + acciones rápidas inventario | Medio | P1 — Depende de 7D (sistema @ ya listo). Cierra el circuito de notificaciones y conecta inventario con alertas. |
+
+---
+
+### ⬜ Ola 5 — Animalario completo P1/P2 *(pendiente)*
+
+> Módulo de mayor complejidad. Se construye de dentro hacia afuera: estructura → ficha → cruces → estadísticas.
+
+| Orden | Fase | Tarea | Esfuerzo | Razón |
+|-------|------|-------|----------|-------|
+| 11 | 10A | Estructura de navegación: tarjetas/carpetas clicables (Colonias, Cruces, Camadas, Cohortes…) | Bajo | P1 — Prerrequisito UX para todo lo que sigue. Sin estructura clara, añadir fichas y cruces confunde la interfaz. |
+| 12 | 10B–10D | Ficha animal completa + creación progresiva + destete + notas/mensajes con @menciones | Alto | P1 — Núcleo del animalario. Reutiliza el sistema @ de 7D. Sin esto los campos básicos (genotipo, colonia, camada) no existen. |
+| 13 | 10G.5 | Import Excel/CSV de animales (plantilla, previsualización, correspondencia columnas) | Medio | P1 — Alta demanda en labs con registros existentes. No depende de 10E–10F: se puede hacer en paralelo con el punto 12. |
+| 14 | 10E–10F | Cruces completos + camadas + cohortes + líneas + colonias + generaciones | Alto | P2 — Funcionalidad avanzada de reproducción. Solo iniciar tras 10B estable y probado. |
+| 15 | 10G.6–10G.8 | Estadísticas animales (KPIs, gráficos, filtros) + export Excel/CSV/PDF + historial cronológico | Alto | P2 — Cierra el módulo. Requiere todos los datos estructurados de 10B–10F para que las métricas sean significativas. |
+
+---
+
+### Mapa visual de olas
+
+```
+✅ OLA 1 (completada)  ▶  7B ─ 8A ─ 12
+                           ExpEditModal + ReactivoSnapshot + ProtocoloSnapshot
+
+✅ OLA 2 (completada)  ▶  7C ─ 11
+                           FigurePanel4Layouts + ExportPDF/Word
+
+✅ OLA 3 (completa)    ▶  8B+8C ─ 8D ─ 7A
+                           Inventario lotes + trazabilidad cruzada + proyectos Drive
+
+✅ OLA 4 (completa)    ▶  7D ─ 9 ─ 8D.3
+                           @menciones+All+read/unread · alertas source_type · badges inventario
+
+✅ OLA 5 (completa)    ▶  10A ─ 10B-D ─ 10G.5 ─ 10E-F ─ 10G.6-8
+                           Folder cards · ficha animal · AnimalWeanModal · mensajes animales
+                           Import CSV wizard · stats+KPIs · cruces compatibilidad
+                           camadas+crías · cohortes export · AnimalImportWizard
+```
+
+> **Regla de decisión**: si hay capacidad para trabajar en paralelo, combinar siempre tareas de **distinto módulo** de la misma ola (ej. 8B+8C en inventario mientras se hace 7A en experimentos). Nunca empezar una ola siguiente sin tener los prerrequisitos de la anterior estables.

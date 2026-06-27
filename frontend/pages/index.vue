@@ -142,7 +142,7 @@
                 <span class="exp-row__type">{{ exp.type || '—' }}</span>
               </div>
               <span class="status-badge" :class="`status--${slugify(exp.status)}`">
-                {{ exp.status }}
+                {{ STATUS_LABELS[exp.status] ?? exp.status }}
               </span>
             </NuxtLink>
           </template>
@@ -170,7 +170,7 @@
               <span class="alert-row__dot" />
               <div class="alert-row__body">
                 <span class="alert-row__title">{{ alert.title || alert.message }}</span>
-                <span class="alert-row__meta">{{ alert.category || alert.level }} · {{ formatDate(alert.created_at) }}</span>
+                <span class="alert-row__meta">{{ alertMetaLabel(alert) }} · {{ formatDate(alert.created_at) }}</span>
               </div>
             </div>
           </template>
@@ -256,15 +256,45 @@ const STATUS_COLOURS: Record<string, string> = {
 }
 const DEFAULT_COLOUR = '#cbd5e1'
 
+const STATUS_LABELS = computed<Record<string, string>>(() => ({
+  'En cours':  t('status_in_progress'),
+  'Terminée':  t('status_completed'),
+  'Suspendue': t('status_suspended'),
+  'Planifiée': t('status_planned'),
+}))
+
 const hasExpData = computed(() =>
   Object.values(store.stats.experiments_by_status).some(v => v > 0)
 )
 
 const chartLegend = computed(() =>
-  Object.entries(store.stats.experiments_by_status).map(([label, count]) => ({
-    label, count, color: STATUS_COLOURS[label] ?? DEFAULT_COLOUR,
+  Object.entries(store.stats.experiments_by_status).map(([key, count]) => ({
+    label: STATUS_LABELS.value[key] ?? key, count, color: STATUS_COLOURS[key] ?? DEFAULT_COLOUR,
   }))
 )
+
+const ALERT_CAT_KEYS: Record<string, string> = {
+  stock_bas:       'alert_cat_stock_bas',
+  peremption:      'alert_cat_peremption',
+  expire:          'alert_cat_expire',
+  commande_retard: 'alert_cat_commande_retard',
+  sevrage:         'alert_cat_sevrage',
+}
+
+const ALERT_LEVEL_KEYS: Record<string, string> = {
+  info:     'alert_level_info',
+  warning:  'alert_level_warning',
+  critical: 'alert_level_critical',
+}
+
+function alertMetaLabel(alert: { category?: string; level: string }): string {
+  if (alert.category) {
+    const key = ALERT_CAT_KEYS[alert.category]
+    return key ? t(key) : alert.category
+  }
+  const key = ALERT_LEVEL_KEYS[alert.level]
+  return key ? t(key) : alert.level
+}
 
 function slugify(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]/g, '-')
@@ -285,9 +315,10 @@ async function renderChart() {
     chartInstance = null
   }
 
-  const labels = Object.keys(store.stats.experiments_by_status)
+  const keys = Object.keys(store.stats.experiments_by_status)
+  const labels = keys.map(k => STATUS_LABELS.value[k] ?? k)
   const data = Object.values(store.stats.experiments_by_status)
-  const colors = labels.map(l => STATUS_COLOURS[l] ?? DEFAULT_COLOUR)
+  const colors = keys.map(k => STATUS_COLOURS[k] ?? DEFAULT_COLOUR)
 
   chartInstance = new Chart(chartCanvas.value, {
     type: 'doughnut',

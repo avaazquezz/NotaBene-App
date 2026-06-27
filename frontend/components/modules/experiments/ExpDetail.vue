@@ -7,14 +7,14 @@
       <h2>{{ exp.title }}</h2>
       <div class="detail-meta">
         <span class="badge badge-grey">{{ exp.type || '—' }}</span>
-        <span class="badge" :class="statusBadge(exp.status)">{{ exp.status }}</span>
+        <span class="badge" :class="statusBadge(exp.status)">{{ statusLabel(exp.status) }}</span>
         <span class="meta-chip" v-if="exp.project_name">{{ exp.project_name }}</span>
       </div>
     </div>
 
     <div v-if="exp.goal || exp.readout" class="detail-goal">
-      <div v-if="exp.goal"><strong>Objectif&nbsp;:</strong> {{ exp.goal }}</div>
-      <div v-if="exp.readout"><strong>Read-out&nbsp;:</strong> {{ exp.readout }}</div>
+      <div v-if="exp.goal"><strong>{{ t('exp_detail_objective') }}&nbsp;:</strong> {{ exp.goal }}</div>
+      <div v-if="exp.readout"><strong>{{ t('exp_detail_readout') }}&nbsp;:</strong> {{ exp.readout }}</div>
     </div>
 
     <!-- Steps summary -->
@@ -31,6 +31,7 @@
 import type { Experiment } from '~/types'
 
 const props = defineProps<{ exp: Experiment }>()
+const { t } = useI18n()
 
 const completedSteps = computed(() =>
   props.exp.steps?.filter(s => s.completed).length || 0
@@ -46,6 +47,16 @@ function statusBadge(status: string) {
     'Terminée': 'badge-green', 'Suspendue': 'badge-orange',
   }
   return m[status] || 'badge-grey'
+}
+
+function statusLabel(status: string) {
+  const m: Record<string, string> = {
+    'Planifiée': t('status_planned'),
+    'En cours':  t('status_in_progress'),
+    'Terminée':  t('status_completed'),
+    'Suspendue': t('status_suspended'),
+  }
+  return m[status] ?? status
 }
 </script>
 

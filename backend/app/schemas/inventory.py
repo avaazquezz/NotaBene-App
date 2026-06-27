@@ -13,6 +13,53 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# Batches — Input / Output
+# ══════════════════════════════════════════════════════════════════════════════
+
+class BatchCreate(BaseModel):
+    """Body for POST /api/inventory/{item_id}/batches."""
+    lot_number: str | None = Field(None, max_length=255)
+    batch_number: str | None = Field(None, max_length=255)
+    quantity: int = Field(0, ge=0)
+    date_reception: date | None = None
+    date_ouverture: date | None = None
+    date_expiry: date | None = None
+    conditions: str | None = Field(None, max_length=255)
+    location: str | None = Field(None, max_length=255)
+    notes: str | None = None
+
+
+class BatchUpdate(BaseModel):
+    """Body for PATCH /api/inventory/batches/{batch_id}."""
+    quantity: int | None = Field(None, ge=0)
+    date_ouverture: date | None = None
+    conditions: str | None = Field(None, max_length=255)
+    location: str | None = Field(None, max_length=255)
+    notes: str | None = None
+    status: str | None = None
+
+
+class BatchOut(BaseModel):
+    """Returned by batch endpoints."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    inventory_id: uuid.UUID
+    lot_number: str | None = None
+    batch_number: str | None = None
+    quantity: int
+    date_reception: date | None = None
+    date_ouverture: date | None = None
+    date_expiry: date | None = None
+    conditions: str | None = None
+    location: str | None = None
+    status: str
+    order_id: uuid.UUID | None = None
+    notes: str | None = None
+    created_at: datetime
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # Inventory — Input
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -118,6 +165,7 @@ class InventoryOut(BaseModel):
     created_by: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
+    batches: list[BatchOut] = Field(default_factory=list)
 
 
 class InventoryPaginated(BaseModel):

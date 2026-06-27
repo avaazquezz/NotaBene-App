@@ -86,6 +86,11 @@ watch(() => props.open, (val) => {
       </p>
     </div>
 
+    <!-- Banner informativo sobre batch (8C) -->
+    <div v-if="order?.inventory_id" class="batch-info-banner">
+      📦 {{ t('order_receive_batch_info') }}
+    </div>
+
     <form @submit.prevent="onSubmit" class="receive-form">
       <div class="form-grid">
         <div class="form-group">
@@ -173,4 +178,13 @@ watch(() => props.open, (val) => {
   color: #fff;
 }
 .btn-green:hover { filter: brightness(1.1); }
+.batch-info-banner {
+  background: rgba(6,182,212,0.08);
+  border: 1px solid var(--cyan, #06b6d4);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--cyan, #06b6d4);
+  margin-bottom: 16px;
+}
 </style>

@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.models.inventory_batch import InventoryBatch
 
 
 class Inventory(Base):
@@ -49,4 +53,12 @@ class Inventory(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    # ── Relationships ────────────────────────────────────────────────────────
+    batches: Mapped[list["InventoryBatch"]] = relationship(
+        "InventoryBatch",
+        back_populates="inventory_item",
+        cascade="all, delete-orphan",
+        lazy="selectin",
     )

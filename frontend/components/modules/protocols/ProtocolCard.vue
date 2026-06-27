@@ -64,7 +64,7 @@ function categoryColor(cat: string | null): string {
 
     <div class="card-footer">
       <span class="card-date">{{ formatDate(protocol.updated_at) }}</span>
-      <span v-if="protocol.archived" class="archived-badge">Archivé</span>
+      <span v-if="protocol.archived" class="archived-badge">{{ t('prot_prev_archived') }}</span>
     </div>
   </div>
 </div>

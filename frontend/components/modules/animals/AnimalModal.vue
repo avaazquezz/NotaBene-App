@@ -24,24 +24,24 @@ const statusOptions = computed(() => [
 ])
 
 const trackingOptions = computed(() => [
-  { value: 'Nouveau-né', label: t('anim_ts_newborn') },
-  { value: 'À sevrer', label: t('anim_ts_wean') },
-  { value: 'ID à attribuer', label: t('anim_ts_id_needed') },
-  { value: 'Sevré', label: t('anim_ts_weaned') },
-  { value: 'À génotyper', label: t('anim_ts_geno_needed') },
-  { value: 'Génotypage en cours', label: t('anim_ts_geno_progress') },
-  { value: 'Génotype confirmé', label: t('anim_ts_geno_confirmed') },
+  { value: 'Nouveau-ne', label: t('anim_ts_newborn') },
+  { value: 'A sevrer', label: t('anim_ts_wean') },
+  { value: 'ID a attribuer', label: t('anim_ts_id_needed') },
+  { value: 'Sevre', label: t('anim_ts_weaned') },
+  { value: 'A genotyper', label: t('anim_ts_geno_needed') },
+  { value: 'Genotypage en cours', label: t('anim_ts_geno_progress') },
+  { value: 'Genotype confirme', label: t('anim_ts_geno_confirmed') },
   { value: 'Disponible', label: t('anim_ts_available') },
-  { value: 'Réservé', label: t('anim_ts_reserved') },
-  { value: 'En expérience', label: t('anim_ts_experiment') },
-  { value: 'Suivi terminé', label: t('anim_ts_done') },
+  { value: 'Reserve', label: t('anim_ts_reserved') },
+  { value: 'En experience', label: t('anim_ts_experiment') },
+  { value: 'Suivi termine', label: t('anim_ts_done') },
 ])
 
 const form = reactive({
   animal_id: '', tmp_id: '', species: 'Souris', sex: '', genotype: '', lineage: '',
   generation: '', colony: '', cage: '', project: '', birth_date: '', dob_approx: false,
-  entry_date: '', father: '', mother: '', status: 'Vivant', tracking_status: 'Nouveau-né',
-  usage: '', notes: ''
+  entry_date: '', father: '', mother: '', status: 'Vivant', tracking_status: 'Nouveau-ne',
+  usage: '', notes: '', genotype_status: 'non_indique', date_unknown: false
 })
 const saving = ref(false); const error = ref('')
 
@@ -59,14 +59,16 @@ watch(() => props.open, (v) => {
       entry_date: props.editAnimal.entry_date || '', father: props.editAnimal.father || '',
       mother: props.editAnimal.mother || '', status: props.editAnimal.status,
       tracking_status: props.editAnimal.tracking_status, usage: props.editAnimal.usage || '',
-      notes: props.editAnimal.notes || ''
+      notes: props.editAnimal.notes || '',
+      genotype_status: props.editAnimal.genotype_status || 'non_indique',
+      date_unknown: props.editAnimal.date_unknown ?? false,
     })
   } else {
     Object.assign(form, {
       animal_id: '', tmp_id: '', species: 'Souris', sex: '', genotype: '', lineage: '',
       generation: '', colony: '', cage: '', project: '', birth_date: '', dob_approx: false,
-      entry_date: '', father: '', mother: '', status: 'Vivant', tracking_status: 'Nouveau-né',
-      usage: '', notes: ''
+      entry_date: '', father: '', mother: '', status: 'Vivant', tracking_status: 'Nouveau-ne',
+      usage: '', notes: '', genotype_status: 'non_indique', date_unknown: false
     })
   }
 })
@@ -117,6 +119,16 @@ async function save() {
         <label>{{ t('anim_field_genotype') }}</label>
         <input v-model="form.genotype" class="input" placeholder="ex: Cre+/- Rosa26-lsl-YFP+/+" />
       </div>
+      <div class="field field-full">
+        <label>{{ t('anim_genotype_status') }}</label>
+        <select v-model="form.genotype_status" class="input">
+          <option value="non_indique">{{ t('anim_gs_not_indicated') }}</option>
+          <option value="a_determiner">{{ t('anim_gs_to_determine') }}</option>
+          <option value="en_cours">{{ t('anim_gs_in_progress') }}</option>
+          <option value="conforme">{{ t('anim_gs_confirmed') }}</option>
+          <option value="non_conforme">{{ t('anim_gs_rejected') }}</option>
+        </select>
+      </div>
       <div class="field">
         <label>{{ t('anim_field_lineage') }}</label>
         <input v-model="form.lineage" class="input" placeholder="ex: C57BL/6J" />
@@ -135,9 +147,15 @@ async function save() {
       </div>
       <div class="field">
         <label>{{ t('anim_field_dob') }}</label>
-        <div style="display:flex;align-items:center;gap:8px">
-          <input v-model="form.birth_date" type="date" class="input" style="flex:1" />
-          <label class="checkbox-label"><input v-model="form.dob_approx" type="checkbox" /> ~approx</label>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <input v-model="form.birth_date" type="date" class="input"
+            style="flex:1" :disabled="form.date_unknown" />
+          <label class="checkbox-label">
+            <input v-model="form.dob_approx" type="checkbox" :disabled="form.date_unknown" /> ~approx
+          </label>
+          <label class="checkbox-label">
+            <input v-model="form.date_unknown" type="checkbox" /> {{ t('anim_date_unknown') }}
+          </label>
         </div>
       </div>
       <div class="field">

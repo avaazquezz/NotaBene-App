@@ -3,7 +3,7 @@
 // NotaBene — InvModal.vue
 // Create / Edit inventory item form inside AppModal
 // ─────────────────────────────────────────────────────────────────────────────
-import type { InventoryItem } from '~/types'
+import type { InventoryItem, InventoryBatch } from '~/types'
 
 const props = defineProps<{
   open: boolean
@@ -128,6 +128,137 @@ watch(() => props.open, (val) => {
     resetForm()
   }
 })
+
+// ── Batch & Experiments state (8B / 8D) ─────────────────────────────────────
+
+const batches = ref<InventoryBatch[]>([])
+const loadingBatches = ref(false)
+const showExhausted = ref(false)
+const showBatchesSection = ref(false)
+const showBatchModal = ref(false)
+const editingBatch = ref<InventoryBatch | null>(null)
+const { confirm: confirmDialog } = useConfirm()
+const toast = useToast()
+
+const linkedExperiments = ref<any[]>([])
+const loadingLinkedExp = ref(false)
+const showLinkedExpSection = ref(false)
+
+const STATUS_LABELS = computed<Record<string, string>>(() => ({
+  'En cours': t('status_in_progress'),
+  'Terminée': t('status_completed'),
+  'Suspendue': t('status_suspended'),
+  'Planifiée': t('status_planned'),
+}))
+
+function batchStatusBadge(status: string): string {
+  const m: Record<string, string> = {
+    'Neuf': 'badge-grey',
+    'Ouvert': 'badge-blue',
+    'Agotado': 'badge-red',
+    'Expiré': 'badge-red',
+    'Proche péremption': 'badge-orange',
+  }
+  return m[status] ?? 'badge-grey'
+}
+
+function batchStatusLabel(status: string): string {
+  const m: Record<string, string> = {
+    'Neuf': t('inv_status_new'),
+    'Ouvert': t('inv_status_open'),
+    'Agotado': t('inv_batch_status_agotado'),
+    'Expiré': t('inv_status_expired'),
+    'Proche péremption': t('inv_status_near_expiry'),
+  }
+  return m[status] ?? status
+}
+
+async function loadBatches() {
+  if (!props.editItem) return
+  loadingBatches.value = true
+  try {
+    batches.value = await store.fetchBatches(props.editItem.id, showExhausted.value)
+  } finally {
+    loadingBatches.value = false
+  }
+}
+
+async function toggleBatchesSection() {
+  showBatchesSection.value = !showBatchesSection.value
+  if (showBatchesSection.value && batches.value.length === 0) {
+    await loadBatches()
+  }
+}
+
+async function toggleShowExhausted() {
+  showExhausted.value = !showExhausted.value
+  await loadBatches()
+}
+
+function openAddBatch() {
+  editingBatch.value = null
+  showBatchModal.value = true
+}
+
+function openEditBatch(batch: InventoryBatch) {
+  editingBatch.value = batch
+  showBatchModal.value = true
+}
+
+async function onBatchSaved() {
+  showBatchModal.value = false
+  await loadBatches()
+}
+
+async function confirmDeleteBatch(batch: InventoryBatch) {
+  const ok = await confirmDialog({
+    title: t('inv_batch_delete_confirm'),
+    message: `${t('inv_batch_lot_number')}: ${batch.lot_number || '—'}`,
+    confirmLabel: t('general_delete'),
+    cancelLabel: t('general_cancel'),
+    variant: 'danger',
+  })
+  if (!ok) return
+  try {
+    await store.deleteBatch(batch.id)
+    toast.success(t('inv_batch_deleted'))
+    await loadBatches()
+  } catch (e: any) {
+    toast.error(t('inv_error_generic'))
+  }
+}
+
+const totalActiveBatches = computed(() =>
+  batches.value.filter(b => b.status !== 'Agotado').reduce((sum, b) => sum + b.quantity, 0)
+)
+
+async function toggleLinkedExpSection() {
+  showLinkedExpSection.value = !showLinkedExpSection.value
+  if (showLinkedExpSection.value && linkedExperiments.value.length === 0 && props.editItem) {
+    loadingLinkedExp.value = true
+    try {
+      linkedExperiments.value = await store.fetchLinkedExperiments(props.editItem.id)
+    } finally {
+      loadingLinkedExp.value = false
+    }
+  }
+}
+
+function goToExperiment(expId: string) {
+  navigateTo(`/experiments/${expId}`)
+  emit('close')
+}
+
+// Additional watch to clean up extra state when modal closes
+watch(() => props.open, (val) => {
+  if (!val) {
+    batches.value = []
+    linkedExperiments.value = []
+    showBatchesSection.value = false
+    showLinkedExpSection.value = false
+    showExhausted.value = false
+  }
+})
 </script>
 
 <template>
@@ -218,6 +349,84 @@ watch(() => props.open, (val) => {
       <div v-if="error" class="form-error">{{ error }}</div>
     </form>
 
+    <!-- ── Sección Lotes (solo en edición) ──────────────────────────── -->
+    <div v-if="isEdit" class="section-collapsible">
+      <button class="section-toggle" @click="toggleBatchesSection">
+        <span>📦 {{ t('inv_tab_batches') }}</span>
+        <span class="section-toggle-count">{{ totalActiveBatches }} unidades</span>
+        <svg :class="['toggle-arrow', { open: showBatchesSection }]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+
+      <div v-if="showBatchesSection" class="section-content">
+        <div class="batches-header">
+          <label class="toggle-label">
+            <input type="checkbox" :checked="showExhausted" @change="toggleShowExhausted" />
+            {{ t('inv_batch_show_exhausted') }}
+          </label>
+          <button class="btn btn-sm btn-outline" @click="openAddBatch">+ {{ t('inv_batch_add') }}</button>
+        </div>
+
+        <div v-if="loadingBatches" class="section-loading">{{ t('general_loading') }}</div>
+        <div v-else-if="batches.length === 0" class="section-empty">{{ t('inv_batch_empty') }}</div>
+        <table v-else class="batch-table">
+          <thead>
+            <tr>
+              <th>{{ t('inv_batch_lot_number') }}</th>
+              <th>{{ t('inv_batch_qty') }}</th>
+              <th>{{ t('inv_batch_expiry') }}</th>
+              <th>{{ t('inv_col_status') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="b in batches" :key="b.id" :class="{ 'batch-exhausted': b.status === 'Agotado' }">
+              <td>{{ b.lot_number || '—' }}<span v-if="b.batch_number" class="batch-num"> / {{ b.batch_number }}</span></td>
+              <td>{{ b.quantity }}</td>
+              <td>{{ b.date_expiry || '—' }}</td>
+              <td><span class="badge" :class="batchStatusBadge(b.status)">{{ batchStatusLabel(b.status) }}</span></td>
+              <td class="batch-actions">
+                <button class="icon-btn" @click="openEditBatch(b)" :title="t('general_edit')">✏️</button>
+                <button class="icon-btn" @click="confirmDeleteBatch(b)" :title="t('general_delete')">🗑️</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Sección Experimentos Vinculados (8D) ─────────────────────── -->
+    <div v-if="isEdit" class="section-collapsible">
+      <button class="section-toggle" @click="toggleLinkedExpSection">
+        <span>🔬 {{ t('inv_linked_experiments') }}</span>
+        <svg :class="['toggle-arrow', { open: showLinkedExpSection }]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+
+      <div v-if="showLinkedExpSection" class="section-content">
+        <div v-if="loadingLinkedExp" class="section-loading">{{ t('general_loading') }}</div>
+        <div v-else-if="linkedExperiments.length === 0" class="section-empty">{{ t('inv_no_linked_experiments') }}</div>
+        <div v-else class="linked-exp-list">
+          <div v-for="exp in linkedExperiments" :key="exp.id" class="linked-exp-item">
+            <div class="linked-exp-title">{{ exp.title }}</div>
+            <div class="linked-exp-meta">
+              <span class="badge badge-grey" style="font-size:10px">{{ STATUS_LABELS[exp.status] ?? exp.status }}</span>
+              <span class="linked-exp-date">{{ exp.created_at?.split('T')[0] || '—' }}</span>
+            </div>
+            <button class="btn btn-xs btn-outline" @click="goToExperiment(exp.id)">→</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de batch -->
+    <InvBatchModal
+      v-if="showBatchModal && props.editItem"
+      :open="showBatchModal"
+      :item-id="props.editItem.id"
+      :edit-batch="editingBatch"
+      @close="showBatchModal = false"
+      @saved="onBatchSaved"
+    />
+
     <template #footer>
       <button class="btn btn-ghost" @click="onClose">{{ t('general_cancel') }}</button>
       <button class="btn btn-blue" :disabled="submitting" @click="onSubmit">
@@ -269,4 +478,175 @@ textarea.input { resize: vertical; min-height: 60px; }
   border: 1px solid var(--border);
 }
 .btn-ghost:hover { border-color: var(--text2); color: var(--text); }
+
+/* Secciones colapsables en modal */
+.section-collapsible {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+}
+
+.section-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 12px 0;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+}
+
+.section-toggle:hover { color: var(--cyan); }
+
+.section-toggle-count {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+.toggle-arrow {
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+.toggle-arrow.open { transform: rotate(180deg); }
+
+.section-content {
+  padding-bottom: 12px;
+}
+
+.section-loading,
+.section-empty {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 8px 0;
+  text-align: center;
+}
+
+.batches-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text2);
+  cursor: pointer;
+}
+
+.batch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.batch-table th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.batch-table td {
+  padding: 6px 8px 6px 0;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+.batch-table tr:last-child td { border-bottom: none; }
+.batch-exhausted td { opacity: 0.4; }
+.batch-num { color: var(--muted); }
+.batch-actions { display: flex; gap: 4px; }
+
+.badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.badge-grey { background: var(--surface); color: var(--muted); }
+.badge-blue { background: rgba(6,182,212,0.12); color: var(--cyan, #06b6d4); }
+.badge-red { background: rgba(239,68,68,0.1); color: var(--red, #ef4444); }
+.badge-orange { background: rgba(245,158,11,0.12); color: var(--orange, #f59e0b); }
+
+.icon-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .15s;
+}
+.icon-btn:hover { border-color: var(--cyan); }
+
+.linked-exp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.linked-exp-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--surface2, var(--surface));
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.linked-exp-title {
+  flex: 1;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linked-exp-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.linked-exp-date {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.btn-xs {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+.btn-sm {
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text2);
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color .15s, color .15s;
+}
+.btn-outline:hover { border-color: var(--cyan); color: var(--cyan); }
 </style>

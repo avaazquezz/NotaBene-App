@@ -17,6 +17,21 @@ from app.models.order import Order
 from app.repositories.base import BaseRepository
 
 
+def _compute_batch_status(date_expiry, date_ouverture) -> str:
+    """Compute batch status from dates."""
+    if date_expiry:
+        from datetime import date as date_type
+        today = date_type.today()
+        diff = (date_expiry - today).days
+        if diff < 0:
+            return "Expiré"
+        if diff <= 14:
+            return "Proche péremption"
+    if date_ouverture:
+        return "Ouvert"
+    return "Neuf"
+
+
 class InventoryRepository(BaseRepository[Inventory]):
     """Data access for the ``inventory`` table."""
 
@@ -194,3 +209,96 @@ class OrderRepository(BaseRepository[Order]):
             )
         )
         return result.scalar_one_or_none()
+
+
+class InventoryBatchRepository:
+    """Data access for the ``inventory_batches`` table."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    async def list_for_item(
+        self, inventory_id: uuid.UUID, *, show_exhausted: bool = False
+    ) -> list:
+        from app.models.inventory_batch import InventoryBatch
+        query = select(InventoryBatch).where(InventoryBatch.inventory_id == inventory_id)
+        if not show_exhausted:
+            query = query.where(InventoryBatch.status != "Agotado")
+        query = query.order_by(InventoryBatch.created_at.asc())
+        result = await self.db.execute(query)
+        return list(result.scalars().all())
+
+    async def get_by_id(self, batch_id: uuid.UUID):
+        from app.models.inventory_batch import InventoryBatch
+        result = await self.db.execute(
+            select(InventoryBatch).where(InventoryBatch.id == batch_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def create_batch(
+        self,
+        inventory_id: uuid.UUID,
+        data: dict,
+        created_by: uuid.UUID | None = None,
+    ):
+        from app.models.inventory_batch import InventoryBatch
+        # Auto-compute status from dates
+        status = _compute_batch_status(data.get("date_expiry"), data.get("date_ouverture"))
+        batch = InventoryBatch(
+            inventory_id=inventory_id,
+            status=status,
+            created_by=created_by,
+            **data,
+        )
+        self.db.add(batch)
+        await self.db.flush()
+        await self.db.refresh(batch)
+        return batch
+
+    async def recompute_inventory_quantity(
+        self, inventory_id: uuid.UUID, inv_repo: "InventoryRepository"
+    ) -> int:
+        """Sum quantities of all non-Agotado batches, update inventory.quantity."""
+        from app.models.inventory_batch import InventoryBatch
+        total = await self.db.scalar(
+            select(func.coalesce(func.sum(InventoryBatch.quantity), 0)).where(
+                InventoryBatch.inventory_id == inventory_id,
+                InventoryBatch.status != "Agotado",
+            )
+        )
+        total = total or 0
+        await inv_repo.update(inventory_id, {"quantity": total})
+        return total
+
+    async def get_linked_experiments(
+        self, inventory_id: uuid.UUID, team_id: uuid.UUID
+    ) -> list[dict]:
+        """Return experiments that reference this inventory item in products_used JSONB."""
+        from app.models.experiment import Experiment
+        from sqlalchemy.dialects.postgresql import JSONB
+        from sqlalchemy import cast
+        result = await self.db.execute(
+            select(
+                Experiment.id,
+                Experiment.title,
+                Experiment.status,
+                Experiment.created_at,
+                Experiment.created_by,
+            ).where(
+                Experiment.team_id == team_id,
+                cast(Experiment.products_used, JSONB).contains(
+                    [{"inventory_item_id": str(inventory_id)}]
+                ),
+            ).order_by(Experiment.created_at.desc())
+        )
+        rows = result.all()
+        return [
+            {
+                "id": str(r.id),
+                "title": r.title,
+                "status": r.status,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_by": str(r.created_by) if r.created_by else None,
+            }
+            for r in rows
+        ]

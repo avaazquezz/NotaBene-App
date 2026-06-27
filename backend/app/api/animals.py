@@ -198,6 +198,141 @@ async def import_animals(body: list[ImportAnimal], repo: AnimalRepository = Depe
     return AnimalImportResult(imported=imported, errors=errors)
 
 
+# === Animal Comments ===
+
+@router.get("/animals/{animal_id}/comments", response_model=list[dict])
+async def list_animal_comments(
+    animal: Animal = Depends(_get_animal),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.animal_comment import AnimalComment
+    from sqlalchemy import select as sa_select
+    result = await db.execute(
+        sa_select(AnimalComment).where(AnimalComment.animal_id == animal.id)
+        .order_by(AnimalComment.created_at.asc())
+    )
+    comments = result.scalars().all()
+    return [
+        {
+            "id": str(c.id),
+            "animal_id": str(c.animal_id),
+            "text": c.text,
+            "created_by": str(c.created_by) if c.created_by else None,
+            "created_at": c.created_at.isoformat(),
+            "read_by": c.read_by or [],
+        }
+        for c in comments
+    ]
+
+
+@router.post("/animals/{animal_id}/comments", status_code=201, response_model=dict)
+async def add_animal_comment(
+    payload: dict,
+    animal: Animal = Depends(_get_animal),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.animal_comment import AnimalComment
+    text = payload.get("text", "").strip()
+    if not text:
+        raise ValidationException("El comentario no puede estar vacío")
+    comment = AnimalComment(
+        animal_id=animal.id,
+        text=text,
+        created_by=user.id,
+        read_by=[str(user.id)],
+    )
+    db.add(comment)
+    await db.commit()
+    await db.refresh(comment)
+    return {
+        "id": str(comment.id),
+        "animal_id": str(comment.animal_id),
+        "text": comment.text,
+        "created_by": str(comment.created_by) if comment.created_by else None,
+        "created_at": comment.created_at.isoformat(),
+        "read_by": comment.read_by or [],
+    }
+
+
+@router.delete("/animals/{animal_id}/comments/{comment_id}", status_code=204)
+async def delete_animal_comment(
+    comment_id: uuid.UUID,
+    animal: Animal = Depends(_get_animal),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.animal_comment import AnimalComment
+    from sqlalchemy import select as sa_select
+    result = await db.execute(
+        sa_select(AnimalComment).where(
+            AnimalComment.id == comment_id,
+            AnimalComment.animal_id == animal.id,
+        )
+    )
+    comment = result.scalar_one_or_none()
+    if comment is None:
+        raise ResourceNotFoundException("Comentario")
+    # Solo el autor o admin puede borrar
+    if str(comment.created_by) != str(user.id) and not user.is_admin:
+        raise AuthorizationException()
+    await db.delete(comment)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/animals/{animal_id}/comments/{comment_id}/read", status_code=200)
+async def mark_animal_comment_read(
+    comment_id: uuid.UUID,
+    animal: Animal = Depends(_get_animal),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.animal_comment import AnimalComment
+    from sqlalchemy import select as sa_select
+    result = await db.execute(
+        sa_select(AnimalComment).where(
+            AnimalComment.id == comment_id,
+            AnimalComment.animal_id == animal.id,
+        )
+    )
+    comment = result.scalar_one_or_none()
+    if comment is None:
+        raise ResourceNotFoundException("Comentario")
+    uid = str(user.id)
+    if uid not in (comment.read_by or []):
+        comment.read_by = list(comment.read_by or []) + [uid]
+        db.add(comment)
+        await db.commit()
+    return {"ok": True}
+
+
+# === Animal History ===
+
+@router.get("/animals/{animal_id}/history", response_model=list[dict])
+async def get_animal_history(
+    animal: Animal = Depends(_get_animal),
+):
+    history = list(animal.history or [])
+    history.sort(key=lambda e: e.get("time", ""), reverse=True)
+    return history
+
+
+@router.post("/animals/{animal_id}/history", status_code=201, response_model=dict)
+async def add_animal_history_entry(
+    payload: dict,
+    animal: Animal = Depends(_get_animal),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    repo: AnimalRepository = Depends(_animal_repo),
+):
+    event = payload.get("event", "manual_note")
+    note = payload.get("note", "")
+    await repo.append_history(animal, event, field=note if note else None)
+    await db.commit()
+    return {"ok": True, "event": event}
+
+
 # === Matings CRUD ===
 
 @router.get("/matings", response_model=MatingListResponse)

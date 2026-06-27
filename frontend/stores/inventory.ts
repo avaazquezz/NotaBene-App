@@ -3,7 +3,7 @@
 // Manages inventory items + orders state
 // ─────────────────────────────────────────────────────────────────────────────
 import { defineStore } from 'pinia'
-import type { InventoryItem, Order, PaginatedResponse } from '~/types'
+import type { InventoryItem, Order, InventoryBatch, PaginatedResponse } from '~/types'
 
 export interface InventoryFilters {
   category: string | null
@@ -208,6 +208,46 @@ export const useInventoryStore = defineStore('inventory', () => {
     return order
   }
 
+  // ── Batch Actions ─────────────────────────────────────────────────────────
+
+  async function fetchBatches(itemId: string, showExhausted = false): Promise<InventoryBatch[]> {
+    const api = getApi()
+    return await api<InventoryBatch[]>(`/api/inventory/${itemId}/batches`, {
+      params: { show_exhausted: showExhausted },
+    })
+  }
+
+  async function createBatch(itemId: string, data: Record<string, unknown>): Promise<InventoryBatch> {
+    const api = getApi()
+    const batch = await api<InventoryBatch>(`/api/inventory/${itemId}/batches`, {
+      method: 'POST',
+      body: data,
+    })
+    await fetchItems()
+    return batch
+  }
+
+  async function updateBatch(batchId: string, data: Record<string, unknown>): Promise<InventoryBatch> {
+    const api = getApi()
+    const batch = await api<InventoryBatch>(`/api/inventory/batches/${batchId}`, {
+      method: 'PATCH',
+      body: data,
+    })
+    await fetchItems()
+    return batch
+  }
+
+  async function deleteBatch(batchId: string): Promise<void> {
+    const api = getApi()
+    await api(`/api/inventory/batches/${batchId}`, { method: 'DELETE' })
+    await fetchItems()
+  }
+
+  async function fetchLinkedExperiments(itemId: string): Promise<Array<{id: string; title: string; status: string; created_at: string; created_by: string | null}>> {
+    const api = getApi()
+    return await api(`/api/inventory/${itemId}/experiments`)
+  }
+
   return {
     // State (readonly to enforce actions-only mutation)
     items: readonly(items),
@@ -239,5 +279,10 @@ export const useInventoryStore = defineStore('inventory', () => {
     updateOrder,
     deleteOrder,
     receiveOrder,
+    fetchBatches,
+    createBatch,
+    updateBatch,
+    deleteBatch,
+    fetchLinkedExperiments,
   }
 })

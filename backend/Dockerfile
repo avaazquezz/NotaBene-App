@@ -10,11 +10,21 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# System dependencies (curl for healthchecks, build-essential for some pip packages)
+# System dependencies
+# WeasyPrint requires Pango/Cairo/GObject for PDF rendering
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl \
         build-essential \
         libpq-dev \
+        libpango-1.0-0 \
+        libpangoft2-1.0-0 \
+        libpangocairo-1.0-0 \
+        libharfbuzz0b \
+        libfontconfig1 \
+        libgdk-pixbuf-xlib-2.0-0 \
+        libcairo2 \
+        shared-mime-info \
+        fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies first (layer-cached until requirements.txt changes)

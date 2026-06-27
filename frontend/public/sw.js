@@ -1,5 +1,5 @@
 // NotaBene Service Worker — Cache-first for assets, network-first for API
-const CACHE_NAME = 'notabene-v1'
+const CACHE_NAME = 'notabene-v2'
 
 const PRECACHE_ASSETS = [
   '/',
@@ -8,7 +8,6 @@ const PRECACHE_ASSETS = [
   '/site.webmanifest',
 ]
 
-// Install: precache static assets
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_ASSETS))
@@ -16,7 +15,6 @@ self.addEventListener('install', (event) => {
   self.skipWaiting()
 })
 
-// Activate: clean up old caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then(keys =>
@@ -30,6 +28,10 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
 
+  // Never cache Vite/Nuxt dev-server URLs — they use virtual modules with
+  // dynamic MIME types that change between server restarts.
+  if (url.pathname.startsWith('/_nuxt/') || url.pathname.startsWith('/@')) return
+
   // API calls: network-first, no caching
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(fetch(request).catch(() => new Response('{"error":"offline"}', {
@@ -39,12 +41,14 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Static assets: cache-first
-  if (request.destination === 'script' || request.destination === 'style' || request.destination === 'image') {
+  // Static assets (images, fonts, icons): cache-first
+  if (request.destination === 'image' || request.destination === 'font') {
     event.respondWith(
       caches.match(request).then(cached => cached || fetch(request).then(res => {
-        const clone = res.clone()
-        caches.open(CACHE_NAME).then(cache => cache.put(request, clone))
+        if (res.ok) {
+          const clone = res.clone()
+          caches.open(CACHE_NAME).then(cache => cache.put(request, clone))
+        }
         return res
       }))
     )

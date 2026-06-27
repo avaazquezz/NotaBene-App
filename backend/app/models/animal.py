@@ -70,6 +70,8 @@ class Animal(Base):
     history: Mapped[list] = mapped_column(
         JSONB, default=list, nullable=False
     )
+    date_unknown: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    genotype_status: Mapped[str] = mapped_column(String(50), default="non_indique", nullable=False)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),

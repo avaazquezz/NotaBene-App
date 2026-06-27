@@ -14,16 +14,39 @@
         />
       </div>
 
-      <!-- Message -->
-      <div class="form-field">
+      <!-- Message con @mention support -->
+      <div class="form-field mention-field">
         <label>{{ t('alert_form_message') }} *</label>
-        <textarea
-          v-model="form.message"
-          :placeholder="t('alert_form_message_placeholder')"
-          rows="4"
-          required
-          class="input"
-        />
+        <div class="mention-wrapper">
+          <div v-if="mentionOpen" class="mention-dropdown">
+            <div class="mention-item mention-item--all" @click="insertMention('All')">
+              {{ t('exp_chat_all') }}
+            </div>
+            <div v-for="m in filteredMembers" :key="m.id" class="mention-item" @click="insertMention(m.id, m.name)">
+              {{ m.name }}
+            </div>
+          </div>
+          <textarea
+            ref="messageRef"
+            v-model="form.message"
+            :placeholder="t('alert_form_message_placeholder')"
+            rows="4"
+            required
+            class="input"
+            @input="onMessageInput"
+          />
+        </div>
+      </div>
+
+      <!-- Destinatarios -->
+      <div class="form-field">
+        <label>{{ t('alert_destinations') }}</label>
+        <div class="member-select">
+          <label v-for="m in teamStore.members" :key="m.id" class="member-checkbox">
+            <input type="checkbox" :value="m.id" v-model="form.destinations" />
+            {{ m.name }}
+          </label>
+        </div>
       </div>
 
       <!-- Level + Priority row -->
@@ -84,6 +107,7 @@
 
 <script setup lang="ts">
 import { useAlertsStore } from '~/stores/alerts'
+import { useTeamStore } from '~/stores/team'
 
 const emit = defineEmits<{
   close: []
@@ -92,9 +116,14 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const store = useAlertsStore()
+const teamStore = useTeamStore()
 
 const loading = ref(false)
 const error = ref<string | null>(null)
+
+const messageRef = ref<HTMLTextAreaElement | null>(null)
+const mentionOpen = ref(false)
+const mentionSearch = ref('')
 
 const form = reactive({
   title: '',
@@ -103,7 +132,48 @@ const form = reactive({
   priority: 'medium',
   category: '',
   deadline: '',
+  mentions: [] as string[],
+  destinations: [] as string[],
 })
+
+const teamMembers = computed(() => teamStore.members.map(m => ({ id: m.id, name: m.name })))
+const filteredMembers = computed(() => {
+  if (!mentionSearch.value) return teamMembers.value
+  return teamMembers.value.filter(m => m.name.toLowerCase().includes(mentionSearch.value.toLowerCase()))
+})
+
+function onMessageInput() {
+  const text = form.message
+  const pos = messageRef.value?.selectionStart || text.length
+  const before = text.substring(0, pos)
+  const match = before.match(/@(\w*)$/)
+  if (match) {
+    mentionSearch.value = match[1]
+    mentionOpen.value = true
+  } else {
+    mentionOpen.value = false
+  }
+}
+
+function insertMention(uid: string, name?: string) {
+  if (!messageRef.value) return
+  const pos = messageRef.value.selectionStart
+  const before = form.message.substring(0, pos)
+  const after = form.message.substring(pos)
+  const atIdx = before.lastIndexOf('@')
+  const label = name || 'All'
+  form.message = before.substring(0, atIdx) + '@' + label + ' ' + after
+  // Add to mentions list
+  if (name && uid !== 'all') {
+    if (!form.mentions.includes(uid)) form.mentions.push(uid)
+  } else if (!name) {
+    // @All: add all member IDs
+    form.mentions = teamStore.members.map(m => m.id)
+    form.destinations = teamStore.members.map(m => m.id)
+  }
+  mentionOpen.value = false
+  nextTick(() => messageRef.value?.focus())
+}
 
 async function submit() {
   error.value = null
@@ -116,6 +186,8 @@ async function submit() {
       priority: form.priority,
       category: form.category.trim() || null,
       deadline: form.deadline || null,
+      mentions: form.mentions.length ? form.mentions : undefined,
+      destinations: form.destinations.length ? form.destinations : undefined,
     })
     emit('created')
     emit('close')
@@ -154,4 +226,48 @@ textarea.input { resize: vertical; font-family: inherit; }
 .btn--primary { background: var(--color-primary); color: #fff; }
 .btn--primary:disabled { opacity: 0.6; cursor: not-allowed; }
 .btn--secondary { background: var(--color-bg-alt); color: var(--color-text); }
+
+/* Mention autocomplete */
+.mention-wrapper { position: relative; }
+.mention-field .mention-dropdown {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  min-width: 180px;
+  max-height: 150px;
+  overflow-y: auto;
+  z-index: 100;
+}
+.mention-item {
+  padding: 8px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--color-text);
+}
+.mention-item:hover { background: var(--color-bg-alt); }
+.mention-item--all { color: var(--color-warning, #f59e0b); font-weight: 600; border-bottom: 1px solid var(--color-border); }
+
+/* Destinatarios multiselect */
+.member-select {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.member-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
 </style>

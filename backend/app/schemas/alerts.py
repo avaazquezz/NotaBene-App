@@ -27,6 +27,8 @@ class ManualAlertCreate(BaseModel):
     level: str = Field("info")
     priority: str = Field("medium")
     category: str | None = Field(None, max_length=100)
+    source_type: str | None = None
+    inventory_item_id: uuid.UUID | None = None
     destinations: list[uuid.UUID] = Field(default_factory=list)
     mentions: list[uuid.UUID] = Field(default_factory=list)
     deadline: date | None = None
@@ -73,6 +75,8 @@ class AlertOut(BaseModel):
     priority: str
     category: str | None
     source: str | None
+    source_type: str | None
+    inventory_item_id: uuid.UUID | None
     destinations: list[uuid.UUID]
     type: str
     alert_key: str | None

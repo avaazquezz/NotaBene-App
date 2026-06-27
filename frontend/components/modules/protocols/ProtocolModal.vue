@@ -17,10 +17,18 @@ const CATEGORIES = [
 const form = reactive({
   name: '', category: '' as string | null, description: '',
   steps: '', reagents: '', conditions: '', tags: [] as string[],
+  // OLA-1 new fields
+  recommended_reagents: [] as string[],
+  recommended_antibodies: [] as string[],
+  experimental_conditions: '',
+  linked_files: [] as string[],
 })
 const tagInput = ref('')
+const newReagentInput = ref('')
+const newAntibodyInput = ref('')
+const newFileInput = ref('')
 const saving = ref(false); const error = ref('')
-const activeTab = ref<'general' | 'steps' | 'reagents'>('general')
+const activeTab = ref<'general' | 'steps' | 'reagents' | 'extras'>('general')
 
 watch(() => props.open, v => {
   if (!v) return
@@ -34,9 +42,17 @@ watch(() => props.open, v => {
       reagents: props.editProtocol.reagents || '',
       conditions: props.editProtocol.conditions || '',
       tags: [...(props.editProtocol.tags || [])],
+      recommended_reagents: [...(props.editProtocol.recommended_reagents || [])],
+      recommended_antibodies: [...(props.editProtocol.recommended_antibodies || [])],
+      experimental_conditions: props.editProtocol.experimental_conditions || '',
+      linked_files: [...(props.editProtocol.linked_files || [])],
     })
   } else {
-    Object.assign(form, { name: '', category: '', description: '', steps: '', reagents: '', conditions: '', tags: [] })
+    Object.assign(form, {
+      name: '', category: '', description: '', steps: '', reagents: '', conditions: '', tags: [],
+      recommended_reagents: [], recommended_antibodies: [],
+      experimental_conditions: '', linked_files: [],
+    })
   }
 })
 
@@ -55,6 +71,19 @@ function onTagKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag() }
 }
 
+function addListItem(list: string[], input: Ref<string>) {
+  const val = input.value.trim()
+  if (val && !list.includes(val)) {
+    list.push(val)
+    input.value = ''
+  }
+}
+
+function removeListItem(list: string[], item: string) {
+  const idx = list.indexOf(item)
+  if (idx !== -1) list.splice(idx, 1)
+}
+
 async function save() {
   if (!form.name.trim()) { error.value = t('prot_name_required'); return }
   saving.value = true; error.value = ''
@@ -67,6 +96,10 @@ async function save() {
       reagents: form.reagents || null,
       conditions: form.conditions || null,
       tags: form.tags,
+      recommended_reagents: form.recommended_reagents,
+      recommended_antibodies: form.recommended_antibodies,
+      experimental_conditions: form.experimental_conditions || null,
+      linked_files: form.linked_files,
     }
     let saved: Protocol
     if (props.editProtocol) saved = await store.updateProtocol(props.editProtocol.id, payload)
@@ -81,10 +114,10 @@ async function save() {
 <template>
 <AppModal :open="open" :title="editProtocol ? t('prot_modal_edit') : t('prot_modal_new')" width="720px" @close="$emit('close')">
   <div class="modal-tabs">
-    <button v-for="tab in (['general', 'steps', 'reagents'] as const)" :key="tab"
+    <button v-for="tab in (['general', 'steps', 'reagents', 'extras'] as const)" :key="tab"
       :class="['mtab', { active: activeTab === tab }]"
       @click="activeTab = tab">
-      {{ tab === 'general' ? t('prot_tab_general') : tab === 'steps' ? t('prot_tab_steps') : t('prot_tab_reagents') }}
+      {{ tab === 'general' ? t('prot_tab_general') : tab === 'steps' ? t('prot_tab_steps') : tab === 'reagents' ? t('prot_tab_reagents') : t('prot_tab_extras') }}
     </button>
   </div>
 
@@ -150,6 +183,73 @@ async function save() {
       </div>
     </div>
 
+    <!-- Extras (OLA-1) -->
+    <div v-show="activeTab === 'extras'" class="tab-pane">
+      <!-- Recommended reagents -->
+      <div class="field field-full">
+        <label>{{ t('prot_recommended_reagents_label') }}</label>
+        <div class="list-editor">
+          <div class="list-chips">
+            <span v-for="item in form.recommended_reagents" :key="item" class="list-chip">
+              {{ item }}
+              <button type="button" class="chip-rm" @click="removeListItem(form.recommended_reagents, item)">×</button>
+            </span>
+          </div>
+          <div class="list-input-row">
+            <input v-model="newReagentInput" class="input" :placeholder="t('prot_recommended_reagents_ph')"
+              @keydown.enter.prevent="addListItem(form.recommended_reagents, newReagentInput)" />
+            <button type="button" class="btn btn-sm btn-outline" @click="addListItem(form.recommended_reagents, newReagentInput)">
+              {{ t('prot_add_item_btn') }}
+            </button>
+          </div>
+        </div>
+      </div>
+      <!-- Recommended antibodies -->
+      <div class="field field-full">
+        <label>{{ t('prot_recommended_antibodies_label') }}</label>
+        <div class="list-editor">
+          <div class="list-chips">
+            <span v-for="item in form.recommended_antibodies" :key="item" class="list-chip">
+              {{ item }}
+              <button type="button" class="chip-rm" @click="removeListItem(form.recommended_antibodies, item)">×</button>
+            </span>
+          </div>
+          <div class="list-input-row">
+            <input v-model="newAntibodyInput" class="input" :placeholder="t('prot_recommended_antibodies_ph')"
+              @keydown.enter.prevent="addListItem(form.recommended_antibodies, newAntibodyInput)" />
+            <button type="button" class="btn btn-sm btn-outline" @click="addListItem(form.recommended_antibodies, newAntibodyInput)">
+              {{ t('prot_add_item_btn') }}
+            </button>
+          </div>
+        </div>
+      </div>
+      <!-- Experimental conditions -->
+      <div class="field field-full">
+        <label>{{ t('prot_experimental_conditions_label') }}</label>
+        <textarea v-model="form.experimental_conditions" class="input textarea" rows="5"
+          :placeholder="t('prot_experimental_conditions_ph')" />
+      </div>
+      <!-- Linked files / URLs -->
+      <div class="field field-full">
+        <label>{{ t('prot_linked_files_label') }}</label>
+        <div class="list-editor">
+          <div class="list-chips">
+            <span v-for="item in form.linked_files" :key="item" class="list-chip">
+              {{ item }}
+              <button type="button" class="chip-rm" @click="removeListItem(form.linked_files, item)">×</button>
+            </span>
+          </div>
+          <div class="list-input-row">
+            <input v-model="newFileInput" class="input" :placeholder="t('prot_linked_files_ph')"
+              @keydown.enter.prevent="addListItem(form.linked_files, newFileInput)" />
+            <button type="button" class="btn btn-sm btn-outline" @click="addListItem(form.linked_files, newFileInput)">
+              {{ t('prot_add_item_btn') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div v-if="error" class="form-error">{{ error }}</div>
     <div class="form-footer">
       <button type="button" class="btn btn-ghost" @click="$emit('close')">{{ t('general_cancel') }}</button>
@@ -185,4 +285,10 @@ label { font-size:12px; color:var(--text2); font-weight:600; letter-spacing:.2px
 .field-hint { font-size:11px; color:var(--muted) }
 .form-error { grid-column:1/-1; background:rgba(255,59,59,.1); border:1px solid var(--red); border-radius:6px; padding:8px 12px; color:var(--red); font-size:13px; margin-top:6px }
 .form-footer { grid-column:1/-1; display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:16px; border-top:1px solid var(--border) }
+.list-editor { display:flex; flex-direction:column; gap:8px }
+.list-chips { display:flex; flex-wrap:wrap; gap:4px }
+.list-chip { background:var(--cyan-dim); color:var(--cyan); border-radius:12px; padding:3px 10px; font-size:12px; display:flex; align-items:center; gap:4px }
+.chip-rm { background:transparent; border:none; color:var(--cyan); cursor:pointer; font-size:14px; line-height:1; padding:0 2px }
+.list-input-row { display:flex; gap:8px }
+.list-input-row .input { flex:1 }
 </style>

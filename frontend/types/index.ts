@@ -81,6 +81,7 @@ export interface Project {
   created_by: string | null
   created_at: string
   updated_at: string
+  experiment_count?: number
 }
 
 export interface Experiment {
@@ -107,10 +108,25 @@ export interface Experiment {
   history: HistoryEntry[]
   linked_protocol_id: string | null
   linked_protocol_name: string | null
+  protocol_snapshot: ProtocolSnapshot | null
   created_by: string | null
   created_at: string
   updated_at: string
   steps?: ExpStep[]
+}
+
+export interface ProtocolSnapshot {
+  id: string
+  name: string
+  category: string | null
+  description: string | null
+  steps: string | null
+  reagents: string | null
+  conditions: string | null
+  recommended_reagents: string[]
+  recommended_antibodies: string[]
+  experimental_conditions: string | null
+  snapshotted_at: string
 }
 
 export interface ExpStep {
@@ -158,6 +174,8 @@ export interface Antibody {
 
 export interface Product {
   id?: string
+  inventory_item_id?: string | null
+  type?: string
   name: string
   reference: string
   lot: string
@@ -167,7 +185,10 @@ export interface Product {
   dilution: string
   channel: string
   conditions: string
+  comment?: string
   date_expiry?: string | null
+  location?: string | null
+  used_at?: string | null
 }
 
 export interface AnimalUsed {
@@ -203,11 +224,13 @@ export interface FigureImage {
 
 export interface Comment {
   id?: string
+  cid?: string      // unique comment ID (added in Ola 4)
   text: string
   author: string
   uid: string
   time: string
   mentions: string[]
+  read_by?: string[] // IDs of users who have read this comment
 }
 
 export interface HistoryEntry {
@@ -215,6 +238,23 @@ export interface HistoryEntry {
   date: string
   author: string
   comment?: string
+}
+
+export interface InventoryBatch {
+  id: string
+  inventory_id: string
+  lot_number: string | null
+  batch_number: string | null
+  quantity: number
+  date_reception: string | null
+  date_ouverture: string | null
+  date_expiry: string | null
+  conditions: string | null
+  location: string | null
+  status: string
+  order_id: string | null
+  notes: string | null
+  created_at: string
 }
 
 export interface InventoryItem {
@@ -239,6 +279,7 @@ export interface InventoryItem {
   created_by: string | null
   created_at: string
   updated_at: string
+  batches?: InventoryBatch[]
 }
 
 export interface Order {
@@ -290,6 +331,8 @@ export interface Animal {
   notes: string | null
   team_notes: AnimalNote[]
   history: HistoryEntry[]
+  genotype_status?: string
+  date_unknown?: boolean
   created_by: string | null
   created_at: string
   updated_at: string
@@ -316,9 +359,26 @@ export interface Protocol {
   conditions: string | null
   archived: boolean
   usage_count: number
+  // OLA-1 new fields
+  recommended_reagents: string[]
+  recommended_antibodies: string[]
+  experimental_conditions: string | null
+  linked_files: string[]
+  // Computed by backend
+  step_count?: number
+  has_reagents?: boolean
   created_by: string | null
   created_at: string
   updated_at: string
+}
+
+export interface ProtocolExperiment {
+  id: string
+  title: string
+  status: string
+  created_by: string | null
+  created_at: string
+  project_name: string | null
 }
 
 export interface Alert {
@@ -340,6 +400,8 @@ export interface Alert {
   deadline: string | null
   created_by: string | null
   created_at: string
+  source_type?: string | null
+  inventory_item_id?: string | null
 }
 
 export interface AlertStats {

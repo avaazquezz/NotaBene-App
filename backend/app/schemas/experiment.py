@@ -129,6 +129,7 @@ class ExperimentCreate(BaseModel):
     tags: list[str] = Field(default_factory=list)
     antibodies: list[dict] = Field(default_factory=list)
     steps: list[dict] = Field(default_factory=list)
+    linked_protocol_id: uuid.UUID | None = None
 
 
 class ExperimentUpdate(BaseModel):
@@ -211,6 +212,7 @@ class ExperimentResponse(BaseModel):
     history: list[dict] = Field(default_factory=list)
     linked_protocol_id: uuid.UUID | None = None
     linked_protocol_name: str | None = None
+    protocol_snapshot: dict | None = None
     created_by: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime

@@ -58,6 +58,10 @@ class Alert(Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
+    source_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    inventory_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("inventory.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
