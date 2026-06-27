@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Animal } from '~/types'
 const { t } = useI18n()
-defineProps<{ open: boolean }>()
-const emit = defineEmits<{ close: []; selected: [ids: string[]] }>()
+const props = defineProps<{ open: boolean; title?: string; addLabel?: string }>()
+const emit = defineEmits<{ close: []; selected: [animals: Animal[]] }>()
 
 const { $api } = useNuxtApp()
 const api = $api as ReturnType<typeof $fetch.create>
@@ -32,7 +32,8 @@ function toggle(id: string) {
 
 function confirm() {
   if (selected.value.size === 0) return
-  emit('selected', [...selected.value])
+  const animals = results.value.filter(a => selected.value.has(a.id))
+  emit('selected', animals)
   selected.value = new Set(); search.value = ''; results.value = []
 }
 
@@ -78,7 +79,7 @@ const TRACKING_MAP = computed<Record<string, string>>(() => ({
 </script>
 
 <template>
-<AppModal :open="open" :title="t('picker_title')" width="580px" @close="onClose">
+<AppModal :open="open" :title="props.title ?? t('picker_title')" width="580px" @close="onClose">
   <div class="picker-search">
     <input v-model="search" class="input" :placeholder="t('anim_search_ph')" autofocus />
   </div>
@@ -107,7 +108,7 @@ const TRACKING_MAP = computed<Record<string, string>>(() => ({
   </div>
   <div v-if="selected.size > 0" class="selection-footer">
     <span class="text-muted text-sm">{{ t('picker_selected', { n: selected.size }) }}</span>
-    <button class="btn btn-blue btn-sm" @click="confirm">{{ t('picker_add_btn') }}</button>
+    <button class="btn btn-blue btn-sm" @click="confirm">{{ props.addLabel ?? t('picker_add_btn') }}</button>
   </div>
   <template #footer>
     <button class="btn btn-ghost" @click="onClose">{{ t('general_close') }}</button>

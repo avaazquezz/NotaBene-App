@@ -564,9 +564,9 @@ onMounted(() => loadView('registre'))
     v-if="showPickerForCohort"
     :open="!!showPickerForCohort"
     @close="showPickerForCohort=null"
-    @selected="async (ids) => {
+    @selected="async (animals) => {
       if(showPickerForCohort) {
-        await store.addAnimalsToCohort(showPickerForCohort, ids)
+        await store.addAnimalsToCohort(showPickerForCohort, animals.map(a => a.id))
         activeCohort = await store.fetchCohort(showPickerForCohort)
         showPickerForCohort = null
       }
