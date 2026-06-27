@@ -876,6 +876,7 @@
   "prot_prev_link_btn": "🔗 Link to experiment",
   "prot_prev_edit_btn": "✏️ Edit",
   "exp_anim_from_registry": "Select from animal registry",
+  "exp_anim_note_ph": "Observation...",
   "exp_anim_picker_title": "Select animals from registry",
   "exp_anim_picker_add": "Add to experiment",
   "exp_anim_manual": "✏️ Manual entry",

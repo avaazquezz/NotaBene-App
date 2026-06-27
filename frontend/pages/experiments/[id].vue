@@ -39,12 +39,14 @@
 
     <!-- ── Quick action bar ───────────────────────────────────────────────── -->
     <div class="action-bar">
-      <button class="action-btn" @click="activateTab('results')">{{ t('exp_action_bar_add_result') }}</button>
-      <button class="action-btn" @click="activateTab('reagents')">{{ t('exp_action_bar_add_reagent') }}</button>
-      <button class="action-btn" @click="activateTab('animals')">{{ t('exp_action_bar_add_animal') }}</button>
-      <button class="action-btn" @click="activateTab('results')">{{ t('exp_action_bar_add_note') }}</button>
-      <button class="action-btn" @click="showExportModal = true">{{ t('exp_action_bar_pdf') }}</button>
-      <button class="action-btn" @click="showExportModal = true">{{ t('exp_action_bar_word') }}</button>
+      <span class="action-group-label">Añadir</span>
+      <button class="action-btn" @click="activateTab('results')">📊 {{ t('exp_action_bar_add_result') }}</button>
+      <button class="action-btn" @click="activateTab('reagents')">🧪 {{ t('exp_action_bar_add_reagent') }}</button>
+      <button class="action-btn" @click="activateTab('animals')">🐭 {{ t('exp_action_bar_add_animal') }}</button>
+      <button class="action-btn" @click="activateTab('results')">📝 {{ t('exp_action_bar_add_note') }}</button>
+      <span class="action-divider"></span>
+      <button class="action-btn action-btn--export" @click="showExportModal = true">⬇ {{ t('exp_action_bar_pdf') }}</button>
+      <button class="action-btn action-btn--export" @click="showExportModal = true">⬇ {{ t('exp_action_bar_word') }}</button>
     </div>
 
     <!-- ── Antibodies (legacy read-only) ─────────────────────────────────── -->
@@ -74,17 +76,19 @@
     </div>
 
     <!-- ── Tabs ───────────────────────────────────────────────────────────── -->
-    <div class="exp-tabs">
-      <button
-        v-for="tab in TABS"
-        :key="tab.key"
-        class="exp-tab"
-        :class="{ active: activeTab === tab.key }"
-        @click="activeTab = tab.key"
-      >
-        {{ tab.label }}
-        <span v-if="tab.key === 'discussion' && unreadComments" class="tab-badge">{{ unreadComments }}</span>
-      </button>
+    <div class="exp-tabs-wrap">
+      <div class="exp-tabs">
+        <button
+          v-for="tab in TABS"
+          :key="tab.key"
+          class="exp-tab"
+          :class="{ active: activeTab === tab.key }"
+          @click="activeTab = tab.key"
+        >
+          {{ tab.label }}
+          <span v-if="tab.key === 'discussion' && unreadComments" class="tab-badge">{{ unreadComments }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- ── Tab Content ─────────────────────────────────────────────────────── -->
@@ -550,16 +554,37 @@ function historyBadge(event: string) {
 
 /* Action bar */
 .action-bar {
-  display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto;
-  padding: 10px 14px; background: var(--surface); border: 1px solid var(--border);
-  border-radius: 10px; flex-wrap: nowrap; -webkit-overflow-scrolling: touch;
+  display: flex; gap: 6px; margin-bottom: 20px; overflow-x: auto;
+  padding: 10px 12px; background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px; flex-wrap: nowrap; -webkit-overflow-scrolling: touch;
+  align-items: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,.15);
+}
+.action-group-label {
+  font-size: 10px; font-weight: 700; color: var(--text2);
+  text-transform: uppercase; letter-spacing: .08em;
+  padding-right: 4px; flex-shrink: 0;
+}
+.action-divider {
+  width: 1px; height: 20px; background: var(--border);
+  flex-shrink: 0; margin: 0 4px;
 }
 .action-btn {
-  white-space: nowrap; padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
-  cursor: pointer; background: var(--surface2); border: 1px solid var(--border);
-  color: var(--text2); transition: .15s; font-family: inherit; flex-shrink: 0;
+  white-space: nowrap; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+  cursor: pointer; background: transparent; border: 1px solid transparent;
+  color: var(--text2); transition: background .15s, border-color .15s, color .15s;
+  font-family: inherit; flex-shrink: 0; display: flex; align-items: center; gap: 5px;
 }
-.action-btn:hover { background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan); }
+.action-btn:hover {
+  background: var(--cyan-dim); border-color: rgba(6,182,212,.3); color: var(--cyan);
+}
+.action-btn--export {
+  color: var(--muted);
+}
+.action-btn--export:hover {
+  background: rgba(255,255,255,.05); border-color: var(--border); color: var(--text);
+}
 
 .goal-box {
   background: var(--cyan-dim); border-left: 3px solid var(--cyan);
@@ -582,22 +607,39 @@ function historyBadge(event: string) {
 }
 
 /* Tabs */
+.exp-tabs-wrap {
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+  display: inline-flex;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  box-sizing: border-box;
+}
 .exp-tabs {
-  display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 20px;
-  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  display: flex; gap: 2px; width: 100%;
 }
 .exp-tab {
-  padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
-  background: none; border: none; border-bottom: 2px solid transparent;
-  color: var(--muted); transition: .15s; position: relative; white-space: nowrap;
+  padding: 7px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+  background: transparent; border: none; border-radius: 8px;
+  color: var(--muted); transition: background .15s, color .15s;
+  position: relative; white-space: nowrap; flex-shrink: 0;
 }
-.exp-tab:hover { color: var(--cyan); }
-.exp-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+.exp-tab:hover { color: var(--text); background: rgba(255,255,255,.05); }
+.exp-tab.active {
+  color: var(--cyan);
+  background: rgba(6,182,212,.12);
+  box-shadow: inset 0 0 0 1px rgba(6,182,212,.2);
+}
 
 .tab-badge {
-  position: absolute; top: 2px; right: 2px;
+  position: absolute; top: 3px; right: 3px;
   background: var(--red); color: #fff; font-size: 9px; font-weight: 800;
   padding: 1px 5px; border-radius: 8px;
+  line-height: 1.4;
 }
 
 .tab-content { min-height: 300px; }

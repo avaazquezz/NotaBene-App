@@ -876,6 +876,7 @@
   "prot_prev_link_btn": "🔗 Lier à une expérience",
   "prot_prev_edit_btn": "✏️ Modifier",
   "exp_anim_from_registry": "Sélectionner depuis l'animalerie",
+  "exp_anim_note_ph": "Observation...",
   "exp_anim_picker_title": "Sélectionner des animaux du registre",
   "exp_anim_picker_add": "Ajouter à l'expérience",
   "exp_anim_manual": "✏️ Saisie manuelle",
