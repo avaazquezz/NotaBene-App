@@ -598,7 +598,17 @@ onUnmounted(() => {
 .stat-card--purple::before { background: linear-gradient(90deg, #a855f7, transparent); }
 
 /* Mobile improvements */
-@media (max-width: 600px) {
+@media (max-width: 768px) {
+  /* Remove double padding — .main already provides outer spacing */
+  .dashboard { padding: 0; gap: var(--spacing-md); }
+
+  /* Header: stack title + full-width CTA */
+  .dash-header { flex-direction: column; align-items: stretch; gap: var(--spacing-sm); }
+  .btn { width: 100%; justify-content: center; min-height: 44px; }
+
+  /* Reduce panel side padding for more content width */
+  .panel { padding: var(--spacing-md); }
+
   .stat-card__value { font-size: 1.6rem; }
 }
 
