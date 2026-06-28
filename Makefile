@@ -12,13 +12,13 @@ RESET := \033[0m
 
 .DEFAULT_GOAL := help
 
-.PHONY: help dev dev-detach prod rebuild \
+.PHONY: help dev dev-detach prod rebuild rebuild-prod \
         logs logs-backend logs-frontend \
         shell-backend shell-frontend shell-db \
         migrate migrate-down migrate-history migrate-create \
         test test-cov \
         backup \
-        down down-volumes ps
+        down down-prod down-volumes ps
 
 # ─── Help ─────────────────────────────────────────────────────────────────────
 help: ## Show available targets
@@ -46,8 +46,11 @@ prod: ## Build and start all services in production mode (Traefik + HTTPS)
 	@echo "✅  Production stack started."
 
 # ─── Build ────────────────────────────────────────────────────────────────────
-rebuild: ## Rebuild all images from scratch (no cache)
+rebuild: ## Rebuild all images from scratch (no cache) — dev
 	$(COMPOSE) build --no-cache
+
+rebuild-prod: ## Rebuild all production images from scratch (no cache)
+	$(COMPOSE_PROD) build --no-cache
 
 # ─── Logs ─────────────────────────────────────────────────────────────────────
 logs: ## Stream logs from all services (Ctrl+C to stop)
@@ -132,8 +135,11 @@ create-admin: ## Bootstrap the first platform admin (usage: make create-admin EM
 	@printf '%s' "$$_CREATE_ADMIN_PY" | docker exec -i -w /app notabene_backend python
 
 # ─── Lifecycle ────────────────────────────────────────────────────────────────
-down: ## Stop and remove all containers (volumes are preserved)
+down: ## Stop and remove all containers (volumes are preserved) — dev
 	$(COMPOSE) down
+
+down-prod: ## Stop and remove all production containers (volumes are preserved)
+	$(COMPOSE_PROD) down
 
 down-volumes: ## Stop containers AND delete all data volumes ⚠️  DESTRUCTIVE
 	@echo "⚠️   This will DELETE all database and storage data. Press Ctrl+C to abort."
