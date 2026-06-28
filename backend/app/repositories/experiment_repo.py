@@ -140,6 +140,12 @@ class ExperimentRepository:
         )
         return result.scalar_one_or_none()
 
+    async def update_note(self, note: ExpNote, data: dict) -> ExpNote:
+        for key, value in data.items():
+            setattr(note, key, value)
+        await self.db.flush()
+        return note
+
     async def delete_note(self, note: ExpNote) -> bool:
         await self.db.delete(note)
         await self.db.flush()

@@ -6,6 +6,7 @@ products (BOM), animals, figures, and WebSocket broadcasts.
 """
 
 import json
+import logging
 import re
 import uuid
 from datetime import datetime, timezone
@@ -14,6 +15,8 @@ import redis.asyncio as aioredis
 from fastapi import APIRouter, Depends, File, Response, UploadFile, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
 
 from app.core.config import settings
 from app.core.database import get_db
@@ -39,6 +42,7 @@ from app.schemas.experiment import (
     ExpStepResponse,
     FiguresUpdate,
     NoteCreate,
+    NoteUpdate,
     ProductsUpdate,
     StatusChangeRequest,
     StepCreate,
@@ -65,8 +69,8 @@ async def _publish_exp_event(exp_id: uuid.UUID, event: dict) -> None:
         r = aioredis.from_url(settings.REDIS_URL)
         await r.publish(f"exp:{exp_id}", json.dumps(event, default=str))
         await r.close()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Redis publish failed for exp %s: %s", exp_id, exc)
 
 
 def _minio() -> MinIOService:
@@ -651,7 +655,7 @@ async def mark_all_comments_read(
     return {"ok": True}
 
 
-# === NOTE DELETE ===
+# === NOTE DELETE / UPDATE ===
 
 @experiment_router.delete("/{exp_id}/notes/{note_id}")
 async def delete_note(
@@ -666,6 +670,25 @@ async def delete_note(
         raise ResourceNotFoundException("Note introuvable.")
     await repo.delete_note(note)
     return Response(status_code=204)
+
+
+@experiment_router.patch("/{exp_id}/notes/{note_id}", response_model=ExpNoteResponse)
+async def update_note(
+    exp_id: uuid.UUID,
+    note_id: uuid.UUID,
+    body: NoteUpdate,
+    repo: ExperimentRepository = Depends(get_experiment_repo),
+    user: User = Depends(get_team_member),
+) -> ExpNoteResponse:
+    await _get_experiment_for_team(exp_id, user.team_id, repo)
+    note = await repo.get_note(exp_id, note_id)
+    if note is None:
+        raise ResourceNotFoundException("Note introuvable.")
+    updates = body.model_dump(exclude_none=True)
+    if not updates:
+        return ExpNoteResponse.model_validate(note)
+    await repo.update_note(note, updates)
+    return ExpNoteResponse.model_validate(note)
 
 
 # === STEP EDIT ===

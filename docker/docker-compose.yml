@@ -116,8 +116,8 @@ services:
       target: deps
     container_name: notabene_frontend
     restart: unless-stopped
-    # Wipe Vite/Nuxt build cache on every start to prevent stale-chunk MIME errors after restarts
-    command: sh -c "rm -rf /app/.nuxt /app/.output && npm run dev"
+    # Only wipe production output — never delete .nuxt (causes virtual-module resolution failures on startup)
+    command: sh -c "rm -rf /app/.output && npm run dev"
     env_file: .env.dev
     environment:
       NODE_ENV: development
