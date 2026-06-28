@@ -7,6 +7,20 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   ssr: false,
 
+  // Workaround for @nuxt/vite-builder 3.21.x bug: resolveServerEntry() looks for
+  // rollupOptions.input.server in the client config (which only has input.entry).
+  // Adding .server = .entry makes it find a valid path and not throw.
+  hooks: {
+    'vite:extendConfig'(config, { isClient }) {
+      if (!isClient) return
+      const input = config.build?.rollupOptions?.input
+      if (input && !Array.isArray(input) && typeof input !== 'string') {
+        const inp = input as Record<string, string>
+        if (inp.entry && !inp.server) inp.server = inp.entry
+      }
+    },
+  },
+
   app: {
     head: {
       title: 'Lab NotaBene App',

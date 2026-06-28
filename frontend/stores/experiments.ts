@@ -38,7 +38,7 @@ export const useExperimentsStore = defineStore('experiments', () => {
   async function updateStep(eid: string, sid: string, description: string) { const s = await getApi()<ExpStep>(`/api/experiments/${eid}/steps/${sid}`,{method:'PATCH',body:{description}}); if(activeExperiment.value?.id===eid && activeExperiment.value.steps) { const i=activeExperiment.value.steps.findIndex(x=>x.id===sid); if(i!==-1) activeExperiment.value.steps[i]=s } return s }
 
   async function fetchNotes(eid: string, nt?: string): Promise<ExpNote[]> { const q = nt?`?type=${nt}`:''; return await getApi()<ExpNote[]>(`/api/experiments/${eid}/notes${q}`) }
-  async function addNote(eid: string, text: string, nt='observation') { const n = await getApi()<ExpNote>(`/api/experiments/${eid}/notes`,{method:'POST',body:{text,note_type:nt}}); if(activeExperiment.value?.id===eid && activeExperiment.value.notes) activeExperiment.value.notes.unshift(n); return n }
+  async function addNote(eid: string, text: string, nt='observation') { const n = await getApi()<ExpNote>(`/api/experiments/${eid}/notes`,{method:'POST',body:{text,note_type:nt}}); if(activeExperiment.value?.id===eid) { if(!activeExperiment.value.notes) activeExperiment.value.notes=[]; if(!activeExperiment.value.notes.find(x=>x.id===n.id)) activeExperiment.value.notes.unshift(n) } return n }
   async function deleteNote(eid: string, nid: string) { await getApi()(`/api/experiments/${eid}/notes/${nid}`,{method:'DELETE'}); if(activeExperiment.value?.id===eid && activeExperiment.value.notes) activeExperiment.value.notes=activeExperiment.value.notes.filter(n=>n.id!==nid) }
   async function updateNote(eid: string, nid: string, text: string, note_type: string) { const n = await getApi()<ExpNote>(`/api/experiments/${eid}/notes/${nid}`,{method:'PATCH',body:{text,note_type}}); if(activeExperiment.value?.id===eid && activeExperiment.value.notes) { const i=activeExperiment.value.notes.findIndex(x=>x.id===nid); if(i!==-1) activeExperiment.value.notes[i]=n } return n }
 
@@ -99,12 +99,12 @@ export const useExperimentsStore = defineStore('experiments', () => {
       }
       case 'note_added': {
         if (!e.notes) e.notes = []
-        e.notes.unshift(data.data.note)
+        if (!e.notes.find(n => n.id === data.data.id)) e.notes.unshift(data.data)
         break
       }
       case 'comment_added': {
         if (!e.comments) e.comments = []
-        e.comments.push(data.data.comment)
+        if (!e.comments.find((c: any) => c.cid === data.data.cid)) e.comments.push(data.data)
         break
       }
       case 'status_changed': {
@@ -113,7 +113,7 @@ export const useExperimentsStore = defineStore('experiments', () => {
       }
       case 'file_added': {
         if (!e.files) e.files = []
-        e.files.unshift(data.data.file)
+        if (!e.files.find(f => f.id === data.data.id)) e.files.unshift(data.data)
         break
       }
     }

@@ -157,6 +157,11 @@ class NoteCreate(BaseModel):
     note_type: str = "observation"
 
 
+class NoteUpdate(BaseModel):
+    text: str | None = Field(None, min_length=1, max_length=10000)
+    note_type: str | None = None
+
+
 class StepCreate(BaseModel):
     description: str = Field(..., min_length=1)
     step_order: int | None = None

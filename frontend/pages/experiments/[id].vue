@@ -411,6 +411,7 @@ async function doDeleteNote(noteId: string) {
 }
 async function doAddNote() {
   if (!newNoteText.value.trim()) return
+  stopVoice()
   addingNote.value = true
   try {
     await store.addNote(expId.value, newNoteText.value, newNoteType.value)
