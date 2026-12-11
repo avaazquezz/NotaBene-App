@@ -6,9 +6,10 @@ to MinIOService (storage) and FileRepository (database).
 """
 
 import uuid
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -24,6 +25,7 @@ from app.services.minio_service import (
     ALLOWED_EXTENSIONS,
     MinIOService,
     validate_file_upload,
+    verify_download_signature,
 )
 
 # ── Routers ───────────────────────────────────────────────────────────────────
@@ -132,6 +134,36 @@ async def upload_file(
         size=meta["size"],
         content_type=meta["content_type"],
         url=presigned,
+    )
+
+
+# ── GET /api/files/raw ────────────────────────────────────────────────────────
+# Declared before /{file_id} so "raw" is never parsed as a file id.
+
+@files_router.get("/raw", include_in_schema=False)
+async def raw_file(key: str, exp: int, sig: str) -> Response:
+    """Serve an object to a browser using a signed, expiring URL.
+
+    The URLs are issued by ``MinIOService.get_presigned_url`` only after the
+    caller passed the team checks, so no bearer token is needed here (the URL
+    is used directly in ``<img src>`` and ``window.open``).
+    """
+    if not verify_download_signature(key, exp, sig):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Lien expiré ou invalide.")
+    try:
+        data, _name, _size, content_type = await _minio().get_object(key)
+    except Exception:
+        raise ResourceNotFoundException("Fichier introuvable.")
+    filename = key.rsplit("/", 1)[-1].split("_", 1)[-1]
+    disposition = "inline" if content_type.startswith("image/") or content_type == "application/pdf" else "attachment"
+    return Response(
+        content=data.getvalue(),
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(filename)}",
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

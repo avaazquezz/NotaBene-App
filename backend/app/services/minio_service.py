@@ -7,11 +7,15 @@ MinIO client directly — they call upload / download / delete / presigned_url.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import io
 import logging
 import os
+import time
 import uuid
 from datetime import timedelta
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from fastapi import UploadFile
@@ -112,7 +116,20 @@ class MinIOService:
     async def get_presigned_url(
         self, key: str, expires: timedelta = timedelta(minutes=15)
     ) -> str:
-        """Return a time-limited GET URL usable directly by browsers."""
+        """Return a time-limited GET URL usable directly by browsers.
+
+        MinIO lives on the private Docker network, so its own presigned URLs
+        (``http://minio:9000/...``) are unreachable from a browser.  Instead we
+        hand out a URL on the public API (``/api/files/raw``) carrying an HMAC
+        signature over the key and expiry; that endpoint streams the object.
+        """
+        return signed_download_url(key, expires)
+
+    async def get_internal_url(
+        self, key: str, expires: timedelta = timedelta(minutes=15)
+    ) -> str:
+        """Native MinIO presigned URL — only reachable from inside the Docker
+        network (e.g. WeasyPrint rendering exports in the backend container)."""
         return await asyncio.to_thread(
             self.client.presigned_get_object, self.bucket, key, expires=expires
         )
@@ -147,6 +164,27 @@ class MinIOService:
                 logger.warning("MinIO delete skipped (key not found): %s", key)
             else:
                 raise
+
+
+# ── Signed public download URLs ───────────────────────────────────────────────
+
+def _download_signature(key: str, exp: int) -> str:
+    msg = f"file-download\n{key}\n{exp}".encode()
+    return hmac.new(settings.SECRET_KEY.encode(), msg, hashlib.sha256).hexdigest()
+
+
+def signed_download_url(key: str, expires: timedelta = timedelta(minutes=15)) -> str:
+    """Absolute URL on the public API that serves *key* until it expires."""
+    exp = int(time.time() + expires.total_seconds())
+    query = urlencode({"key": key, "exp": exp, "sig": _download_signature(key, exp)})
+    return f"{settings.BACKEND_URL.rstrip('/')}/api/files/raw?{query}"
+
+
+def verify_download_signature(key: str, exp: int, sig: str) -> bool:
+    """True if *sig* was issued for *key*/*exp* and has not expired."""
+    if exp < time.time():
+        return False
+    return hmac.compare_digest(_download_signature(key, exp), sig)
 
 
 # ── File validation helpers ───────────────────────────────────────────────────

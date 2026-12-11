@@ -16,6 +16,13 @@
 #   make migrate       → aplica migraciones tras el primer deploy
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Rotación de logs: máx. 3 ficheros de 10 MB por contenedor (30 MB)
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
 
   # ── PostgreSQL 16 ─────────────────────────────────────────────────────────
@@ -23,6 +30,7 @@ services:
     image: postgres:16-alpine
     container_name: notabene_postgres
     restart: always
+    logging: *logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -43,6 +51,7 @@ services:
     image: redis:7-alpine
     container_name: notabene_redis
     restart: always
+    logging: *logging
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
@@ -56,9 +65,11 @@ services:
 
   # ── MinIO ─────────────────────────────────────────────────────────────────
   minio:
-    image: minio/minio:latest
+    # Silo: fork mantenido de MinIO (minio/minio dejó de publicarse en Docker Hub). Mismo formato de datos y API.
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z
     container_name: notabene_minio
     restart: always
+    logging: *logging
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
@@ -81,6 +92,7 @@ services:
       dockerfile: Dockerfile
     container_name: notabene_backend
     restart: always
+    logging: *logging
     env_file: .env
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -132,6 +144,7 @@ services:
       target: runtime
     container_name: notabene_frontend
     restart: always
+    logging: *logging
     env_file: .env
     environment:
       NODE_ENV: production
