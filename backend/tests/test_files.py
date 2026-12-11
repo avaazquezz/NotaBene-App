@@ -593,3 +593,79 @@ async def test_photo_upload_unauthenticated(client: AsyncClient):
         files={"file": ("photo.jpg", b"data", "image/jpeg")},
     )
     assert r.status_code == 401
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Signed public download URLs (/api/files/raw)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _raw_params(key: str, expires_s: int = 900) -> dict:
+    from datetime import timedelta
+    from urllib.parse import parse_qs, urlparse
+
+    from app.services.minio_service import signed_download_url
+
+    url = signed_download_url(key, timedelta(seconds=expires_s))
+    return {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
+
+
+def _mock_get_object(data: bytes, content_type: str):
+    import io
+
+    app.state.minio.get_object = AsyncMock(return_value=(io.BytesIO(data), "x", len(data), content_type))
+
+
+async def test_signed_url_points_to_public_api():
+    """The URL handed to browsers is on the public API, never http://minio:9000."""
+    from datetime import timedelta
+
+    from app.core.config import settings
+    from app.services.minio_service import signed_download_url
+
+    url = signed_download_url("experiments/x/abc_photo.png", timedelta(minutes=15))
+    assert url.startswith(settings.BACKEND_URL.rstrip("/") + "/api/files/raw?")
+    assert "minio:9000" not in url
+
+
+async def test_raw_download_with_valid_signature(client: AsyncClient):
+    """A valid, unexpired signature streams the object without a bearer token."""
+    key = "experiments/x/abc123_photo.png"
+    _mock_get_object(b"\x89PNG-data", "image/png")
+
+    r = await client.get("/api/files/raw", params=_raw_params(key))
+    assert r.status_code == 200
+    assert r.content == b"\x89PNG-data"
+    assert r.headers["content-type"] == "image/png"
+    assert r.headers["content-disposition"].startswith("inline;")
+    assert "photo.png" in r.headers["content-disposition"]
+    app.state.minio.get_object.assert_awaited_once_with(key)
+
+
+async def test_raw_download_non_image_is_attachment(client: AsyncClient):
+    _mock_get_object(b"a,b\n1,2\n", "text/csv")
+    r = await client.get("/api/files/raw", params=_raw_params("experiments/x/abc_data.csv"))
+    assert r.status_code == 200
+    assert r.headers["content-disposition"].startswith("attachment;")
+
+
+async def test_raw_download_tampered_key_is_rejected(client: AsyncClient):
+    """Reusing a signature for another key must fail (no access to other teams' files)."""
+    _mock_get_object(b"secret", "application/pdf")
+    p = _raw_params("experiments/mine/abc_report.pdf")
+    p["key"] = "experiments/other-team/abc_secret.pdf"
+
+    r = await client.get("/api/files/raw", params=p)
+    assert r.status_code == 403
+    app.state.minio.get_object.assert_not_awaited()
+
+
+async def test_raw_download_expired_is_rejected(client: AsyncClient):
+    _mock_get_object(b"x", "image/png")
+    r = await client.get("/api/files/raw", params=_raw_params("experiments/x/abc.png", expires_s=-10))
+    assert r.status_code == 403
+    app.state.minio.get_object.assert_not_awaited()
+
+
+async def test_raw_download_missing_params(client: AsyncClient):
+    r = await client.get("/api/files/raw")
+    assert r.status_code == 422

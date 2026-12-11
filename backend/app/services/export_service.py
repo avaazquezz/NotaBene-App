@@ -120,7 +120,8 @@ class ExportService:
                     mk = img.get("minio_key", "")
                     if mk and not img.get("url"):
                         try:
-                            img["url"] = await self.minio.get_presigned_url(mk)
+                            # WeasyPrint runs inside the backend container → internal URL
+                            img["url"] = await self.minio.get_internal_url(mk)
                         except Exception:
                             pass
         return data
