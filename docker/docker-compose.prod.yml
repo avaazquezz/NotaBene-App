@@ -65,7 +65,8 @@ services:
 
   # ── MinIO ─────────────────────────────────────────────────────────────────
   minio:
-    image: minio/minio:latest
+    # Silo: fork mantenido de MinIO (minio/minio dejó de publicarse en Docker Hub). Mismo formato de datos y API.
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z
     container_name: notabene_minio
     restart: always
     logging: *logging
