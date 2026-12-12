@@ -9,18 +9,19 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ─ Stage 1: Install dependencies ─────────────────────────────────────────────
-FROM node:20-alpine AS deps
+# Node 24 (LTS activa). Node 20 llegó a EOL en abril de 2026 y su imagen ya no recibe parches.
+FROM node:24-alpine AS deps
 
 WORKDIR /app
 
 # Copy only manifests first — maximises layer cache
 COPY package*.json ./
 
-# npm install (no lock file yet); once package-lock.json is committed, switch to npm ci
-RUN npm install
+# package-lock.json is committed → reproducible install
+RUN npm ci --no-audit --no-fund
 
 # ─ Stage 2: Build production bundle ──────────────────────────────────────────
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -30,7 +31,15 @@ COPY . .
 RUN npm run build
 
 # ─ Stage 3: Production runtime ───────────────────────────────────────────────
-FROM node:20-alpine AS runtime
+FROM node:24-alpine AS runtime
+
+# Security hardening:
+#  · apk upgrade → OS packages (busybox, musl, openssl, zlib…) patched even if the base tag lags
+#  · npm/npx/corepack are not needed to run `node .output/server/index.mjs`, and the npm bundled
+#    in the base image ships its own vulnerable deps (cross-spawn, tar, glob…) → remove them
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 WORKDIR /app
 

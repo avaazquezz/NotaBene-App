@@ -12,7 +12,9 @@ WORKDIR /app
 
 # System dependencies
 # WeasyPrint requires Pango/Cairo/GObject for PDF rendering
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# apt-get upgrade: pull Debian security fixes even when the python:3.12-slim tag lags behind
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
         curl \
         build-essential \
         libpq-dev \
